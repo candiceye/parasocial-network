@@ -29,7 +29,7 @@ export function HabitsStep({ initial, onDone }: { initial: string[]; onDone: () 
     catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   }
   return (
-    <div className="screen">
+    <div className="screen follow-time">
       <div className="step">Step 2 of 3</div>
       <PixelText text="Daily habits" />
       <p className="sub">Pick 1 to 3 things you'll do every day. Doing any one of them keeps your friend clean and fed. Everyone in your town can see your habit names and daily progress.</p>

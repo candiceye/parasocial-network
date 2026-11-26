@@ -105,11 +105,11 @@ function NoGroup({ inviteFailed, onDone }: { inviteFailed: boolean; onDone: () =
 }
 
 function Loading() {
-  return <div className="screen" style={{ justifyContent: "center", alignItems: "center" }}><PixelText text="Loading" /></div>;
+  return <div className="screen follow-time" style={{ justifyContent: "center", alignItems: "center" }}><PixelText text="Loading" /></div>;
 }
 function ErrorScreen({ msg, onRetry }: { msg: string; onRetry: () => void }) {
   return (
-    <div className="screen" style={{ justifyContent: "center" }}>
+    <div className="screen follow-time" style={{ justifyContent: "center" }}>
       <PixelText text="Hmm" />
       <div className="err">{msg}</div>
       <button className="btn" onClick={onRetry}>Try again</button>

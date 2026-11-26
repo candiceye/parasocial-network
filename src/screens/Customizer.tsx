@@ -25,7 +25,7 @@ export function Customizer({ initial, status, step, onSave, onCancel, saveLabel 
     try { await onSave(look); sfx("check"); } catch (e: any) { setErr(e.message); setBusy(false); }
   }
   return (
-    <div className="screen customizer">
+    <div className="screen customizer follow-time">
       <header className="look-header">
         <div className="look-head-row">
           <div className="look-title">

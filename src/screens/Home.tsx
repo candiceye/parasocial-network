@@ -14,6 +14,8 @@ import { activeOn, myLogs, updateProfile, type Habit, type TownData } from "../l
 import { isoDow, phaseForHour, weekStart, type Phase } from "../../shared/time";
 import { PHASES, currentAvatarBg } from "../pixel/phase";
 import type { Grid } from "../pixel/grid";
+import { PixelPanel } from "../ui/PixelPanel";
+import { HUD, roundButtonGrid } from "../pixel/hud";
 import { setMusicPhase, sfx } from "../lib/sound";
 
 type Overlay = null | { k: "history" } | { k: "shop" } | { k: "balance" } | { k: "inventory" } | { k: "aim" } | { k: "throw"; id: string } | { k: "log" } | { k: "member"; id: string } | { k: "bus" } | { k: "settings" } | { k: "look" } | { k: "review" };
@@ -67,6 +69,7 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh }: { tow
   useEffect(() => { if (ward && ward.bars > 0) { const t = setTimeout(() => sfx("stinky"), 400); return () => clearTimeout(t); } }, [ward?.id]);
 
   const close = () => setOverlay(null);
+  const roundBtns = useMemo(() => ({ refresh: roundButtonGrid("refresh", HUD[phase]), gear: roundButtonGrid("gear", HUD[phase]) }), [phase]);
   const hudTool = (k: "inventory" | "history" | "shop" | "balance", label: string, accessibleName: string, art: Grid, scale: number) => (
     <button key={k} type="button" className="hud-action hud-tool" aria-label={accessibleName} aria-haspopup="dialog"
       onClick={() => { sfx("tap"); setOverlay({ k }); }}>
@@ -103,12 +106,12 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh }: { tow
         <div className="titlebar">
           <PixelText text={town.group?.name || "Parasocial Network"} max={194} scales={[2]} color={night ? "#ffffff" : "#ffffff"} />
           <div className="row">
-            <button type="button" className="iconbtn" aria-label="Refresh page" title="Refresh page" onClick={() => location.reload()}><Icon name="refresh" /></button>
-            <button className="iconbtn" aria-label="Settings" onClick={() => { sfx("tap"); setOverlay({ k: "settings" }); }}><Icon name="gear" /></button>
+            <button type="button" className="pixbtn" aria-label="Refresh page" title="Refresh page" onClick={() => location.reload()}><Pixel grid={roundBtns.refresh} scale={2} /></button>
+            <button type="button" className="pixbtn" aria-label="Settings" onClick={() => { sfx("tap"); setOverlay({ k: "settings" }); }}><Pixel grid={roundBtns.gear} scale={2} /></button>
           </div>
         </div>
-        <div className="hud" style={{ color: PHASES[phase].ui }}>
-          <div className="hud-badge px-frame">
+        <div className="hud" style={{ color: HUD[phase].ink }}>
+          <PixelPanel kind="cloud" phase={phase} className="hud-badge">
             <button type="button" className="hud-action home-profile" aria-label={`Edit avatar for ${me.name}`} onClick={() => { sfx("tap"); setOverlay({ k: "look" }); }}>
               {me.look && <span className="avatar-tile"><Pixel grid={headGrid(me.look, mine, null, frame)} scale={2} /></span>}
               <span className="home-profile-copy"><span className="v">{me.name}</span>
@@ -116,7 +119,7 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh }: { tow
             </button>
             {hudTool("inventory", "Sack", "Open inventory", INVENTORY_SACK, 3)}
             {hudTool("balance", `${dollars} BUX`, `Open balance, ${dollars} BUX`, HUD_BUX, 3)}
-          </div>
+          </PixelPanel>
           {hudTool("history", "History", "Open History", HISTORY_BOOK, 3)}
           {hudTool("shop", "Shop", "Open shop", HUD_SHOP, 3)}
         </div>
@@ -131,11 +134,11 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh }: { tow
         {sunday && inRing && <button className="banner" onClick={() => setOverlay({ k: "review" })}><Icon name="pen" />Review your habits for next week.</button>}
         <span className={night ? "hint night" : "hint"}>{loggedToday ? `${loggedToday} of ${todays.length} done today. ` : ""}Tap a person or home for details. Hold a person to react.</span>
         <div className="home-bottom-actions">
-          {ward ? <button type="button" className="home-ward px-frame" aria-haspopup="dialog" onClick={() => tapResident(ward.id)}>
+          {ward ? <PixelPanel as="button" kind="platform" phase={phase} className="home-ward" onClick={() => tapResident(ward.id)}>
             {ward.look && <span className="avatar-tile"><Pixel grid={headGrid(ward.look, ward, null, frame)} scale={3} /></span>}
             <span className="home-profile-copy"><span className="k">Your ward</span><strong>{ward.name}</strong>
               <span className="sub2">{statusChip(ward, true).text}</span></span>
-          </button> : <button className="home-ward px-frame" onClick={() => setOverlay({ k: "bus" })}>Bus stop</button>}
+          </PixelPanel> : <PixelPanel as="button" kind="platform" phase={phase} className="home-ward" onClick={() => setOverlay({ k: "bus" })}>Bus stop</PixelPanel>}
         <button className="btn" onClick={() => { sfx("tap"); setOverlay({ k: "log" }); }}><Icon name="check" />{mine?.tomatoed ? "Log a habit to wash up" : inRing ? "Log a habit" : "Practice today"}</button>
         </div>
       </div>}
@@ -174,7 +177,7 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh }: { tow
       {overlay?.k === "bus" && <BusStopSheet town={town} onClose={close} onPractice={() => setOverlay({ k: "log" })} />}
       {overlay?.k === "settings" && <Settings town={town} onClose={close} onEditLook={() => setOverlay({ k: "look" })} onReview={() => setOverlay({ k: "review" })} onChanged={refresh} />}
       {overlay?.k === "look" && (
-        <div className="screen" style={{ zIndex: 8, padding: 0, background: "var(--sky)" }}>
+        <div className="screen follow-time" style={{ zIndex: 8, padding: 0, background: "var(--town-sky, var(--sky))" }}>
           <Customizer status={mine} initial={me.look} saveLabel="Save my look" onCancel={close} onSave={async l => { await updateProfile(me.id, { look: l }); await refresh(); close(); }} />
         </div>
       )}

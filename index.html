@@ -6,6 +6,15 @@
     <title>Parasocial Network</title>
     <meta name="description" content="Look after a friend's little pixel character by doing your daily habits." />
     <meta name="theme-color" content="#2b2540" />
+    <script>
+      /* Match the viewer's time of day from the very first paint (loading screen included). */
+      (function () { try {
+        var h = new Date().getHours(), p = h >= 5 && h < 8 ? "sunrise" : h >= 8 && h < 15 ? "day" : h >= 15 && h < 19 ? "afternoon" : "night";
+        var sky = { sunrise: "#f6c1c8", day: "#cfe8f4", afternoon: "#f6dba6", night: "#22284d" }[p], r = document.documentElement;
+        r.dataset.phase = p; r.style.setProperty("--town-sky", sky);
+        var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", sky);
+      } catch (e) {} })();
+    </script>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/png" href="/icons/favicon-32.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />

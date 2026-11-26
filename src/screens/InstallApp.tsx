@@ -68,5 +68,5 @@ export function InstallApp({ onContinue }: { onContinue?: () => void }) {
     {!installed && guide && <ol className="steps" aria-label="Installation instructions">{steps.map((step, i) => <li key={i}><span className="num">{i + 1}</span><span>{step}</span></li>)}</ol>}
     {onContinue && <button className={installed ? "btn" : "linkbtn"} onClick={onContinue}>{installed || guide ? "Continue setup" : "Maybe later"}</button>}
   </>;
-  return onContinue ? <div className="screen install-setup">{content}</div> : content;
+  return onContinue ? <div className="screen install-setup follow-time">{content}</div> : content;
 }

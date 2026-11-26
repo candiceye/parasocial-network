@@ -82,19 +82,19 @@ export const HUD_SHOP = fromRows([
   "............",
 ], { r: "#d96a66", w: "#fff0ca", b: "#805847", g: "#a4d4ce", l: "#d6ac82" }, "shop");
 export const HUD_BUX = fromRows([
-  "....dddd....",
-  "..ddyyyydd..",
-  ".dyleeeeyyd.",
-  ".dlebbbyeyd.",
-  "dyeybyybyeyd",
-  "dyeybbbyyeyd",
-  "dyeybyybyeyd",
-  "dyeybyybyesd",
-  ".dyebbbyesd.",
-  ".dyyeeeessd.",
-  "..ddyyyydd..",
-  "....dddd....",
-], { d: "#8a5a16", y: "#f3c850", l: "#fde8a0", e: "#d9a232", s: "#c48a22", b: "#8a5a16" }, "BUX coin");
+  "..........dd",
+  "........ddld",
+  "......ddllld",
+  "....ddllllld",
+  "..ddlmmllmld",
+  "ddmlmllmlmld",
+  "dlmlmllmlldd",
+  "dllllmmldd..",
+  "dllllldd....",
+  "dllldd......",
+  "dldd........",
+  "dd..........",
+], { d: "#305f4c", m: "#81bc88", l: "#c9e7a4" }, "BUX bill");
 
 export function checkbox(on: boolean, empty = "#fffaf0"): Grid {
   const g = blank(9, 9);

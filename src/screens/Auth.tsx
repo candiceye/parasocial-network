@@ -40,7 +40,7 @@ export function Auth({ invite }: { invite: string | null }) {
   }
 
   return (
-    <div className="screen">
+    <div className="screen follow-time">
       <div className="center" style={{ marginTop: 8 }}><PixelText text="Parasocial" /></div>
       <div className="center"><PixelText text="Network" /></div>
       <div className="center auth-art">

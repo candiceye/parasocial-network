@@ -18,7 +18,7 @@ export function NameGroup({ onDone, onJoin }: { onDone: () => void; onJoin?: () 
     try { await createGroup(name.trim()); sfx("check"); onDone(); } catch (e: any) { setErr(e.message); setBusy(false); }
   }
   return (
-    <form className="screen" onSubmit={go}>
+    <form className="screen follow-time" onSubmit={go}>
       <div className="step">Last step</div>
       <PixelText text="Name your town" />
       <p className="sub">Your friends will see this name. You'll get an invite link to paste in your group chat.</p>
@@ -41,7 +41,7 @@ export function NeedInvite({ onJoined, onCreate }: { onJoined: () => void; onCre
     try { await joinGroup(code); onJoined(); } catch (e: any) { setErr(e.message); }
   }
   return (
-    <form className="screen" onSubmit={go}>
+    <form className="screen follow-time" onSubmit={go}>
       <PixelText text="Almost there" />
       <p className="sub">You need an invite link from a friend to move into their town. Paste it here.</p>
       <input className="input" value={link} onChange={e => setLink(e.target.value)} placeholder="https://.../join/..." />
@@ -90,7 +90,7 @@ export function WaitingRoom({ town, onStarted }: { town: TownData; onStarted: ()
     try { await startGroup(); sfx("fanfare"); onStarted(); } catch (e: any) { setErr(e.message); setBusy(false); }
   }
   return (
-    <div className="screen">
+    <div className="screen follow-time">
       <div className="step">{g.name}</div>
       <PixelText text="Waiting room" />
       <SectionTabs sections={isCreator ? ["Members", "Invite", "Device"] : ["Members", "Device"]} selected={section} onSelect={setSection} label="Waiting room sections" />

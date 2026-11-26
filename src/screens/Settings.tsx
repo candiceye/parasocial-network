@@ -32,7 +32,7 @@ export function Settings({ town, onClose, onEditLook, onReview, onChanged }: { t
     setSaved("Saved."); sfx("check"); onChanged();
   }
   return (
-    <div className="screen" style={{ zIndex: 8, background: "var(--sky)" }}>
+    <div className="screen follow-time" style={{ zIndex: 8, background: "var(--town-sky, var(--sky))" }}>
       <div className="row"><div className="step grow">{town.group?.name}</div><button className="x" onClick={onClose}>Close</button></div>
       <PixelText text="Settings" />
       <SectionTabs sections={["Profile", "Device", "Town"] as const} selected={section} onSelect={setSection} label="Settings sections" />
