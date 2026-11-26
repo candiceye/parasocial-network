@@ -197,7 +197,8 @@ select.input { appearance: auto; }
 
 /* customizer */
 .customizer { gap: 10px; }
-.look-header { display: flex; align-items: center; justify-content: space-between; }
+.look-header { display: flex; flex-direction: column; gap: inherit; }
+.look-head-row { display: flex; align-items: center; justify-content: space-between; }
 .look-tabs { display: none; }
 .look-character, .look-outfit { display: grid; gap: inherit; }
 @container app (max-height: 800px) or (max-width: 370px) {
@@ -207,8 +208,10 @@ select.input { appearance: auto; }
 .look-title { display: grid; justify-items: start; gap: 8px; }
 .look-options { display: grid; align-content: start; gap: 4px; }
 .look-options .k:not(:first-child) { margin-top: 5px; }
-.look-options .hairstyles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.look-options .opt { min-width: 0; }
+.look-options .opts.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 5px; align-items: start; }
+.look-options .opt { min-width: 0; text-align: center; line-height: 1.12; overflow-wrap: normal; font-size: 9px; }
+/* The preview stays in view while the long option lists scroll underneath. */
+.customizer .look-header { position: sticky; top: calc(-1 * var(--safe-top)); z-index: 3; margin-top: calc(-1 * var(--safe-top)); padding: var(--safe-top) 0 4px; background: var(--sky); }
 .customizer > .btn { margin-top: auto; }
 @container app (max-height: 670px) {
   .customizer { gap: 6px;  }

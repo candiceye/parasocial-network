@@ -41,4 +41,20 @@ describe("avatar installation", () => {
     expect(first.equals(other)).toBe(false);
     expect((await request(avatarAsset("invalid", "180"))).code).toBe(400);
   });
+
+  it("serves launch icons for the expanded options, and old keys still work", async () => {
+    const fancy: Look = { ...DEFAULT_LOOK, hair: "Afro", hat: "Cowboy", facialHair: "Beard", outfit: "Vertical stripe" };
+    const fancyKey = avatarKey(fancy, { bars: 1, tomatoed: false });
+    expect(lookFromKey(fancyKey)).toEqual(fancy);
+    const icon = await request(avatarAsset(fancyKey, "512"));
+    expect(icon.code).toBe(200);
+    expect((icon.body as Buffer).readUInt32BE(16)).toBe(512);
+    const manifest = JSON.parse(String((await request(avatarAsset(fancyKey, "manifest"))).body));
+    expect(manifest.icons.every((i: { src: string }) => i.src.includes(encodeURIComponent(fancyKey)))).toBe(true);
+    const plain = (await request(avatarAsset(avatarKey({ ...fancy, facialHair: "None" }, { bars: 1, tomatoed: false }), "180"))).body as Buffer;
+    expect(plain.equals((await request(avatarAsset(fancyKey, "180"))).body as Buffer)).toBe(false);
+    // a seven-part key written before facial hair existed still decodes and serves
+    expect((await request(avatarAsset("2-0-0-0-2-0-1", "180"))).code).toBe(200);
+    expect((await request(avatarAsset("2-0-0-0-2-0-1-9", "180"))).code).toBe(400);
+  });
 });

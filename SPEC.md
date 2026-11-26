@@ -108,9 +108,14 @@ server-side RPC so bars and BUX update atomically. Undo reverses effects.
   as above. Calm animation: about 5 fps, whole-cell motion.
 - Time of day follows the viewer's clock: sunrise (5 to 8am), day (8am to
   3pm), afternoon (3 to 7pm), night (7pm to 5am; lit windows, lamps, stars).
-- Customizer: hairstyle (5+), hat (none, cap, beanie), hair color, skin tone,
-  outfit (jacket, tee, hoodie, tank, dress), top color, backpack on/off.
-  Mood and stink are not customizable.
+- Customizer: hairstyle (15: short, long, long side part, bob, wolf cut, bun,
+  long curls, spiky, curly top, curly, afro, locs, braids, slick, bald),
+  facial hair (none, scruff, beard, mustache), hat (none, cap, beanie, cowboy,
+  santa, football helmet, cat ears, party hat), hair color, skin tone, outfit
+  (jacket, tee, vertical stripe, horizontal stripe, hoodie, tank, dress), top
+  color, backpack on/off. Option lists in `src/pixel/character.ts` are append
+  only: their order is the saved-look encoding in install icon URLs. Mood and
+  stink are not customizable.
 
 ## Sound and music
 
