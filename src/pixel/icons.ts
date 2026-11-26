@@ -66,6 +66,36 @@ export const DOLLAR_BILL = fromRows([
   ".dddddddddddddd.",
 ], { d: "#305f4c", m: "#81bc88", l: "#c9e7a4" }, "dollar bill");
 
+/** Top bar icons: every HUD tool is drawn on a 12 x 12 grid so they all fill the same 36 px box at 3x. */
+export const HUD_SHOP = fromRows([
+  ".rrrrrrrrrr.",
+  "rrwwrrrrwwrr",
+  "rrwwrrrrwwrr",
+  "rrwwrrrrwwrr",
+  ".bbbbbbbbbb.",
+  ".bggggbbllb.",
+  ".bggggbbllb.",
+  ".bggggbbllb.",
+  ".bbbbbbbllb.",
+  ".bbbbbbbbbb.",
+  "bbbbbbbbbbbb",
+  "............",
+], { r: "#d96a66", w: "#fff0ca", b: "#805847", g: "#a4d4ce", l: "#d6ac82" }, "shop");
+export const HUD_BUX = fromRows([
+  "....dddd....",
+  "..ddyyyydd..",
+  ".dyleeeeyyd.",
+  ".dlebbbyeyd.",
+  "dyeybyybyeyd",
+  "dyeybbbyyeyd",
+  "dyeybyybyeyd",
+  "dyeybyybyesd",
+  ".dyebbbyesd.",
+  ".dyyeeeessd.",
+  "..ddyyyydd..",
+  "....dddd....",
+], { d: "#8a5a16", y: "#f3c850", l: "#fde8a0", e: "#d9a232", s: "#c48a22", b: "#8a5a16" }, "BUX coin");
+
 export function checkbox(on: boolean, empty = "#fffaf0"): Grid {
   const g = blank(9, 9);
   for (let k = 0; k < 9; k++) { g.cells[0][k] = INK; g.cells[8][k] = INK; g.cells[k][0] = INK; g.cells[k][8] = INK; }

@@ -1,5 +1,5 @@
 import { History } from "./History";
-import { DOLLAR_BILL, HISTORY_BOOK, INVENTORY_SACK, SHOP } from "../pixel/icons";
+import { DOLLAR_BILL, HISTORY_BOOK, HUD_BUX, HUD_SHOP, INVENTORY_SACK } from "../pixel/icons";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { TOMATO } from "../pixel/props";
 import { TomatoAction, tomatoRequestKey } from "./Tomatoes";
@@ -115,10 +115,10 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh }: { tow
                 {mine && <span className="k">{statusChip(mine, true).text}</span>}</span>
             </button>
             {hudTool("inventory", "Sack", "Open inventory", INVENTORY_SACK, 3)}
-            {hudTool("balance", `${dollars} BUX`, `Open balance, ${dollars} BUX`, DOLLAR_BILL, 2)}
+            {hudTool("balance", `${dollars} BUX`, `Open balance, ${dollars} BUX`, HUD_BUX, 3)}
           </div>
           {hudTool("history", "History", "Open History", HISTORY_BOOK, 3)}
-          {hudTool("shop", "Shop", "Open shop", SHOP, 2)}
+          {hudTool("shop", "Shop", "Open shop", HUD_SHOP, 3)}
         </div>
       </div>}
       {overlay?.k === "aim" ? <div className="ov bottom">
@@ -156,7 +156,7 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh }: { tow
         </> : <><div>This resident has left town.</div><button className="x" onClick={close}>Close</button></>}
       </Sheet>}
       {overlay?.k === "history" && <History members={town.members} phase={phase} key={town.group?.id} onClose={close} />}
-      {overlay?.k === "balance" && <Sheet label="BUX balance" onClose={close}>
+      {overlay?.k === "balance" && <Sheet label="BUX balance" className="sheet card sheet-mid" onClose={close}>
         <div className="row"><Pixel grid={DOLLAR_BILL} scale={2} /><strong className="grow">You have {dollars} BUX.</strong>
           <button className="iconbtn" aria-label="Close balance" onClick={close}><Icon name="x" /></button></div>
       </Sheet>}
