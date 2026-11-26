@@ -108,9 +108,9 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh }: { tow
           </div>
         </div>
         <div className="hud" style={{ color: PHASES[phase].ui }}>
-          <div className="hud-badge">
+          <div className="hud-badge px-frame">
             <button type="button" className="hud-action home-profile" aria-label={`Edit avatar for ${me.name}`} onClick={() => { sfx("tap"); setOverlay({ k: "look" }); }}>
-              {me.look && <span className="profile-disc"><Pixel grid={headGrid(me.look, mine, null, frame)} scale={2} /></span>}
+              {me.look && <span className="avatar-tile"><Pixel grid={headGrid(me.look, mine, null, frame)} scale={2} /></span>}
               <span className="home-profile-copy"><span className="v">{me.name}</span>
                 {mine && <span className="k">{statusChip(mine, true).text}</span>}</span>
             </button>
@@ -131,11 +131,11 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh }: { tow
         {sunday && inRing && <button className="banner" onClick={() => setOverlay({ k: "review" })}><Icon name="pen" />Review your habits for next week.</button>}
         <span className={night ? "hint night" : "hint"}>{loggedToday ? `${loggedToday} of ${todays.length} done today. ` : ""}Tap a person or home for details. Hold a person to react.</span>
         <div className="home-bottom-actions">
-          {ward ? <button type="button" className="card home-ward" aria-haspopup="dialog" onClick={() => tapResident(ward.id)}>
-            {ward.look && <span className="profile-disc ward-disc"><Pixel grid={headGrid(ward.look, ward, null, frame)} scale={3} /></span>}
+          {ward ? <button type="button" className="home-ward px-frame" aria-haspopup="dialog" onClick={() => tapResident(ward.id)}>
+            {ward.look && <span className="avatar-tile"><Pixel grid={headGrid(ward.look, ward, null, frame)} scale={3} /></span>}
             <span className="home-profile-copy"><span className="k">Your ward</span><strong>{ward.name}</strong>
               <span className="sub2">{statusChip(ward, true).text}</span></span>
-          </button> : <button className="card home-ward" onClick={() => setOverlay({ k: "bus" })}>Bus stop</button>}
+          </button> : <button className="home-ward px-frame" onClick={() => setOverlay({ k: "bus" })}>Bus stop</button>}
         <button className="btn" onClick={() => { sfx("tap"); setOverlay({ k: "log" }); }}><Icon name="check" />{mine?.tomatoed ? "Log a habit to wash up" : inRing ? "Log a habit" : "Practice today"}</button>
         </div>
       </div>}
