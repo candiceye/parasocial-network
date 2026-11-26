@@ -41,22 +41,22 @@ const isEdge = (m: Mask, x: number, y: number) => !solid(m, x + 1, y) || !solid(
 export function cloudGrid(w: number, h: number, t: HudTheme): Grid {
   const g = blank(w, h, null);
   const m = mask(w, h);
-  const top = Math.min(7, Math.floor(h * 0.22)), bot = Math.min(4, Math.floor(h * 0.12));
+  const top = Math.min(10, Math.floor(h * 0.3)), bot = Math.min(5, Math.floor(h * 0.14));
   const by0 = top, by1 = h - bot, capR = Math.max(4, (by1 - by0) / 2 + 1), capY = (by0 + by1) / 2;
   const x0 = Math.ceil(capR) + 1, x1 = w - Math.ceil(capR) - 1;
   rectM(m, x0, by0, x1, by1);
   disc(m, capR + 1, capY, capR); disc(m, w - capR - 1, capY, capR);
   // bumps on top
-  for (let x = x0 - 2, i = 0; x < x1 + 2; i++) {
-    const r = 3 + Math.floor(hash(i, 5) * 4);   // 3..6
-    disc(m, x, by0 + 1, Math.min(r, by0 + 1));
-    x += Math.round(r * 1.5 + hash(i, 9) * 3);
+  for (let x = x0, i = 0; x < x1 + 4; i++) {
+    const r = 5 + Math.floor(hash(i, 5) * 4);   // 5..8: big, clear puffs
+    disc(m, x, by0 + 2, Math.min(r, by0 + 2));
+    x += Math.round(r * 1.35 + hash(i, 9) * 2);
   }
   // small scallops along the bottom
-  for (let x = x0, i = 0; x < x1; i++) {
-    const r = 2 + Math.floor(hash(i, 17) * 3);  // 2..4
+  for (let x = x0 + 2, i = 0; x < x1; i++) {
+    const r = 3 + Math.floor(hash(i, 17) * 3);  // 3..5
     disc(m, x, by1 - 1, Math.min(r, bot));
-    x += Math.round(r * 1.7 + hash(i, 21) * 3);
+    x += Math.round(r * 1.5 + hash(i, 21) * 2);
   }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (!m[y][x]) continue;

@@ -115,10 +115,10 @@ export function TownView({ members, wardId, meId, phase, frame, started, focusId
     Math.max(18 - projectile.x, Math.min(view.w / SCALE - 18 - projectile.x, resting.x)),
     Math.max(view.h / SCALE * .32 - projectile.y, Math.min(view.h / SCALE * .68 - projectile.y, resting.y))
   ) : resting;
-  // layered backdrop (skyline, tree line, park meadow) that drifts slower than the town
-  const backdrop = useMemo(() => drawBackdrop(Math.ceil(view.w / SCALE) + 1, Math.ceil(view.h / SCALE) + 1, phase, {
-    far: Math.round(c.x * 0.12), mid: Math.round(c.x * 0.22), near: Math.round(c.x * 0.4), y: Math.max(-30, Math.min(30, Math.round(c.y * 0.18))),
-  }), [view.w, view.h, phase, c.x, c.y]);
+  // layered backdrop: sky and stars never move, the skyline barely moves, the ground moves with the town
+  const tick = Math.floor(frame / 6);
+  const backdrop = useMemo(() => drawBackdrop(Math.ceil(view.w / SCALE) + 1, Math.ceil(view.h / SCALE) + 1, phase, { x: c.x, y: c.y }, tick),
+    [view.w, view.h, phase, c.x, c.y, tick]);
   function pick(e: React.PointerEvent) {
     const rect = box.current!.getBoundingClientRect();
     const gx = Math.floor((e.clientX - rect.left) / SCALE) - c.x, gy = Math.floor((e.clientY - rect.top) / SCALE) - c.y;

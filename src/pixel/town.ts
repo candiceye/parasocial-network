@@ -86,21 +86,7 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase): To
     return "g";
   };
 
-  // sky
-  if (night) {
-    for (let k = 0; k < Math.round(W / 5); k++) { const x = Math.floor(hash(k, 3) * W), y = Math.floor(hash(k, 11) * 74); if ((k + Math.floor(frame / 6)) % 13 !== 0) put(g, x, y, "#fffbe6"); }
-    for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) { const dx = x - 4, dy = y - 4; if (dx * dx + dy * dy <= 16 && !((x - 6) ** 2 + (y - 3) ** 2 <= 10)) put(g, W - 40 + x, 14 + y, "#fffbe6"); }
-  } else {
-    const sun: [number, number, string] = phase === "sunrise" ? [36, 52, "#ffd98a"] : phase === "afternoon" ? [W - 44, 34, "#ffd98a"] : [W - 60, 14, "#fff3c4"];
-    for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) { const dx = x - 5, dy = y - 5; if (dx * dx + dy * dy <= 25) put(g, sun[0] + x, sun[1] + y, sun[2]); }
-    const drift = Math.floor(frame / 10) % W;
-    for (const [cx, cy, w] of [[40, 22, 22], [210, 12, 28], [300, 48, 16], [470, 30, 24], [640, 16, 20]]) {
-      if (cx > W) continue;
-      const x = ((cx + drift) % (W + 30)) - 30;
-      for (let yy = 0; yy < 3; yy++) for (let xx = 0; xx < w; xx++) put(g, x + xx, cy + yy, "#ffffff");
-      for (let xx = 4; xx < w - 5; xx++) { put(g, x + xx, cy - 1, "#ffffff"); put(g, x + xx, cy - 2, "#ffffff"); }
-    }
-  }
+  // (stars, sun, moon and clouds are drawn by the backdrop, the furthest back layer)
 
   // ground slab edges and tiles
   for (let i = 0; i < N; i++) fillPoly(g, [P(i, N), P(i + 1, N), add(P(i + 1, N), 0, 12), add(P(i, N), 0, 12)], "#c19a72");

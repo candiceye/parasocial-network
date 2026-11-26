@@ -26,7 +26,7 @@ export function Auth({ invite }: { invite: string | null }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (profile) { setProfileDone(true); setErr(""); return; }
+    if (profile) { if (!pronouns) { setErr("Pick your pronouns to continue."); return; } setProfileDone(true); setErr(""); return; }
     setErr(""); setBusy(true); sfx("tap");
     try {
       if (mode === "up") {
@@ -58,14 +58,13 @@ export function Auth({ invite }: { invite: string | null }) {
           <>
             <div className="field"><label htmlFor="nm">Your name</label>
               <input id="nm" className="input" value={name} onChange={e => setName(e.target.value)} maxLength={24} autoComplete="given-name" required /></div>
-            <div className="field"><label>Pronouns (optional)</label>
+            <div className="field"><label>Pronouns</label>
               <div className="choice">
                 {PRONOUN_OPTIONS.map(p => (
-                  <button type="button" key={p.value} className={`pill ${pronouns === p.value ? "on" : ""}`} onClick={() => setPronouns(pronouns === p.value ? null : p.value)}>{p.label}</button>
+                  <button type="button" key={p.value} className={`pill ${pronouns === p.value ? "on" : ""}`} onClick={() => setPronouns(p.value)}>{p.label}</button>
                 ))}
-                <button type="button" className={`pill ${pronouns === null ? "on" : ""}`} onClick={() => setPronouns(null)}>Skip</button>
               </div>
-              <span className="sub2">Notifications use these. If you skip, we'll use your name.</span>
+              <span className="sub2">Pick one. Notifications use it when they talk about you.</span>
             </div>
           </>
         )}

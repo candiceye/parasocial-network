@@ -26,7 +26,7 @@ export function currentAvatarBg(): string {
 }
 
 /** Colors that glow and are never tinted (lit windows, lamps, stars, moon). */
-export const EMISSIVE = new Set(["#ffe9a3", "#fff3c4", "#fffbe6", "#ffd98a"]);
+export const EMISSIVE = new Set(["#ffe9a3", "#fff3c4", "#fffbe6", "#ffd98a", "#d9b868", "#d8d8ee", "#e9e3c6"]);
 const cache: Partial<Record<Phase, { w: Map<string, string>; c: Map<string, string> }>> = {};
 
 export function applyPhase(g: Grid, phase: Phase): Grid {

@@ -118,7 +118,7 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh }: { tow
                 {mine && <span className="k">{statusChip(mine, true).text}</span>}</span>
             </button>
             {hudTool("inventory", "Sack", "Open inventory", INVENTORY_SACK, 3)}
-            {hudTool("balance", `${dollars} BUX`, `Open balance, ${dollars} BUX`, HUD_BUX, 3)}
+            {hudTool("balance", `${dollars} BUX`, `Open balance, ${dollars} BUX`, HUD_BUX, 2)}
           </PixelPanel>
           {hudTool("history", "History", "Open History", HISTORY_BOOK, 3)}
           {hudTool("shop", "Shop", "Open shop", HUD_SHOP, 3)}

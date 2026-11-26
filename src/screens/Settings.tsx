@@ -27,6 +27,7 @@ export function Settings({ town, onClose, onEditLook, onReview, onChanged }: { t
   const [saved, setSaved] = useState("");
   const [confirmLeave, setConfirmLeave] = useState(false);
   const started = !!town.group?.current_week;
+  const dirty = !!pr && (name.trim() !== me.name || pr !== me.pronouns);
   async function saveProfile() {
     await updateProfile(me.id, { display_name: name.trim().slice(0, 24) || me.name, pronouns: pr });
     setSaved("Saved."); sfx("check"); onChanged();
@@ -47,10 +48,9 @@ export function Settings({ town, onClose, onEditLook, onReview, onChanged }: { t
           <div className="field"><label>Pronouns</label>
             <div className="choice">
               {PRONOUN_OPTIONS.map(p => <button key={p.value} className={`pill ${pr === p.value ? "on" : ""}`} onClick={() => setPr(p.value)}>{p.label}</button>)}
-              <button className={`pill ${pr === null ? "on" : ""}`} onClick={() => setPr(null)}>Skip</button>
             </div>
           </div>
-          <div className="row"><button className="btn small" onClick={saveProfile}>Save</button><span className="sub2">{saved}</span></div>
+          <div className="row"><button className={`btn small ${dirty ? "" : "ghost"}`} disabled={!dirty} onClick={saveProfile}>Save</button><span className="sub2">{!pr ? "Pick your pronouns." : saved}</span></div>
         </div>
         <button className="btn ghost" onClick={onEditLook}>Change my look</button>
         {started && <button className="btn ghost" onClick={onReview}>Change habits for next week</button>}

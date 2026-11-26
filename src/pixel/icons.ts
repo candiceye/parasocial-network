@@ -81,20 +81,20 @@ export const HUD_SHOP = fromRows([
   "bbbbbbbbbbbb",
   "............",
 ], { r: "#d96a66", w: "#fff0ca", b: "#805847", g: "#a4d4ce", l: "#d6ac82" }, "shop");
-export const HUD_BUX = fromRows([
-  "..........dd",
-  "........ddld",
-  "......ddllld",
-  "....ddllllld",
-  "..ddlmmllmld",
-  "ddmlmllmlmld",
-  "dlmlmllmlldd",
-  "dllllmmldd..",
-  "dllllldd....",
-  "dllldd......",
-  "dldd........",
-  "dd..........",
-], { d: "#305f4c", m: "#81bc88", l: "#c9e7a4" }, "BUX bill");
+/** Rotate a grid by sampling each output cell's center (nearest neighbor: every cell stays one solid color). */
+export function rotateGrid(src: Grid, deg: number, N: number): Grid {
+  const g = blank(N, N, null);
+  const a = (deg * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const dx = x + 0.5 - N / 2, dy = y + 0.5 - N / 2;
+    const sx = dx * ca + dy * sa + src.w / 2, sy = -dx * sa + dy * ca + src.h / 2;
+    const ix = Math.floor(sx), iy = Math.floor(sy);
+    if (ix >= 0 && iy >= 0 && ix < src.w && iy < src.h) g.cells[y][x] = src.cells[iy][ix];
+  }
+  return g;
+}
+/** The same dollar bill as the BUX shower, turned about 40 degrees so it fits the square HUD box (18 x 18 cells at 2x). */
+export const HUD_BUX = rotateGrid(DOLLAR_BILL, -40, 18);
 
 export function checkbox(on: boolean, empty = "#fffaf0"): Grid {
   const g = blank(9, 9);

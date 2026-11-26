@@ -329,3 +329,5 @@ select.input { appearance: auto; }
 [data-phase="sunrise"] .follow-time { --card: #f8e6e3; --card-in: #fbefec; --line: #e6cbcc; --soft: #fbefec; --cell: #fbefec; --opt: #fbefec; --opt-on: #fff7f5; --opt-line: #e6cbcc; }
 [data-phase="afternoon"] .follow-time { --card: #f8ecd2; --card-in: #fbf3e0; --line: #e8d6b0; --soft: #fbf3e0; --cell: #fbf3e0; --opt: #fbf3e0; --opt-on: #fffaf0; --opt-line: #e8d6b0; }
 [data-phase="night"] .follow-time { --card: #2c3262; --card-in: #363d74; --ink: #ece9fa; --ink2: #aab0d8; --edge: #11143a; --line: #454d86; --soft: #3b4482; --cell: #343b72; --opt: #3b4482; --opt-on: #4a5399; --opt-line: #4d56a0; --err-bg: #4d2a47; --err-ink: #ffb4c0; }
+/* top bar and ward labels are sentence case, not all caps */
+.hud .hud-tool .k, .home-ward .home-profile-copy .k { text-transform: none; letter-spacing: 0; font-size: 11px; font-weight: 700; }
