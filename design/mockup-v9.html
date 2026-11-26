@@ -1,0 +1,648 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parasocial Network Town</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family: Inter, system-ui, sans-serif; }
+  canvas.px { display:block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .row { display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items:start; }
+  .cap { display:flex; align-items:center; justify-content:space-between; gap: 6px; font: 600 11px/1.3 Inter; letter-spacing:.06em; text-transform:uppercase; color: var(--muted-foreground,#888); margin: 0 4px 8px; min-height: 22px; }
+  .chips { display:flex; gap: 4px; }
+  .chip { font: 700 9.5px Inter; letter-spacing:.03em; padding: 3px 6px; border: 1px solid var(--border,#555); color: var(--foreground,#ddd); background: transparent; cursor:pointer; text-transform: none; }
+  .chip.on { background: var(--foreground,#ddd); color: var(--background,#111); }
+  .phone { --edge:#2b2540; --card:#fffaf0; --ink:#2b2540; --ink2:#6c6580; --btn:#f6c25b;
+    position: relative; height: 700px; border-radius: 30px; overflow: hidden; color: var(--ink); background: var(--sky, #cfe3ee);
+    box-shadow: 0 0 0 1px rgba(0,0,0,.1), 0 10px 30px -12px rgba(0,0,0,.45); touch-action: none; user-select: none; transition: background .6s; }
+  .world { position:absolute; left:0; top:0; cursor: grab; }
+  .world canvas { position:absolute; left:0; top:0; }
+  .ov { position:absolute; left: 12px; right: 12px; }
+  .top { top: 12px; display:flex; flex-direction:column; gap: 8px; pointer-events:none; }
+  .status { display:flex; justify-content:space-between; font: 700 10px Inter; padding: 0 6px; color: var(--statusfg, var(--ink)); }
+  .hud { display:flex; gap: 8px; }
+  .card { background: var(--card); border: 3px solid var(--edge); box-shadow: 3px 3px 0 var(--edge); }
+  .hud .card { flex:1; padding: 6px 8px; display:flex; align-items:center; gap: 7px; }
+  .hud .v { font: 800 13px Inter; }
+  .hud .k { font: 700 9px Inter; color: var(--ink2); text-transform: uppercase; letter-spacing:.06em; }
+  .bottom { bottom: 14px; display:flex; flex-direction:column; gap: 8px; align-items:center; }
+  .hint { font: 700 10.5px Inter; color: var(--ink); background: var(--card); padding: 3px 9px; border: 2px solid var(--edge); }
+  .btn { align-self: stretch; background: var(--btn); color: var(--ink); border: 3px solid var(--edge); box-shadow: 0 4px 0 var(--edge);
+    padding: 12px 14px; font: 800 13px Inter; letter-spacing: .05em; text-transform: uppercase; display:flex; justify-content:center; align-items:center; gap: 8px; cursor:pointer; }
+  .label { position:absolute; transform: translateX(-50%); display:flex; flex-direction:column; align-items:center; gap: 2px; pointer-events:none; }
+  .label .n { font: 800 10px Inter; color: var(--ink); background: var(--card); border: 2px solid var(--edge); padding: 0 5px; white-space:nowrap; }
+  .label .n.you { background: var(--btn); }
+  .st { font: 800 8.5px Inter; letter-spacing:.05em; text-transform:uppercase; padding: 0 4px; border: 2px solid var(--edge); white-space:nowrap; color: var(--ink); }
+  .st.bad { background:#f08a7e; } .st.ok { background:#a8dc9a; } .st.meh { background:#f6d77a; } .st.wait { background:#e4e0f0; }
+  .sheet { position:absolute; left: 10px; right: 10px; bottom: 10px; padding: 12px; display:none; flex-direction:column; gap: 10px; }
+  .sheet.open { display:flex; }
+  .sheet .hd { display:flex; gap: 10px; align-items:center; }
+  .sheet .nm { font: 800 17px Inter; margin-bottom: 3px; }
+  .sheet .x { margin-left:auto; align-self:flex-start; font: 800 12px Inter; border: 2px solid var(--edge); padding: 2px 7px; background: #fff; cursor: pointer; }
+  .sheet .sec { font: 800 9.5px Inter; letter-spacing:.07em; text-transform:uppercase; color: var(--ink2); }
+  .sheet .line { display:flex; justify-content:space-between; align-items:center; gap: 8px; font: 600 12px Inter; }
+  .sheet .days { display:flex; gap: 6px; }
+  .sheet .day { display:flex; flex-direction:column; align-items:center; gap: 3px; font: 700 9px Inter; color: var(--ink2); }
+  .sheet .chain { font: 600 11px/1.4 Inter; color: var(--ink2); padding-top: 8px; border-top: 2px dashed #e6dcc8; }
+  .sheet .chain b { color: var(--ink); }
+
+  /* customizer */
+  .cz { position:absolute; inset: 0; display:flex; flex-direction:column; gap: 10px; padding: 12px; overflow: hidden; }
+  .cz .stage { display:flex; justify-content:center; padding: 2px 0 0; }
+  .cz .panel { padding: 10px 10px 12px; display:flex; flex-direction:column; gap: 8px; flex: 1; min-height: 0; overflow-y: auto; }
+  .cz .panel > * { flex: none; }
+  .cz .sec { font: 800 9.5px Inter; letter-spacing:.07em; text-transform:uppercase; color: var(--ink2); }
+  .opts { display:flex; gap: 6px; flex-wrap: wrap; }
+  .opt { border: 2px solid #e2d8c4; background: #f6efe0; padding: 3px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap: 2px; font: 700 8.5px Inter; color: var(--ink2); }
+  .opt.on { border-color: var(--edge); background: #fff; box-shadow: 2px 2px 0 var(--edge); color: var(--ink); }
+  .sw { width: 24px; height: 24px; border: 2px solid #e2d8c4; cursor:pointer; }
+  .sw.on { border-color: var(--edge); box-shadow: 2px 2px 0 var(--edge); }
+  .note { font: 600 10.5px/1.35 Inter; color: var(--ink2); text-align:center; }
+
+  .phases { display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 18px; }
+  .phase { border-radius: 16px; overflow:hidden; display:flex; justify-content:center; position: relative; }
+  .phase .tag { position:absolute; left: 8px; top: 8px; font: 800 10px Inter; letter-spacing:.05em; text-transform: uppercase; background: #fffaf0; color:#2b2540; border: 2px solid #2b2540; padding: 1px 6px; }
+  #check { margin-top: 12px; font: 500 11px Inter; color: var(--muted-foreground,#888); }
+</style>
+</head>
+<body>
+<div class="row" id="row"></div>
+<div class="phases" id="phases"></div>
+<div id="check"></div>
+<script>
+/* ======================================================================
+   PIXEL RULE: every piece of art is a grid of cells; each cell is one
+   solid palette color or empty. Polygons are rasterized by each cell's
+   center, so no cell is ever split. Canvases are 1 cell = 1 canvas pixel,
+   upscaled by a whole number. Motion happens in whole cells. Time-of-day
+   tinting recolors whole cells, never blends inside one.
+   ====================================================================== */
+const SCALE = 3, TS = 2;   // TS: town scale
+const R = (...a) => { let s = ""; for (let k = 0; k < a.length; k += 2) s += a[k].repeat(a[k+1]); return s; };
+function blank(w, h, c = null) { const mk = v => Array.from({length:h}, () => Array(w).fill(v)); return { w, h, cells: mk(c), own: mk(null), lay: mk(null) }; }
+function grid(rows, pal) {
+  const w = rows[0].length;
+  rows.forEach((r, i) => {
+    if (r.length !== w) throw new Error(`row ${i} is ${r.length} wide, expected ${w}: "${r}"`);
+    for (const ch of r) if (ch !== "." && !(ch in pal)) throw new Error(`unknown color key "${ch}"`);
+  });
+  return { w, h: rows.length, cells: rows.map(r => [...r].map(ch => ch === "." ? null : pal[ch])) };
+}
+function stamp(dst, src, x0, y0, owner, layer) {
+  src.cells.forEach((row, y) => row.forEach((c, x) => {
+    const X = x0+x, Y = y0+y;
+    if (c && X >= 0 && Y >= 0 && X < dst.w && Y < dst.h) { dst.cells[Y][X] = c; if (dst.own && owner !== undefined) dst.own[Y][X] = owner; if (dst.lay) dst.lay[Y][X] = layer || null; }
+  }));
+}
+function put(g, x, y, c) { if (x>=0&&y>=0&&x<g.w&&y<g.h) g.cells[y][x] = c; }
+function fillPoly(g, pts, c, owner) {
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.max(0, Math.floor(Math.min(...xs))), x1 = Math.min(g.w-1, Math.ceil(Math.max(...xs)));
+  const y0 = Math.max(0, Math.floor(Math.min(...ys))), y1 = Math.min(g.h-1, Math.ceil(Math.max(...ys)));
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const px = x + .5, py = y + .5; let pos = false, neg = false;
+    for (let k = 0; k < pts.length; k++) {
+      const [ax, ay] = pts[k], [bx, by] = pts[(k+1) % pts.length];
+      const cr = (bx-ax)*(py-ay) - (by-ay)*(px-ax);
+      if (cr > 0) pos = true; else if (cr < 0) neg = true;
+    }
+    if (!(pos && neg)) { g.cells[y][x] = c; if (g.own && owner !== undefined) g.own[y][x] = owner; if (g.lay) g.lay[y][x] = null; }
+  }
+}
+const ALL = [];
+const hexRGB = h => [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)];
+const toHex = ([r,g,b]) => "#" + [r,g,b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2,"0")).join("");
+const mix = (a, b, t) => { const A = hexRGB(a), B = hexRGB(b); return toHex(A.map((v,i) => v + (B[i]-v)*t)); };
+const mul = (a, k) => toHex(hexRGB(a).map(v => v*k));
+const shade = (a, k = .78) => mul(a, k);
+function paint(cv, g) {
+  const ctx = cv.getContext("2d"), img = ctx.createImageData(g.w, g.h), d = img.data;
+  for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+    const c = g.cells[y][x]; if (!c) continue;
+    const [r, gg, b] = hexRGB(c), i = (y*g.w + x)*4; d[i]=r; d[i+1]=gg; d[i+2]=b; d[i+3]=255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+function canvasFor(g, scale) {
+  if (!Number.isInteger(scale) || scale < 1) throw new Error(`scale must be a whole number, got ${scale}`);
+  const cv = document.createElement("canvas");
+  cv.className = "px"; cv.width = g.w; cv.height = g.h;
+  cv.style.width = g.w*scale+"px"; cv.style.height = g.h*scale+"px";
+  ALL.push({ cv, g, scale }); paint(cv, g); return cv;
+}
+function repaint(cv, g) { const rec = ALL.find(a => a.cv === cv); rec.g = g; paint(cv, g); }
+
+/* ===== Pixel font (subset) ===== */
+const GLYPHS = {
+  A:[".###.","#...#","#...#","#####","#...#","#...#","#...#"], C:[".###.","#...#","#....","#....","#....","#...#",".###."],
+  E:["#####","#....","#....","####.","#....","#....","#####"], I:["###",".#.",".#.",".#.",".#.",".#.","###"],
+  K:["#...#","#..#.","#.#..","##...","#.#..","#..#.","#...#"], L:["#....","#....","#....","#....","#....","#....","#####"],
+  N:["#...#","##..#","#.#.#","#..##","#...#","#...#","#...#"], O:[".###.","#...#","#...#","#...#","#...#","#...#",".###."],
+  P:["####.","#...#","#...#","####.","#....","#....","#...."], R:["####.","#...#","#...#","####.","#.#..","#..#.","#...#"],
+  S:[".####","#....","#....",".###.","....#","....#","####."], T:["#####","..#..","..#..","..#..","..#..","..#..","..#.."],
+  U:["#...#","#...#","#...#","#...#","#...#","#...#",".###."], W:["#...#","#...#","#...#","#.#.#","#.#.#","#.#.#",".#.#."],
+  Y:["#...#","#...#",".#.#.","..#..","..#..","..#..","..#.."], " ":["..","..","..","..","..","..",".."],
+};
+function textGrid(str, color, shadow) {
+  const chars = [...str.toUpperCase()].map(ch => GLYPHS[ch]);
+  const w = chars.reduce((s, g) => s + g[0].length + 1, 0) - 1 + (shadow ? 1 : 0);
+  const out = blank(w, 8);
+  const pass = (c, dx, dy) => { let x = 0; chars.forEach(g => { g.forEach((r, y) => [...r].forEach((ch, i) => { if (ch === "#") out.cells[y+dy][x+i+dx] = c; })); x += g[0].length + 1; }); };
+  if (shadow) pass(shadow, 1, 1); pass(color, 0, 0); return out;
+}
+
+/* ===== Characters: trainer-style sprites, 20 x 28 cells =====
+   Built as a MATERIAL map (18 x 26), then auto-shaded (light top-left,
+   shadow bottom-right, cool-tinted shadows) and auto-outlined. Every
+   cell still ends up one solid color. */
+const INK = "#2b2540", OUT = "#2a1f2e";
+const g6 = (a, b, c) => a + b + c;
+const BODY = [
+  g6("......","......","......"), g6("......","......","......"),
+  g6("......","ssssss","......"), g6("....ss","ssssss","ss...."), g6("...sss","ssssss","sss..."),
+  g6("..ssss","ssssss","ssss.."), g6("..ssss","ssssss","ssss.."), g6("..ssss","ssssss","ssss.."), g6("..ssss","ssssss","ssss.."),
+  g6("..ssse","ssssss","esss.."), g6("..ssse","ssssss","esss.."),
+  g6("..sscs","ssmmss","scss.."), g6("...sss","ssssss","sss..."), g6(".....s","ssssss","s....."),
+  g6("......",".ssss.","......"),
+  g6("....tt","tttttt","tt...."),
+  g6("..aakt","tttttt","tkaa.."), g6("..aakt","tttttt","tkaa.."), g6("..aakt","tttttt","tkaa.."),
+  g6("..AAkt","tttttt","tkAA.."), g6("..AAkt","tttttt","tkAA.."),
+  g6(".....p","pppppp","p....."), g6(".....p","ppkkpp","p....."),
+  g6(".....l","llkkll","l....."), g6(".....l","llkkll","l....."),
+  g6("....ff","ff..ff","ff...."),
+];
+const ROWS = 26;
+BODY.forEach((r, i) => { if (r.length !== 18) throw new Error(`body row ${i} is ${r.length}`); });
+if (BODY.length !== ROWS) throw new Error(`body has ${BODY.length} rows`);
+const HAIR = {
+  Spiky: [g6("....h.","..h...","h....."), g6("...hhh",".hhh..","hhh..."), g6("..hhhh","hhhhhh","hhhh.."),
+          g6(".hhhhh","hhhhhh","hhhhh."), g6("hhhhhh","hhhhhh","hhhhhh"), g6("hhhhhh","hhhhhh","hhhhhh"),
+          g6("hhhh.h","hhh.hh","h.hhhh"), g6("hh...h","..h...","h...hh"), g6("h.....","......",".....h")],
+  Short: [g6(".....h","hhhhhh","h....."), g6("...hhh","hhhhhh","hhh..."), g6("..hhhh","hhhhhh","hhhh.."),
+          g6(".hhhhh","hhhhhh","hhhhh."), g6(".hhhhh","hhhhhh","hhhhh."), g6(".hhhhh","hhhh..","..hhh."),
+          g6(".hhhh.","......","...hh."), g6(".hh...","......","....h."), g6(".h....","......","....h.")],
+  Long:  [g6(".....h","hhhhhh","h....."), g6("...hhh","hhhhhh","hhh..."), g6("..hhhh","hhhhhh","hhhh.."),
+          g6(".hhhhh","hhhhhh","hhhhh."), g6(".hhhhh","hhhhhh","hhhhh."), g6(".hhhhh","hh..hh","hhhhh."),
+          g6(".hhh..","......","..hhh."), ...Array(12).fill(g6(".hh...","......","...hh.")), g6(".h....","......","....h.")],
+  Bun:   [g6("......",".gggg.","......"), g6("...hhh","gggggg","hhh..."), g6("..hhhh","hhhhhh","hhhh.."),
+          g6(".hhhhh","hhhhhh","hhhhh."), g6(".hhhhh","hhhhhh","hhhhh."), g6(".hhh..","......","..hhh."),
+          g6(".hh...","......","...hh."), g6(".h....","......","....h.")],
+  Curly: [g6("....hh","hhhhhh","hh...."), g6("..hhhh","hhhhhh","hhhh.."), g6(".hhhhh","hhhhhh","hhhhh."),
+          g6("hhhhhh","hhhhhh","hhhhhh"), g6("hhhhhh","hhhhhh","hhhhhh"), g6("hhhhhh","hhhhhh","hhhhhh"),
+          g6("hhhh..","......","..hhhh"), g6("hhh...","......","...hhh"), g6("hh....","......","....hh"),
+          g6("hh....","......","....hh"), g6(".h....","......","....h.")],
+};
+const HATS = {
+  None: [],
+  Cap:    [g6(".....q","qqqqqq","q....."), g6("...qqq","qqqqqq","qqq..."), g6("..qqqq","qqqqqq","qqqq.."),
+           g6(".qqqqq","qqqqqq","qqqqq."), g6(".qqqqq","qqqqqq","qqqqq."), g6("rrrrrr","rrrrrr","rrrrrr")],
+  Beanie: [g6("......","qqqqqq","......"), g6("...qqq","qqqqqq","qqq..."), g6("..qqqq","qqqqqq","qqqq.."),
+           g6(".qqqqq","qqqqqq","qqqqq."), g6(".qqqqq","qqqqqq","qqqqq."), g6(".rrrrr","rrrrrr","rrrrr."), g6(".rrrrr","rrrrrr","rrrrr.")],
+};
+for (const set of [HAIR, HATS]) for (const [k, rows] of Object.entries(set)) rows.forEach((r, i) => { if (r.length !== 18) throw new Error(`${k} row ${i} is ${r.length}`); });
+
+const SKINS  = ["#f8dcc2","#f2c29c","#e0a77e","#c68a62","#9a6444","#6e4630"];
+const HAIRS  = ["#2b2034","#5a3a28","#a0643a","#e0a24a","#efd27a","#c05a4a","#e89ab8"];
+const SHIRTS = ["#ef7a6b","#f6c25b","#7fae6e","#6f9fd8","#b59ae6","#f3efe6","#3a3550","#e89ab8"];
+const OUTFITS = {
+  "Jacket": { pants:"#4f6a9a", shoes:"#3a3550" },
+  "Tee":    { pants:"#5a5e72", shoes:"#ef7a6b" },
+  "Hoodie": { pants:"#3a3550", shoes:"#f3efe6" },
+  "Tank":   { pants:"#c9a77e", shoes:"#f3efe6", shorts:true },
+  "Dress":  { pants:"#c05a4a", shoes:"#c05a4a", dress:true },
+};
+const MUD = "#7a5a3a", MUD2 = "#5e4430";
+const lightOf = c => mix(c, "#fffbe8", .3);
+const shadowOf = c => mix(mul(c, .76), "#4a2a7a", .12);
+const skinShadow = c => mix(mul(c, .88), "#a0506a", .1);
+
+function character(look, moods = [], frame = 0, blink = false) {
+  const M = BODY.map(r => [...r]);
+  const set = (x, y, v) => { if (x >= 0 && y >= 0 && x < 18 && y < ROWS) M[y][x] = v; };
+  const of = look.outfit;
+  if (of === "Jacket") { for (let y = 15; y <= 20; y++) for (let x = 7; x <= 10; x++) set(x, y, "i"); set(6, 15, "i"); set(11, 15, "i"); }
+  if (of === "Tee")    { for (const x of [2,3,14,15]) set(x, 18, "A"); }
+  if (of === "Tank" || of === "Dress") { for (let y = 16; y <= 18; y++) for (const x of [2,3,14,15]) set(x, y, "A"); }
+  if (of === "Hoodie") { for (const x of [5,6,11,12]) set(x, 14, "t"); for (const y of [16,17]) { set(7, y, "i"); set(10, y, "i"); } }
+  if (OUTFITS[of].shorts) for (const y of [23,24]) for (let x = 0; x < 18; x++) if (M[y][x] === "l") set(x, y, "L");
+  if (OUTFITS[of].dress) {
+    for (const y of [21,22]) for (let x = 4; x <= 13; x++) set(x, y, "d");
+    for (const y of [23,24]) for (let x = 0; x < 18; x++) if (M[y][x] === "l") set(x, y, "L");
+  }
+  if (look.bag) { for (let y = 15; y <= 18; y++) { set(6, y, "b"); set(11, y, "b"); } for (const [x, y] of [[3,14],[4,14],[13,14],[14,14],[3,15],[14,15]]) set(x, y, "B"); }
+  const hairRows = HAIR[look.hair], hatRows = HATS[look.hat || "None"];
+  hairRows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== ".") set(x, y, ch); }));
+  if (hatRows.length) {
+    for (let y = 0; y < hatRows.length; y++) for (let x = 0; x < 18; x++) if (M[y][x] === "h" || M[y][x] === "g") set(x, y, ".");
+    hatRows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== ".") set(x, y, ch); }));
+  }
+  const has = m => moods.includes(m);
+  if (has("happy"))  { set(7, 10, "m"); set(10, 10, "m"); }
+  if (has("hungry")) { set(5, 9, "s"); set(12, 9, "s"); set(8, 12, "m"); set(9, 12, "m"); }
+  if (has("mad")) {
+    for (const [x, y] of [[4,7],[5,8],[13,7],[12,8]]) set(x, y, "k");
+    set(7, 12, "m"); set(10, 12, "m");
+  } else if (blink) { set(5, 9, "s"); set(12, 9, "s"); }
+  if (has("fists") && frame % 2 === 0) {
+    for (let y = 16; y <= 20; y++) for (const x of [0,1,2,3,14,15,16,17]) set(x, y, ".");
+    for (const [x, y] of [[3,15],[2,14],[14,15],[15,14]]) set(x, y, "a");
+    for (const [x, y] of [[1,12],[2,12],[1,13],[2,13],[15,12],[16,12],[15,13],[16,13]]) set(x, y, "A");
+  }
+  const skin = look.skin, top = look.shirt, hat = look.hatColor || look.shirt;
+  const base = { s:skin, A:skin, L:skin, e:OUT, c:mix(skin, "#e0455f", has("mad") ? .5 : .28), m:"#7a2e3a", k:OUT,
+    t:top, a:top, d:top, i:"#f3efe6", b:"#6a4a3a", B:"#c9784a", p:OUTFITS[of].pants, l:OUTFITS[of].pants, f:OUTFITS[of].shoes,
+    h:look.hairColor, g:look.hairColor, q:hat, r:shadowOf(hat) };
+  const group = ch => (ch === "e" || ch === "c" || ch === "m") ? "s" : ch;
+  const shadeable = new Set([..."sALtadibBplfhgqr"]), lightable = new Set([..."hgtadqrfBi"]);
+  const G = (x, y) => (x < 0 || y < 0 || x >= 18 || y >= ROWS || M[y][x] === ".") ? null : group(M[y][x]);
+  const inner = Array.from({length:ROWS}, () => Array(18).fill(null));
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < 18; x++) {
+    const ch = M[y][x]; if (ch === ".") continue;
+    let c = base[ch]; const gr = group(ch);
+    if (ch === gr && shadeable.has(ch)) {
+      const isSkin = ch === "s" || ch === "A" || ch === "L";
+      if (G(x+1, y) !== gr || G(x, y+1) !== gr) c = isSkin ? skinShadow(c) : shadowOf(c);
+      else if (lightable.has(ch) && (G(x-1, y) !== gr || G(x, y-1) !== gr)) c = lightOf(c);
+      else if (look.hair === "Curly" && ch === "h" && (x * 3 + y * 5) % 7 === 0) c = shadowOf(c);
+      else if ((ch === "h" || ch === "q") && ((y === 2 && x >= 3 && x <= 5) || (y === 1 && x >= 4 && x <= 5))) c = lightOf(c);
+    }
+    inner[y][x] = c;
+  }
+  if (has("filthy")) for (const [x, y, c] of [[13,12,MUD],[4,12,MUD2],[6,17,MUD],[11,19,MUD2],[9,16,MUD],[5,23,MUD],[12,24,MUD2],[7,21,MUD]]) if (inner[y][x]) inner[y][x] = c;
+  const g = blank(20, ROWS + 2);
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < 18; x++) if (inner[y][x]) g.cells[y+1][x+1] = inner[y][x];
+  for (let y = 0; y < ROWS + 2; y++) for (let x = 0; x < 20; x++) {
+    if (g.cells[y][x]) continue;
+    const n = [[1,0],[-1,0],[0,1],[0,-1]].some(([dx, dy]) => { const X = x+dx, Y = y+dy; return X >= 0 && Y >= 0 && X < 20 && Y < ROWS + 2 && g.cells[Y][X] && g.cells[Y][X] !== OUT; });
+    if (n) g.cells[y][x] = OUT;
+  }
+  return g;
+}
+
+const LOOKS = {
+  sam: { hair:"Spiky", hairColor:"#e0a24a", skin:"#f2c29c", outfit:"Jacket", shirt:"#7fae6e", hat:"None",   bag:true },
+  me:  { hair:"Long",  hairColor:"#2b2034", skin:"#f8dcc2", outfit:"Hoodie", shirt:"#ef7a6b", hat:"None",   bag:true },
+  ana: { hair:"Bun",   hairColor:"#2b2034", skin:"#c68a62", outfit:"Dress",  shirt:"#6f9fd8", hat:"None",   bag:false },
+  lee: { hair:"Short", hairColor:"#5a3a28", skin:"#f2c29c", outfit:"Tee",    shirt:"#f6c25b", hat:"Cap",    bag:true, hatColor:"#ef7a6b" },
+  jo:  { hair:"Curly", hairColor:"#a0643a", skin:"#9a6444", outfit:"Tank",   shirt:"#b59ae6", hat:"Beanie", bag:true, hatColor:"#7fae6e" },
+};
+const MOODS = { sam:["mad","filthy","fists"], me:["happy"], ana:["happy"], lee:["hungry"], jo:[] };
+
+/* ===== Props ===== */
+const FLY_A = grid(["w.w", ".o."], { o:INK, w:"#e4eef4" });
+const FLY_B = grid(["...", "wow"], { o:INK, w:"#e4eef4" });
+const STINK = [grid([".g", "g.", ".g", "g.", ".g"], { g:"#9db35a" }), grid(["g.", ".g", "g.", ".g", "g."], { g:"#9db35a" })];
+const POOP = grid(["...d...", "..dbd..", ".dbhbd.", "dbbbbbd", ".ddddd."], { d:"#5a3a1e", b:"#7a4a22", h:"#9a6334" });
+const ANGER = grid(["rr.rr", "r...r", ".....", "r...r", "rr.rr"], { r:"#e0455f" });
+const TREE = grid([
+  ".....gggg.....","...gggggggg...","..gggGgggggg..",".ggggggGggggg.","ggGggggggggGgg","gggggGgggggggg",
+  "ggggggggGggggg",".ggggggggggg..","..gdggggdgg...","...ddddddd....","......tt......","......tt......","......tt......",
+].map(r => r.padEnd(14, ".")), { g:"#7fae6e", G:"#a2cb8f", d:"#5f8f55", t:"#8a6a4c" });
+const CONE = grid([".o.", ".w.", "ooo"], { o:"#ef8a4a", w:"#ffffff" });
+const LAMP = grid(["lll", ".p.", ".p.", ".p.", ".p.", ".p.", ".p.", ".p.", ".p.", ".p.", ".p.", ".p.", ".p.", ".p.", ".p.", "ppp"], { l:"#fff3c4", p:"#4a4466" });
+const SHELTER = grid([
+  R("r",20), R("r",20), R(".",1,"p",1,".",16,"p",1,".",1),
+  ...Array(7).fill(R(".",1,"p",1,"g",16,"p",1,".",1)),
+  R(".",1,"p",1,".",16,"p",1,".",1), R(".",1,"p",1,".",1,"b",14,".",1,"p",1,".",1), R(".",1,"p",1,".",1,"k",1,".",12,"k",1,".",1,"p",1,".",1),
+  R(".",1,"p",1,".",16,"p",1,".",1),
+], { r:"#ef7a6b", p:INK, g:"#d6ebf5", b:"#8a6a4c", k:INK });
+
+/* ===== Time of day ===== */
+const PHASES = {
+  sunrise:   { label:"Sunrise",   sky:"#f3b3bd", world: c => mix(c, "#ff8fa8", .2),                       chars: c => mix(c, "#ff8fa8", .1),  lit:.25, statusfg:INK },
+  day:       { label:"Day",       sky:"#cfe6f2", world: c => c,                                          chars: c => c,                       lit:0,   statusfg:INK },
+  afternoon: { label:"Afternoon", sky:"#f3d39a", world: c => mix(c, "#ffad42", .18),                     chars: c => mix(c, "#ffad42", .08), lit:.1,  statusfg:INK },
+  night:     { label:"Night",     sky:"#1f2447", world: c => mix(mul(c, .42), "#25306a", .32),          chars: c => mix(mul(c, .72), "#3a4280", .15), lit:.6, statusfg:"#e8e6f5" },
+};
+const EMISSIVE = new Set(["#ffe9a3", "#fff3c4", "#fffbe6", "#ffd98a"]);
+function phaseNow() { const h = new Date().getHours(); return h >= 5 && h < 8 ? "sunrise" : h >= 8 && h < 15 ? "day" : h >= 15 && h < 19 ? "afternoon" : "night"; }
+const tintCache = {};
+function applyPhase(g, phase) {
+  const P = PHASES[phase], cache = tintCache[phase] || (tintCache[phase] = { w:{}, c:{} });
+  for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+    const c = g.cells[y][x]; if (!c || EMISSIVE.has(c)) continue;
+    const isChar = g.lay[y][x] === "c", m = isChar ? cache.c : cache.w;
+    g.cells[y][x] = m[c] || (m[c] = (isChar ? P.chars : P.world)(c));
+  }
+  return g;
+}
+
+/* ===== Isometric town (tile = 48 x 24 cells) ===== */
+const N = 7, HW = 24, HH = 12;
+const W = 352, H = 268, OX = 176, OY = 78;
+const P = (i, j) => [OX + (i - j) * HW, OY + (i + j) * HH];
+const up = (p, h) => [p[0], p[1] - h];
+const add = (p, dx, dy) => [p[0] + dx, p[1] + dy];
+const center = (i, j) => P(i + .5, j + .5);
+const GROUND = { g:["#a9cf92","#a2c98a"], s:["#ece3d2","#e4dac7"], r:["#8e8ba0","#8e8ba0"], d:["#c9a77e","#c3a077"] };
+const MAP = ["ggggggg", "gssssss", "gsrrrrr", "gsrgggg", "gsrgggg", "dsrgggg", "gsrgggg"];
+const HOMES = [
+  { who:"sam", i:2, j:0, face:"j", walls:["#f0b49c","#d9957e","#c27c68"], h:40, name:"Sam",     st:["bad","Stinky"], you:true, stand:[2,1] },
+  { who:"me",  i:4, j:0, face:"j", walls:["#f5d58f","#e2bb6c","#c9a052"], h:52, name:"Candice", st:["ok","Fresh"],  stand:[4,1] },
+  { who:"ana", i:6, j:0, face:"j", walls:["#a9d4c0","#8cbca6","#71a38c"], h:40, name:"Ana",     st:["ok","Fresh"],  stand:[6,1] },
+  { who:"lee", i:0, j:3, face:"i", walls:["#c8b8e8","#ae9cd6","#9583bf"], h:46, name:"Lee",     st:["meh","Hungry"], stand:[1,3] },
+];
+const TREES = [[0,0],[1,0],[3,0],[5,0],[0,1],[0,2],[0,4],[0,6],[4,4],[6,3],[3,5],[6,6]];
+const LAMPS = [[3,1],[5,1],[1,4]];
+
+function box(g, i0, j0, i1, j1, h, [cl, cr, ct], owner) {
+  const T = P(i0, j0), Rr = P(i1, j0), B = P(i1, j1), L = P(i0, j1);
+  fillPoly(g, [L, B, up(B,h), up(L,h)], cl, owner);
+  fillPoly(g, [B, Rr, up(Rr,h), up(B,h)], cr, owner);
+  fillPoly(g, [up(T,h), up(Rr,h), up(B,h), up(L,h)], ct, owner);
+  return { T, R: Rr, B, L };
+}
+// a parallelogram on a building face: "j" face runs (2,1) per step, "i" face runs (2,-1)
+function facePoly(origin, dir, s, z, w, hgt) {
+  const sy = dir === "j" ? 1 : -1, p = add(origin, s, sy * s / 2 - z);
+  return [p, add(p, w, sy * w / 2), add(p, w, sy * w / 2 - hgt), add(p, 0, -hgt)];
+}
+function building(g, home, litChance, seed) {
+  const a = 1/12, h = home.h, who = home.who;
+  const { L, B } = box(g, home.i + a, home.j + a, home.i + 1 - a, home.j + 1 - a, h, home.walls, who);
+  // roof parapet + rooftop box
+  const T2 = up(P(home.i+a, home.j+a), h), R2 = up(P(home.i+1-a, home.j+a), h), B2 = up(P(home.i+1-a, home.j+1-a), h), L2 = up(P(home.i+a, home.j+1-a), h);
+  fillPoly(g, [add(T2,0,2), add(R2,-4,0), add(B2,0,-2), add(L2,4,0)], shade(home.walls[2], .9), who);
+  const rb = { i: home.i + .375, j: home.j + .375 };
+  const rbT = up(P(rb.i, rb.j), h + 0), rbR = up(P(rb.i + .25, rb.j), h), rbB = up(P(rb.i + .25, rb.j + .25), h), rbL = up(P(rb.i, rb.j + .25), h);
+  fillPoly(g, [rbL, rbB, up(rbB, 5), up(rbL, 5)], "#d9d2c4", who);
+  fillPoly(g, [rbB, rbR, up(rbR, 5), up(rbB, 5)], "#bfb7a8", who);
+  fillPoly(g, [up(rbT,5), up(rbR,5), up(rbB,5), up(rbL,5)], "#ece6da", who);
+  // windows: one per floor on each visible face (each face is 20 cells wide in x)
+  let n = 0;
+  for (const [origin, dir] of [[L, "j"], [B, "i"]]) {
+    for (let z = 5; z + 12 < h; z += 14) for (const s of [4]) {
+      n++;
+      if (dir === home.face && z < 14) continue;          // ground floor of the front face has the door
+      const lit = ((seed * 31 + n * 17) % 100) / 100 < litChance;
+      fillPoly(g, facePoly(origin, dir, s, z, 12, 10), "#5a5470", who);
+      fillPoly(g, facePoly(origin, dir, s + 2, z + 2, 8, 6), lit ? "#ffe9a3" : "#bfe0ef", who);
+      fillPoly(g, facePoly(origin, dir, s + 6, z + 2, 0.01, 6), "#5a5470", who);
+    }
+  }
+  const origin = home.face === "j" ? L : B;
+  fillPoly(g, facePoly(origin, home.face, 6, 0, 8, 14), "#5a5470", who);
+  fillPoly(g, facePoly(origin, home.face, 8, 0, 4, 12), "#7a5a44", who);
+  fillPoly(g, facePoly(origin, home.face, 2, 15, 16, 3), "#ef7a6b", who);
+}
+
+function sky(g, phase, frame) {
+  if (phase === "night") {
+    for (let k = 0; k < 70; k++) { const x = (k * 97) % W, y = (k * 53) % 70; if ((k + Math.floor(frame / 6)) % 13 !== 0) put(g, x, y, "#fffbe6"); }
+    for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) { const dx = x - 4, dy = y - 4; if (dx*dx + dy*dy <= 16 && !((x-6)*(x-6) + (y-3)*(y-3) <= 10)) put(g, W - 40 + x, 14 + y, "#fffbe6"); }
+  } else {
+    const sun = phase === "sunrise" ? [36, 52, "#ffd98a"] : phase === "afternoon" ? [W - 44, 34, "#ffd98a"] : [W - 60, 14, "#fff3c4"];
+    for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) { const dx = x - 5, dy = y - 5; if (dx*dx + dy*dy <= 25) put(g, sun[0] + x, sun[1] + y, sun[2]); }
+    const drift = Math.floor(frame / 10) % W;
+    for (const [cx, cy, w] of [[40, 22, 22], [210, 12, 28], [300, 48, 16]]) {
+      const x = (cx + drift) % (W + 30) - 30;
+      for (let yy = 0; yy < 3; yy++) for (let xx = 0; xx < w; xx++) put(g, x + xx, cy + yy, "#ffffff");
+      for (let xx = 4; xx < w - 5; xx++) { put(g, x + xx, cy - 1, "#ffffff"); put(g, x + xx, cy - 2, "#ffffff"); }
+    }
+  }
+}
+
+function drawTown(frame, phase) {
+  const g = blank(W, H), night = phase === "night";
+  sky(g, phase, frame);
+  for (let i = 0; i < N; i++) fillPoly(g, [P(i, N), P(i+1, N), add(P(i+1, N), 0, 12), add(P(i, N), 0, 12)], "#b38c66");
+  for (let j = 0; j < N; j++) fillPoly(g, [P(N, j), P(N, j+1), add(P(N, j+1), 0, 12), add(P(N, j), 0, 12)], "#937052");
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const k = MAP[j][i]; fillPoly(g, [P(i,j), P(i+1,j), P(i+1,j+1), P(i,j+1)], GROUND[k][(i + j) % 2]);
+  }
+  for (let i = 3; i < N; i++) { const c = center(i, 2); fillPoly(g, [add(c,-6,-3), add(c,-2,-3), add(c,6,1), add(c,2,1)], "#f1ead8"); }
+  for (let j = 3; j < N; j++) { const c = center(2, j); fillPoly(g, [add(c,-6,1), add(c,2,-3), add(c,6,-3), add(c,-2,1)], "#f1ead8"); }
+  if (night) for (const [i, j] of LAMPS) { const c = center(i, j); fillPoly(g, [add(c,10,-4), add(c,22,2), add(c,10,8), add(c,-2,2)], "#ffd98a"); }
+  // poop by Sam
+  const sc = center(2, 1);
+  for (const [dx, dy] of [[-20, 4], [14, 7], [-6, 10]]) stamp(g, POOP, sc[0] + dx, sc[1] + dy - 4, "sam");
+  const lot = center(0, 5);
+  for (const [dx, dy] of [[-10,-4],[8,-2],[-2,4]]) stamp(g, CONE, lot[0] + dx, lot[1] + dy, "jo");
+
+  const things = [];
+  const litChance = PHASES[phase].lit;
+  HOMES.forEach((h, n) => things.push({ d: h.i + h.j, k: 0, draw: () => building(g, h, litChance, n + 3) }));
+  for (const [i, j] of TREES) things.push({ d: i + j, k: 1, draw: () => { const c = center(i, j); stamp(g, TREE, c[0] - 7, c[1] - 11); } });
+  for (const [i, j] of LAMPS) things.push({ d: i + j + .3, k: 1, draw: () => { const c = center(i, j); stamp(g, LAMP, c[0] + 9, c[1] - 14); } });
+  things.push({ d: 10, k: 1, draw: () => {
+    const c = center(5, 5);
+    fillPoly(g, [add(c,0,-8), add(c,16,0), add(c,0,8), add(c,-16,0)], "#d9d2c4");
+    fillPoly(g, [add(c,0,-5), add(c,10,0), add(c,0,5), add(c,-10,0)], "#8ec7e0");
+    const jet = frame % 2 ? [[0,-2],[0,-3],[0,-4],[0,-5],[-1,-6],[1,-6],[-2,-4],[2,-4]] : [[0,-2],[0,-3],[0,-4],[0,-5],[0,-6],[-1,-7],[1,-7],[-2,-5],[2,-5]];
+    jet.forEach(([dx,dy]) => put(g, c[0]+dx, c[1]+dy, "#e4f3fa"));
+  }});
+  things.push({ d: 7, k: 1, draw: () => { const c = center(1, 6); stamp(g, SHELTER, c[0] - 10, c[1] - 14, "jo"); } });
+  const t = frame % 54, ci = 6.6 - t / 12;
+  things.push({ d: ci + 2.5, k: 2, draw: () => {
+    box(g, ci - .3, 2.3, ci + .3, 2.7, 6, ["#6f9fd8", "#5a86bd", "#8ab6ea"]);
+    const c = P(ci, 2.5); fillPoly(g, [add(c,-8,-10), add(c,0,-14), add(c,8,-10), add(c,0,-6)], night ? "#ffe9a3" : "#cfe6f5");
+  }});
+  for (const h of HOMES) {
+    const [i, j] = h.stand, c = center(i, j), mad = h.who === "sam";
+    let dx = 0, dy = 0;
+    if (mad) { dx = [0, 1, 0, -1][frame % 4]; dy = frame % 2 ? -1 : 0; }
+    else if ((frame + h.i * 5) % 14 < 2) dy = -1;
+    const blink = (frame + h.i * 7) % 19 === 0;
+    things.push({ d: i + j + .1, k: 3, draw: () => {
+      stamp(g, character(LOOKS[h.who], MOODS[h.who], frame, blink), c[0] - 10 + dx, c[1] - 26 + dy, h.who, "c");
+      if (mad) {
+        if (frame % 4 < 2) stamp(g, ANGER, c[0] + 9 + dx, c[1] - 32 + dy, "sam", "c");
+        const orbit = [[13,0],[9,-6],[0,-8],[-9,-6],[-13,0],[-9,5],[0,6],[9,5]];
+        [0, 3, 5].forEach((off, n) => { const [ox, oy] = orbit[(frame + off) % 8]; stamp(g, (frame + n) % 2 ? FLY_A : FLY_B, c[0] - 1 + ox, c[1] - 21 + oy, "sam", "c"); });
+        stamp(g, frame % 2 ? FLY_A : FLY_B, c[0] - 18 + (frame % 4 < 2 ? 0 : 1), c[1] - 2, "sam", "c");
+        [[-16, 0], [14, 3], [-3, 5]].forEach(([sx2, ph]) => { const rise = (frame + ph) % 7; stamp(g, STINK[(frame + ph) % 2], c[0] + sx2, c[1] - 14 - rise, "sam", "c"); });
+      }
+    }});
+  }
+  const jc = center(1, 6);
+  things.push({ d: 7.2, k: 3, draw: () => stamp(g, character(LOOKS.jo, [], frame, frame % 23 === 0), jc[0] - 10, jc[1] - 25 + ((frame % 16) < 2 ? -1 : 0), "jo", "c") });
+  things.sort((a, b) => a.d - b.d || a.k - b.k).forEach(t => t.draw());
+  return applyPhase(g, phase);
+}
+
+/* ===== Detail sheet ===== */
+const DETAILS = {
+  sam: { name:"Sam", tag:["bad","Stinky since Wed"], by:"Looked after by <b>you</b> this week", care:"112t",
+         habits:[["Move 20 minutes","1101"],["Read 10 pages","1100"]], chain:"Sam looks after <b>Lee</b> this week. Lee is hungry today." },
+  me:  { name:"Candice", tag:["ok","Fresh"], by:"Looked after by <b>Ana</b> this week", care:"111t",
+         habits:[["Move 20 minutes","1111"],["Stretch before bed","1011"]], chain:"You look after <b>Sam</b> this week." },
+  ana: { name:"Ana", tag:["ok","Fresh"], by:"Looked after by <b>Lee</b> this week", care:"111t",
+         habits:[["Walk outside","1111"]], chain:"Ana looks after <b>Candice</b> this week. Candice is fresh." },
+  lee: { name:"Lee", tag:["meh","Hungry"], by:"Looked after by <b>Sam</b> this week", care:"110t",
+         habits:[["Gym","1011"],["10 minute stretch","1111"]], chain:"Lee looks after <b>Ana</b> this week. Ana is fresh." },
+  jo:  { name:"Jo", tag:["wait","Arrives Monday"], by:"Waiting at the bus stop", care:"",
+         habits:[["Move 20 minutes",""],["Stretch before bed",""]], chain:"Jo's building goes up on the empty lot. They join the ring on Monday." },
+};
+function cellGrid(w, h, c) { const g = blank(w, h, c); return g; }
+function dayCell(state) {
+  const g = blank(6, 6);
+  const fill = c => { for (let y=0;y<6;y++) for (let x=0;x<6;x++) g.cells[y][x] = c; };
+  const ring = c => { for (let k=0;k<6;k++) { g.cells[0][k]=c; g.cells[5][k]=c; g.cells[k][0]=c; g.cells[k][5]=c; } };
+  if (state === "1") fill("#7fae6e"); else if (state === "2") fill("#e0455f"); else if (state === "t") ring(INK); else ring("#d8cfbf");
+  return g;
+}
+function headCrop(who, moods) { const g = blank(20, 18, "#efe6d4"); stamp(g, character(LOOKS[who], moods), 0, 0); return g; }
+function openSheet(phone, who) {
+  const d = DETAILS[who], s = phone.querySelector(".sheet");
+  s.innerHTML = `
+    <div class="hd"><span data-av></span><div><div class="nm">${d.name}</div><span class="st ${d.tag[0]}">${d.tag[1]}</span></div><span class="x">Close</span></div>
+    <div class="sec">${d.name}'s character</div>
+    <div class="line"><span style="color:var(--ink2)">${d.by}</span></div>
+    <div class="days">${["M","T","W","T","F","S","S"].map((x,i) => `<div class="day"><span data-day="${d.care[i] || "."}"></span>${x}</div>`).join("")}</div>
+    <div class="sec">${d.name}'s own habits</div>
+    ${d.habits.map(([t, h]) => `<div class="line"><span>${t}</span><span data-hab="${h}"></span></div>`).join("")}
+    <div class="chain">${d.chain}</div>`;
+  s.querySelector("[data-av]").appendChild(canvasFor(headCrop(who, MOODS[who].filter(m => m !== "fists")), 3));
+  s.querySelectorAll("[data-day]").forEach(el => el.appendChild(canvasFor(dayCell(el.dataset.day), 3)));
+  s.querySelectorAll("[data-hab]").forEach(el => {
+    const h = el.dataset.hab.padEnd(7, "."), g = blank(7*4-1, 3);
+    [...h].forEach((c, i) => { const col = c === "1" ? INK : c === "0" ? "#f08a7e" : "#e2d8c4"; for (let y=0;y<3;y++) for (let x=0;x<3;x++) g.cells[y][i*4+x] = col; });
+    el.appendChild(canvasFor(g, 3));
+  });
+  s.classList.add("open");
+  s.querySelector(".x").onclick = () => s.classList.remove("open");
+}
+
+/* ===== Phone 1: town ===== */
+const row = document.getElementById("row");
+let PHASE = phaseNow();
+const town = document.createElement("div");
+town.innerHTML = `<div class="cap"><span>Town</span><span class="chips">${Object.entries(PHASES).map(([k, p]) => `<button class="chip ${k === PHASE ? "on" : ""}" data-ph="${k}">${p.label}</button>`).join("")}</span></div>
+  <div class="phone">
+    <div class="world"></div>
+    <div class="ov top"><div class="status"><span>12:04</span><span>●●●</span></div><div data-title style="padding:2px 4px"></div>
+      <div class="hud">
+        <div class="card"><span data-i="flame"></span><div><div class="v">5 days</div><div class="k">No zeros</div></div></div>
+        <div class="card"><span data-i="heart"></span><div><div class="v">Sam</div><div class="k">Your ward this week</div></div></div>
+      </div></div>
+    <div class="ov bottom"><div class="hint">Drag to look around. Tap a building to check in.</div><div class="btn"><span data-play></span>Log a habit</div></div>
+    <div class="card sheet"></div>
+  </div>`;
+row.appendChild(town);
+const phone = town.querySelector(".phone");
+phone.querySelector("[data-title]").appendChild(canvasFor(textGrid("Parasocial Network", "#ffffff", INK), 2));
+phone.querySelector('[data-i="flame"]').appendChild(canvasFor(grid(["..a..",".aa..",".aba.","abbba","abyba",".aaa."], { a:"#ef8a4a", b:"#f6c25b", y:"#fff3c4" }), 3));
+phone.querySelector('[data-i="heart"]').appendChild(canvasFor(grid([".a.a.","aaaaa","aaaaa",".aaa.","..a.."], { a:"#ef7a6b" }), 3));
+phone.querySelector("[data-play]").appendChild(canvasFor(grid(["a...","aa..","aaa.","aa..","a..."], { a: INK }), 3));
+const world = phone.querySelector(".world");
+let frame = 0, G = drawTown(0, PHASE);
+const cv = canvasFor(G, TS); world.appendChild(cv);
+for (const h of [...HOMES, { who:"jo", stand:[1,6], name:"Jo", st:["wait","Mon"] }]) {
+  const c = center(...h.stand), lab = document.createElement("div");
+  lab.className = "label"; lab.style.left = c[0]*TS + "px"; lab.style.top = (c[1] - 27)*TS - 34 + "px";
+  lab.innerHTML = `<span class="n ${h.you ? "you" : ""}">${h.name}</span><span class="st ${h.st[0]}">${h.st[1]}</span>`;
+  world.appendChild(lab);
+}
+function setPhase(k) {
+  PHASE = k; phone.style.setProperty("--sky", PHASES[k].sky); phone.style.setProperty("--statusfg", PHASES[k].statusfg);
+  town.querySelectorAll(".chip").forEach(b => b.classList.toggle("on", b.dataset.ph === k));
+  G = drawTown(frame, PHASE); repaint(cv, G);
+}
+town.querySelectorAll(".chip").forEach(b => b.onclick = () => setPhase(b.dataset.ph));
+setPhase(PHASE);
+const focus = [OX + 62, OY + 40];
+let camX = 0, camY = 0;
+function centerCam() {   // run after layout settles so the phone width is final
+  camX = Math.round((phone.clientWidth / 2 - focus[0] * TS) / TS) * TS;
+  camY = Math.round((370 - focus[1] * TS) / TS) * TS;
+  clampCam();
+}
+const clampCam = () => {
+  camX = Math.min(0, Math.max(phone.clientWidth - W*TS, camX));
+  camY = Math.min(140, Math.max(phone.clientHeight - H*TS - 120, camY));
+  world.style.transform = `translate(${camX}px, ${camY}px)`;
+};
+clampCam();
+let drag = null;
+phone.addEventListener("pointerdown", e => { if (e.target.closest(".sheet,.btn")) return; drag = { x: e.clientX, y: e.clientY, cx: camX, cy: camY, moved: false }; });
+window.addEventListener("pointermove", e => { if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 6) drag.moved = true;
+  camX = drag.cx + Math.round(dx / TS) * TS; camY = drag.cy + Math.round(dy / TS) * TS; clampCam(); });
+window.addEventListener("pointerup", e => { if (!drag) return; const d = drag; drag = null; if (d.moved) return;
+  const r = cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / TS), y = Math.floor((e.clientY - r.top) / TS);
+  const who = G.own[y] && G.own[y][x]; if (who) openSheet(phone, who); });
+setInterval(() => { frame++; G = drawTown(frame, PHASE); repaint(cv, G); }, 200);
+
+/* ===== Phone 2: customize ===== */
+const cz = document.createElement("div");
+const look = { ...LOOKS.me };
+cz.innerHTML = `<div class="cap"><span>Make your character</span></div>
+  <div class="phone" style="--sky:#cfe6f2"><div class="cz">
+    <div class="status"><span>12:06</span><span>●●●</span></div>
+    <div data-title style="padding:2px 4px"></div>
+    <div class="stage" data-stage></div>
+    <div class="card panel">
+      <div class="sec">Hair</div><div class="opts" data-k="hair"></div>
+      <div class="sec">Hat</div><div class="opts" data-k="hat"></div>
+      <div class="sec">Hair color</div><div class="opts" data-k="hairColor"></div>
+      <div class="sec">Skin</div><div class="opts" data-k="skin"></div>
+      <div class="sec">Wearing</div><div class="opts" data-k="outfit"></div>
+      <div class="sec">Top color</div><div class="opts" data-k="shirt"></div>
+      <div class="sec">Extras</div><div class="opts" data-k="bag"></div>
+    </div>
+  </div></div>`;
+row.appendChild(cz);
+cz.querySelector("[data-title]").appendChild(canvasFor(textGrid("Your look", "#ffffff", INK), 3));
+let czFrame = 0;
+function stageGrid() {
+  const g = blank(48, 44);
+  fillPoly(g, [[24,26],[46,37],[24,48],[2,37]], "#a9cf92");
+  fillPoly(g, [[2,37],[24,48],[24,51],[2,40]], "#b38c66");
+  fillPoly(g, [[24,48],[46,37],[46,40],[24,51]], "#937052");
+  stamp(g, character(look, ["happy"], czFrame, czFrame % 17 === 0), 14, 10 + ((czFrame % 12) < 2 ? -1 : 0));
+  return g;
+}
+const stageCv = canvasFor(stageGrid(), 3); cz.querySelector("[data-stage]").appendChild(stageCv);
+function buildOpts() {
+  const mk = (k, items, render) => {
+    const box = cz.querySelector(`[data-k="${k}"]`); box.innerHTML = "";
+    items.forEach(v => { const el = render(v); el.classList.toggle("on", look[k] === v); el.onclick = () => { look[k] = v; buildOpts(); repaint(stageCv, stageGrid()); check(); }; box.appendChild(el); });
+  };
+  mk("hair", Object.keys(HAIR), v => { const el = document.createElement("div"); el.className = "opt";
+    const g = blank(20, 17, "#efe6d4"); stamp(g, character({ ...look, hair: v, hat: "None" }, ["happy"]), 0, 0); el.appendChild(canvasFor(g, 2)); el.append(v); return el; });
+  mk("hat", Object.keys(HATS), v => { const el = document.createElement("div"); el.className = "opt";
+    const g = blank(20, 17, "#efe6d4"); stamp(g, character({ ...look, hat: v }, ["happy"]), 0, 0); el.appendChild(canvasFor(g, 2)); el.append(v); return el; });
+  mk("bag", [true, false], v => { const el = document.createElement("div"); el.className = "opt"; el.style.padding = "5px 9px"; el.append(v ? "Backpack" : "No bag"); return el; });
+  for (const [k, list] of [["hairColor", HAIRS], ["skin", SKINS], ["shirt", SHIRTS]])
+    mk(k, list, v => { const el = document.createElement("div"); el.className = "sw"; el.style.background = v; return el; });
+  mk("outfit", Object.keys(OUTFITS), v => { const el = document.createElement("div"); el.className = "opt";
+    const g = blank(20, 28, "#efe6d4"); stamp(g, character({ ...look, outfit: v }, ["happy"]), 0, 0); el.appendChild(canvasFor(g, 2)); el.append(v); return el; });
+}
+buildOpts();
+setInterval(() => { czFrame++; repaint(stageCv, stageGrid()); }, 200);
+
+/* ===== Time-of-day strip ===== */
+const phasesEl = document.getElementById("phases");
+for (const [k, p] of Object.entries(PHASES)) {
+  const full = drawTown(0, k), x0 = 70, y0 = 20, cw = 176, ch = 120, crop = blank(cw, ch);
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) crop.cells[y][x] = full.cells[y + y0][x + x0];
+  const el = document.createElement("div"); el.className = "phase"; el.style.background = p.sky;
+  el.appendChild(canvasFor(crop, 2)); el.insertAdjacentHTML("beforeend", `<span class="tag">${p.label}</span>`);
+  phasesEl.appendChild(el);
+}
+
+centerCam(); window.addEventListener("resize", centerCam);
+
+/* ===== Automated per-pixel check ===== */
+function check() {
+  const bad = [];
+  for (const { cv, g, scale } of ALL) {
+    if (!cv.isConnected) continue;
+    if (cv.style.width !== g.w*scale + "px" || cv.style.height !== g.h*scale + "px") bad.push("size");
+    const pal = new Set(); g.cells.forEach(r => r.forEach(c => c && pal.add(c.toLowerCase())));
+    const d = cv.getContext("2d").getImageData(0,0,cv.width,cv.height).data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i+3] !== 0 && d[i+3] !== 255) { bad.push(`partial alpha ${d[i+3]}`); break; }
+      if (d[i+3] === 255) { const hex = "#" + [d[i],d[i+1],d[i+2]].map(v => v.toString(16).padStart(2,"0")).join(""); if (!pal.has(hex)) { bad.push(`off-palette ${hex}`); break; } }
+    }
+  }
+  const n = ALL.filter(a => a.cv.isConnected).length;
+  const msg = bad.length ? `Pixel check FAILED: ${bad.slice(0,5).join("; ")}` : `Pixel check passed: ${n} pixel grids (animated town, customizer, 4 times of day), one solid palette color per cell, whole-number scales.`;
+  console.log(msg); document.getElementById("check").textContent = msg;
+}
+check(); setTimeout(check, 1100);
+</script>
+</body>
+</html>

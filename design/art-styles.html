@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Character Art Styles</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: var(--foreground, #2b2034);
+    --paper: var(--background, #f4efe6);
+    --cardbg: var(--card, #fffaf2);
+    --sub: var(--muted-foreground, #6d6478);
+    --line: var(--foreground, #2b2034);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ink: var(--foreground, #f3ede4);
+      --paper: var(--background, #1d1924);
+      --cardbg: var(--card, #2a2433);
+      --sub: var(--muted-foreground, #b3a9bf);
+      --line: var(--foreground, #f3ede4);
+    }
+  }
+  :root[data-theme="dark"] {
+    --ink: var(--foreground, #f3ede4);
+    --paper: var(--background, #1d1924);
+    --cardbg: var(--card, #2a2433);
+    --sub: var(--muted-foreground, #b3a9bf);
+    --line: var(--foreground, #f3ede4);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  main { padding: 16px 8px 24px; max-width: 760px; margin: 0 auto; }
+  .intro h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; margin: 0 0 4px; }
+  .intro p { margin: 0 0 18px; color: var(--sub); }
+  .cards { display: grid; grid-template-columns: 1fr; gap: 22px; }
+  .card {
+    background: var(--cardbg);
+    border: 3px solid var(--line);
+    box-shadow: 5px 5px 0 var(--line);
+    padding: 16px;
+    min-width: 0;
+  }
+  .head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
+  .num {
+    flex: none; width: 36px; height: 36px; display: grid; place-items: center;
+    background: var(--line); color: var(--cardbg);
+    font-weight: 800; font-size: 18px;
+  }
+  .title { font-weight: 800; font-size: 17px; line-height: 1.2; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 5px 0 4px; }
+  .chip {
+    font-size: 11.5px; font-weight: 600; padding: 1px 7px;
+    border: 1.5px solid var(--line); white-space: nowrap;
+  }
+  .desc { color: var(--sub); margin: 0; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 7px; }
+  .sw { width: 12px; height: 12px; outline: 1px solid rgba(0,0,0,.18); }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; }
+  .row + .label { margin-top: 14px; }
+  .label {
+    font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--sub); margin: 0 0 6px;
+  }
+  figure { margin: 0; }
+  figcaption { font-size: 12px; font-weight: 600; margin-top: 5px; color: var(--sub); }
+  .stage { padding: 8px; display: inline-block; border: 2px solid var(--line); }
+  canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #check {
+    margin-top: 22px; padding: 10px 12px; font-weight: 700; font-size: 13px;
+    border: 3px solid var(--line); background: var(--cardbg);
+  }
+  #check.ok::before { content: "\2713  "; color: #3e9b55; }
+  #check.bad { color: #c23b3b; }
+  .foot { color: var(--sub); font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="intro">
+    <h1>Pick a character style</h1>
+    <p>Same girl, five art directions. Big previews show the happy and upset-and-stinky moods. The town row shows her at real size (2x) on a grass tile.</p>
+  </div>
+  <div class="cards" id="cards"></div>
+  <div id="check">Running pixel check...</div>
+  <p class="foot">Every sprite is a cell grid drawn 1 cell = 1 canvas pixel, then scaled up by a whole number with no smoothing.</p>
+</main>
+
+<script>
+/* =====================================================================
+   Pixel helpers. Sprites are character maps; every char is one cell.
+   ===================================================================== */
+function sym(halfRows, name) {
+  const hw = halfRows[0].length;
+  return halfRows.map((r, i) => {
+    if (r.length !== hw) throw new Error(`${name}: half row ${i} is ${r.length}, expected ${hw}`);
+    return r + [...r].reverse().join("");
+  });
+}
+function keyGrid(rows, name) {
+  const w = rows[0].length;
+  rows.forEach((r, i) => { if (r.length !== w) throw new Error(`${name}: row ${i} is ${r.length}, expected ${w}`); });
+  return rows.map(r => [...r].map(ch => (ch === "." ? null : ch)));
+}
+function blank(w, h) { return Array.from({ length: h }, () => Array(w).fill(null)); }
+function clone(g) { return g.map(r => r.slice()); }
+function stampKeys(K, list, name) {
+  for (const [x, y, k] of list) {
+    if (y < 0 || y >= K.length || x < 0 || x >= K[0].length) throw new Error(`${name}: stamp ${x},${y} out of bounds`);
+    K[y][x] = k;
+  }
+}
+/* A small colored sprite: char map + palette. Validated. */
+function sprite(rows, pal, name) {
+  const K = keyGrid(rows, name);
+  return K.map(r => r.map(k => {
+    if (k === null) return null;
+    if (!(k in pal)) throw new Error(`${name}: key "${k}" missing from palette`);
+    return pal[k];
+  }));
+}
+/* Copy non-empty cells of src into dst at (ox, oy), in grid space. */
+function stamp(dst, src, ox, oy, name = "stamp") {
+  src.forEach((row, y) => row.forEach((c, x) => {
+    if (c === null) return;
+    const X = ox + x, Y = oy + y;
+    if (Y < 0 || Y >= dst.length || X < 0 || X >= dst[0].length) throw new Error(`${name}: cell ${X},${Y} outside grid`);
+    dst[Y][X] = c;
+  }));
+}
+/* Cel shading: shadow on the bottom/right silhouette edge (light from top-left),
+   optional highlight on the top/left edge, optional cast shadow under other materials. */
+function shade(K, ramps, name) {
+  const h = K.length, w = K[0].length;
+  const empty = (x, y) => x < 0 || y < 0 || x >= w || y >= h || K[y][x] === null;
+  return K.map((row, y) => row.map((k, x) => {
+    if (k === null) return null;
+    const r = ramps[k];
+    if (r === undefined) throw new Error(`${name}: key "${k}" has no color`);
+    if (typeof r === "string") return r;
+    let lo = empty(x, y + 1);
+    for (let i = 1; i <= (r.band || 1); i++) if (empty(x + i, y)) lo = true;
+    if (r.under && y > 0 && r.under.includes(K[y - 1][x])) lo = true;
+    if (lo && r.lo) return r.lo;
+    if (r.hi && (empty(x - 1, y) || empty(x, y - 1))) return r.hi;
+    return r.mid;
+  }));
+}
+/* Pad grid by n cells all round. */
+function pad(G, n) {
+  const out = blank(G[0].length + 2 * n, G.length + 2 * n);
+  stamp(out, G, n, n, "pad");
+  return out;
+}
+/* Outline: every empty cell touching a filled cell (4-neighbour, or 8 with diag)
+   gets a color. colorFor(x, y) picks it from the neighbour (for selective lines). */
+function outline(C, colorFor, diag = false) {
+  const h = C.length, w = C[0].length;
+  const dirs = diag ? [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]] : [[-1,0],[1,0],[0,-1],[0,1]];
+  const out = clone(C);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (C[y][x] !== null) continue;
+    for (const [dx, dy] of dirs) {
+      const X = x + dx, Y = y + dy;
+      if (X >= 0 && Y >= 0 && X < w && Y < h && C[Y][X] !== null) { out[y][x] = colorFor(X, Y); break; }
+    }
+  }
+  return out;
+}
+
+/* =====================================================================
+   Shared effect sprites (flies, stink lines, heart, sparkle, shadow)
+   ===================================================================== */
+const FX = { fly: "#2b2034", wing: "#9db6c6", stink: "#78b145", mud: "#7a5230", mudDark: "#5c3c22", heart: "#ff6b86", spark: "#ffc94a" };
+const FLY = sprite(["w.w", ".k."], { w: FX.wing, k: FX.fly }, "fly");
+const FLY2 = sprite(["w..", ".kw"], { w: FX.wing, k: FX.fly }, "fly2");
+const STINK = sprite([".g", "g.", "g.", ".g", ".g", "g."], { g: FX.stink }, "stink");
+const STINK_S = sprite(["g.", ".g", ".g", "g."], { g: FX.stink }, "stinkS");
+const HEART = sprite(["hh.hh", "hhhhh", ".hhh.", "..h.."], { h: FX.heart }, "heart");
+const SPARK = sprite(["..y..", "..y..", "yyoyy", "..y..", "..y.."], { y: FX.spark, o: "#fff4cc" }, "spark");
+
+/* =====================================================================
+   The five styles. Material maps use keys; ramps turn keys into colors.
+   h hair, H hair sheen, s skin, c hoodie, b backpack strap, w drawstring,
+   j joggers, f sneakers, e eyes/brows, m mouth, p blush, t tongue, d mud
+   ===================================================================== */
+const STYLES = [];
+
+/* ---------- 1. Pocket: 16x16, 4 colors ---------- */
+{
+  const P = { ink: "#2b2034", coral: "#ef7a6b", cream: "#f8dcc2", rose: "#a8475a" };
+  const base = keyGrid(sym([
+    "...hhhh",
+    ".hhhhhh",
+    ".hhhhhh",
+    ".hhssss",
+    ".hhssss",
+    ".hhssss",
+    ".hh.sss",
+    ".hhcccc",
+    "chhbccc",
+    "cchbccc",
+    "cc.cccc",
+    "s..jjjj",
+    "...jjj.",
+    "...fff.",
+  ], "pocket"), "pocket");
+  const ramps = {
+    h: P.ink, s: P.cream, c: { mid: P.coral, lo: P.rose }, b: P.rose, j: P.ink, f: P.cream,
+    e: P.ink, m: P.rose, d: FX.mud,
+  };
+  STYLES.push({
+    n: 1, name: "Pocket", grid: "16 × 16", scale: 7, stage: "#e8eedb", shadow: "#cdd6ba",
+    desc: "Four colors, chunky and iconic, like an old handheld. Reads instantly, but the face only gets a few cells.",
+    build(mood) {
+      const K = clone(base);
+      if (mood === "happy") stampKeys(K, [[5,4,"e"],[8,4,"e"],[6,5,"m"],[7,5,"m"]], "pocket happy");
+      else stampKeys(K, [[4,3,"e"],[5,4,"e"],[9,3,"e"],[8,4,"e"],[6,6,"e"],[7,6,"e"],
+                         [10,5,"d"],[5,9,"d"],[9,10,"d"],[8,10,"d"],[4,13,"d"]], "pocket upset");
+      return outline(pad(shade(K, ramps, "pocket"), 1), () => P.ink);
+    },
+  });
+}
+
+/* ---------- 2. Overworld: 20x28, dark outline, 3-tone cel shading ---------- */
+{
+  const base = keyGrid(sym([
+    ".....hhhh",
+    "...hhhhhh",
+    "..hhhhhhh",
+    ".hhhhhhhh",
+    ".hhhhhhhh",
+    ".hhhhhhhs",
+    ".hhhhhsss",
+    ".hhhsssss",
+    ".hhssssss",
+    ".hhssssss",
+    ".hhssssss",
+    ".hhhsssss",
+    ".hhh..sss",
+    ".hhh...ss",
+    "..hhccccc",
+    ".chhbccwc",
+    ".chhbccwc",
+    ".cchbcccc",
+    ".cc.bcccc",
+    ".cc.ccccc",
+    ".ss.ccccc",
+    "....jjjjj",
+    "....jjjj.",
+    "....jjjj.",
+    "....jjjj.",
+    "...fffff.",
+  ], "overworld"), "overworld");
+  // hair sheen arc (lit from top-left, so mostly on the left)
+  stampKeys(base, [[4,2,"H"],[5,2,"H"],[6,2,"H"],[3,3,"H"],[4,3,"H"],[12,2,"H"],[13,2,"H"],[14,3,"H"]], "overworld sheen");
+  const ramps = {
+    h: { hi: "#46385a", mid: "#2b2034", lo: "#221a2b" }, H: "#5a4a70",
+    s: { mid: "#f8dcc2", lo: "#e6b597", under: ["h", "H"] },
+    c: { hi: "#f6a08f", mid: "#ef7a6b", lo: "#c85b57", band: 2, under: ["s", "h"] },
+    b: { mid: "#3f7078", lo: "#2c5158" }, w: "#fff4e8",
+    j: { hi: "#4c4565", mid: "#3a3550", lo: "#2b2740" },
+    f: { mid: "#f7f3ec", lo: "#cdc3b8" },
+    e: "#2b2034", m: "#b4475a", p: "#f4a3a0", d: FX.mud, D: FX.mudDark,
+  };
+  STYLES.push({
+    n: 2, name: "Overworld", grid: "20 × 28", scale: 6, stage: "#e4ecf6", shadow: "#c8d3e2",
+    desc: "Classic 16-bit RPG look: dark outline, three-tone shading lit from the top left, slightly big head. Closest to the current direction.",
+    build(mood) {
+      const K = clone(base);
+      if (mood === "happy") stampKeys(K, [
+        [6,9,"e"],[6,10,"e"],[11,9,"e"],[11,10,"e"],
+        [4,11,"p"],[5,11,"p"],[12,11,"p"],[13,11,"p"],
+        [7,11,"m"],[10,11,"m"],[8,12,"m"],[9,12,"m"],
+      ], "overworld happy");
+      else stampKeys(K, [
+        [4,8,"e"],[5,8,"e"],[6,9,"e"],[6,10,"e"],[13,8,"e"],[12,8,"e"],[11,9,"e"],[11,10,"e"],
+        [8,11,"m"],[9,11,"m"],[7,12,"m"],[10,12,"m"],
+        [13,11,"d"],[12,7,"d"],
+        [6,16,"d"],[7,17,"D"],[6,17,"d"],[11,19,"d"],[12,19,"d"],[12,18,"D"],
+        [6,22,"d"],[11,23,"d"],[12,24,"D"],[4,25,"d"],[13,25,"d"],
+      ], "overworld upset");
+      return outline(pad(shade(K, ramps, "overworld"), 1), () => "#1c1424");
+    },
+  });
+}
+
+/* ---------- 3. Homestead: 16x32, taller, colored outlines ---------- */
+{
+  const base = keyGrid(sym([
+    "...hhhh",
+    "..hhhhh",
+    ".hhhhhh",
+    ".hhhhhs",
+    ".hhhsss",
+    ".hhssss",
+    ".hhssss",
+    ".hhssss",
+    ".hhhsss",
+    ".hhh.ss",
+    ".hhh..s",
+    ".hhcccc",
+    "chhbcwc",
+    "chhbcwc",
+    "chhbccc",
+    "cchbccc",
+    "cc.bccc",
+    "cc.cccc",
+    "cc.cccc",
+    "ss.cccc",
+    "...jjjj",
+    "...jjjj",
+    "...jjj.",
+    "...jjj.",
+    "...jjj.",
+    "...jjj.",
+    "...jjj.",
+    "...JJJ.",
+    "...fff.",
+    "..ffff.",
+  ], "homestead"), "homestead");
+  stampKeys(base, [[3,1,"H"],[4,1,"H"],[2,2,"H"],[3,2,"H"],[10,1,"H"],[11,2,"H"]], "homestead sheen");
+  const ramps = {
+    h: { hi: "#57404f", mid: "#3a2a38", lo: "#30222f" }, H: "#6c5262",
+    s: { mid: "#fbe0c8", lo: "#efc3a6", under: ["h", "H"] },
+    c: { hi: "#f8a593", mid: "#f08a78", lo: "#d86d63", band: 2, under: ["s", "h"] },
+    b: { mid: "#7a9a7e", lo: "#5f7d63" }, w: "#fff6ea",
+    j: { mid: "#4d4459", lo: "#3e3649" }, J: "#5d546b",
+    f: { mid: "#fbf6ee", lo: "#e4d7c6" },
+    e: "#3b2a36", m: "#c95f69", p: "#f6ad9f", d: FX.mud, D: FX.mudDark,
+  };
+  const LINE = { h: "#231823", H: "#231823", s: "#c98a72", c: "#b04f4c", b: "#4c6650", w: "#b04f4c",
+                 j: "#2c2535", J: "#2c2535", f: "#b3a491", e: "#231823", m: "#b04f4c", p: "#c98a72", d: "#5c3c22", D: "#5c3c22" };
+  STYLES.push({
+    n: 3, name: "Homestead", grid: "16 × 32", scale: 6, stage: "#f6ead6", shadow: "#e3d0b4",
+    desc: "Cozy farm-life proportions: taller body, smaller head, warm palette, and outlines tinted to match each color instead of black.",
+    build(mood) {
+      const K = clone(base);
+      if (mood === "happy") stampKeys(K, [
+        [5,6,"e"],[5,7,"e"],[8,6,"e"],[8,7,"e"],
+        [4,8,"p"],[9,8,"p"],[6,8,"m"],[7,8,"m"],
+      ], "homestead happy");
+      else stampKeys(K, [
+        [4,5,"e"],[5,6,"e"],[9,5,"e"],[8,6,"e"],[5,7,"e"],[8,7,"e"],
+        [6,8,"e"],[7,8,"e"],
+        [9,8,"d"],[4,4,"d"],
+        [5,14,"d"],[6,15,"D"],[5,15,"d"],[9,17,"d"],[10,18,"d"],[9,18,"D"],[1,17,"d"],
+        [4,23,"d"],[9,25,"d"],[10,26,"D"],[3,29,"d"],[11,28,"d"],
+      ], "homestead upset");
+      const C = shade(K, ramps, "homestead");
+      const Kp = pad(K, 1);
+      return outline(pad(C, 1), (x, y) => LINE[Kp[y][x]] || "#231823");
+    },
+  });
+}
+
+/* ---------- 4. Softserve: no outline, pastel, minimal face ---------- */
+{
+  const base = keyGrid(sym([
+    ".....hhh",
+    "...hhhhh",
+    "..hhhhhh",
+    ".hhhhhhh",
+    ".hhhhhhh",
+    ".hhhhhss",
+    ".hhhssss",
+    ".hhsssss",
+    ".hhsssss",
+    ".hhsssss",
+    ".hhhssss",
+    ".hhhhsss",
+    ".hhhhccc",
+    "..hhcccc",
+    ".chhbccc",
+    ".chhbccc",
+    ".cchbccc",
+    ".cc.cccc",
+    ".ss.cccc",
+    "....jjjj",
+    "....jjj.",
+    "....jjj.",
+    "....fff.",
+    "...ffff.",
+  ], "softserve"), "softserve");
+  // pastel shine band across the crown
+  stampKeys(base, [[3,3,"H"],[4,3,"H"],[5,2,"H"],[6,2,"H"],[9,2,"H"],[10,2,"H"],[11,3,"H"],[12,3,"H"]], "softserve sheen");
+  const ramps = {
+    h: { mid: "#4d4066", lo: "#3d3254" }, H: "#7a6b98",
+    s: { mid: "#fde7d6", lo: "#f6cdb8", under: ["h", "H"] },
+    c: { mid: "#f7a396", lo: "#e5877d", band: 2, under: ["s", "h"] },
+    b: { mid: "#8fd0c4", lo: "#72b8ab" }, j: { mid: "#8f89b0", lo: "#77719a" },
+    f: { mid: "#ffffff", lo: "#dcd7ea" },
+    e: "#4d4066", m: "#e07d86", p: "#f8b5ad", d: "#9b7457", D: "#7d5b42",
+  };
+  STYLES.push({
+    n: 4, name: "Softserve", grid: "16 × 24", scale: 7, stage: "#dff0ea", shadow: "#c3dfd5",
+    desc: "No outline at all. Shapes are separated only by color, in a soft pastel palette with a tiny dot face. Calm and modern.",
+    build(mood) {
+      const K = clone(base);
+      if (mood === "happy") stampKeys(K, [[5,8,"e"],[10,8,"e"],[4,9,"p"],[11,9,"p"],[7,10,"m"],[8,10,"m"]], "softserve happy");
+      else stampKeys(K, [
+        [4,7,"e"],[5,8,"e"],[11,7,"e"],[10,8,"e"],[7,10,"e"],[8,10,"e"],
+        [11,10,"d"],[3,8,"d"],
+        [6,15,"d"],[7,16,"D"],[10,17,"d"],[11,17,"D"],[5,20,"d"],[10,21,"d"],[4,23,"d"],[11,22,"d"],
+      ], "softserve upset");
+      return pad(shade(K, ramps, "softserve"), 0);
+    },
+  });
+}
+
+/* ---------- 5. Sticker: 24x24 chibi, ink line + white die-cut ring ---------- */
+{
+  const base = keyGrid(sym([
+    "......hhhh",
+    "....hhhhhh",
+    "..hhhhhhhh",
+    ".hhhhhhhhh",
+    ".hhhhhhhss",
+    ".hhhhhssss",
+    ".hhhssssss",
+    ".hhhssssss",
+    ".hhhssssss",
+    ".hhhssssss",
+    ".hhhhsssss",
+    ".hhhh.ssss",
+    ".hhhhccccc",
+    ".hhhcbccwc",
+    "..hhcbccwc",
+    "...ccbcccc",
+    "...scccccc",
+    ".....jjjjj",
+    ".....jjjj.",
+    "....fffff.",
+  ], "sticker"), "sticker");
+  stampKeys(base, [[4,1,"H"],[5,1,"H"],[3,2,"H"],[4,2,"H"],[2,3,"H"],[14,1,"H"],[15,2,"H"]], "sticker sheen");
+  const ramps = {
+    h: { hi: "#45375a", mid: "#2b2034", lo: "#221a2b" }, H: "#5c4b74",
+    s: { mid: "#f8dcc2", lo: "#ebbd9f", under: ["h", "H"] },
+    c: { hi: "#f7a191", mid: "#ef7a6b", lo: "#cf5f5a", band: 2, under: ["s", "h"] },
+    b: { mid: "#3f7078", lo: "#2c5158" }, w: "#fff4e8",
+    j: { mid: "#3a3550", lo: "#2b2740" }, f: { mid: "#f7f3ec", lo: "#cdc3b8" },
+    e: "#2b2034", m: "#9e3348", t: "#ff8f9e", p: "#f6a2a6", d: FX.mud, D: FX.mudDark, v: "#e0434f",
+  };
+  STYLES.push({
+    n: 5, name: "Sticker", grid: "24 × 24", scale: 6, stage: "#d8ddf4", shadow: "#bcc3e4",
+    desc: "Big-head chibi, head about 60% of her height, with a white die-cut border like a sticker. Most expressive, least realistic.",
+    build(mood) {
+      const K = clone(base);
+      if (mood === "happy") stampKeys(K, [
+        [6,7,"e"],[7,6,"e"],[8,7,"e"],[11,7,"e"],[12,6,"e"],[13,7,"e"],
+        [5,8,"p"],[6,8,"p"],[13,8,"p"],[14,8,"p"],
+        [8,9,"m"],[9,9,"m"],[10,9,"m"],[11,9,"m"],[9,10,"t"],[10,10,"t"],
+      ], "sticker happy");
+      else stampKeys(K, [
+        [5,5,"e"],[6,6,"e"],[14,5,"e"],[13,6,"e"],
+        [7,7,"e"],[7,8,"e"],[12,7,"e"],[12,8,"e"],
+        [9,9,"m"],[10,9,"m"],[8,10,"m"],[11,10,"m"],
+        [5,9,"d"],[14,10,"D"],[13,9,"d"],
+        [7,14,"d"],[8,15,"D"],[13,16,"d"],[12,15,"d"],[6,17,"d"],[13,18,"d"],[5,19,"d"],[14,19,"D"],
+        [15,3,"v"],[16,4,"v"],[17,3,"v"],[16,2,"v"],
+      ], "sticker upset");
+      const C = outline(pad(shade(K, ramps, "sticker"), 1), () => "#1c1424");
+      return outline(pad(C, 1), () => "#ffffff", true);
+    },
+  });
+}
+
+/* =====================================================================
+   Scenes (composed in grid space)
+   ===================================================================== */
+const PADX = 6, PADT = 6, PADB = 2;
+function groundShadow(G, cx0, cx1, y, color) {
+  // two rows, rounded ends
+  for (let x = cx0 + 1; x <= cx1 - 1; x++) G[y][x] = color;
+  for (let x = cx0 + 2; x <= cx1 - 2; x++) G[y + 1][x] = color;
+}
+function bigScene(st, mood) {
+  const ch = st.build(mood);
+  const w = ch[0].length, h = ch.length;
+  const G = blank(w + PADX * 2, h + PADT + PADB);
+  const ox = PADX, oy = PADT;
+  // shadow under feet (drawn first, the character covers part of it)
+  groundShadow(G, ox + 1, ox + w - 2, oy + h - 1, st.shadow);
+  stamp(G, ch, ox, oy, `${st.name} char`);
+  addMoodFx(G, st, mood, ox, oy, w, h);
+  return G;
+}
+function addMoodFx(G, st, mood, ox, oy, w, h) {
+  if (mood === "happy") {
+    stamp(G, HEART, ox + w, oy - 3, "heart");
+    stamp(G, SPARK, ox - 4, oy + 1, "spark");
+  } else {
+    stamp(G, FLY, ox - 5, oy + 2, "fly");
+    stamp(G, FLY2, ox + w + 1, oy - 2, "fly");
+    stamp(G, FLY, ox + Math.floor(w / 2) + 2, oy - 5, "fly");
+    stamp(G, STINK, ox - 3, oy + Math.floor(h * 0.45), "stink");
+    stamp(G, STINK_S, ox + w + 1, oy + Math.floor(h * 0.42), "stink");
+    stamp(G, STINK_S, ox + w + 3, oy + Math.floor(h * 0.30), "stink");
+  }
+}
+/* Isometric grass tile + character at real town size. */
+const TOWN_W = 48, TOWN_H = 54;
+const TILE = { top: "#8fc76b", light: "#a9d982", dark: "#77b058", tuft: "#6aa34e", edge: "#5f9a48", dirtL: "#b78a5f", dirtR: "#946c48", shade: "#79b05a" };
+function townScene(st, mood) {
+  const G = blank(TOWN_W, TOWN_H);
+  const cx = 24, y0 = TOWN_H - 25, half = 10, thick = 4;
+  const bottom = {};
+  for (let r = 0; r < half * 2; r++) {
+    const rr = r < half ? r : half * 2 - 1 - r;
+    const span = 2 * (rr + 1);
+    for (let x = cx - span; x < cx + span; x++) {
+      const first = x < cx - span + 2, last = x >= cx + span - 2;
+      let col = TILE.top;
+      if (r < half && first) col = TILE.light;          // top-left edge catches light
+      else if (r >= half && last) col = TILE.dark;      // bottom-right edge
+      G[y0 + r][x] = col;
+      bottom[x] = y0 + r;
+    }
+  }
+  for (const [xs, b] of Object.entries(bottom)) {
+    const x = +xs;
+    G[b + 1][x] = TILE.edge;
+    for (let t = 2; t <= thick; t++) G[b + t][x] = x < cx ? TILE.dirtL : TILE.dirtR;
+  }
+  for (const [x, y] of [[13, 6], [14, 5], [34, 8], [35, 7], [20, 14], [30, 3], [10, 10], [11, 9]]) G[y0 + y][x] = TILE.tuft;
+  const ch = st.build(mood);
+  const w = ch[0].length, h = ch.length;
+  const ox = Math.floor((TOWN_W - w) / 2), feet = y0 + 11, oy = feet - h + 1;
+  // shadow on grass under feet
+  for (let x = ox + 2; x <= ox + w - 3; x++) G[feet][x] = TILE.shade;
+  for (let x = ox + 1; x <= ox + w - 2; x++) G[feet + 1][x] = TILE.shade;
+  for (let x = ox + 3; x <= ox + w - 4; x++) G[feet + 2][x] = TILE.shade;
+  stamp(G, ch, ox, oy, `${st.name} town`);
+  if (mood === "upset") {
+    stamp(G, FLY, ox - 4, oy + 1, "fly");
+    stamp(G, FLY2, ox + w, oy - 3, "fly");
+    stamp(G, STINK_S, ox - 3, oy + Math.floor(h * 0.4), "stink");
+    stamp(G, STINK_S, ox + w + 1, oy + Math.floor(h * 0.3), "stink");
+  } else {
+    stamp(G, HEART, ox + w - 1, oy - 4, "heart");
+  }
+  return G;
+}
+
+/* =====================================================================
+   Rendering: 1 cell = 1 canvas pixel, CSS upscale by a whole number.
+   ===================================================================== */
+const CANVAS_INFO = new Map();
+function hexToRgb(hex) { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function toCanvas(G, scale, label) {
+  if (!Number.isInteger(scale) || scale < 1) throw new Error(`${label}: scale must be a whole number`);
+  const h = G.length, w = G[0].length;
+  G.forEach((r, i) => { if (r.length !== w) throw new Error(`${label}: grid row ${i} is ${r.length}`); });
+  const cv = document.createElement("canvas");
+  cv.width = w; cv.height = h;
+  cv.style.width = w * scale + "px"; cv.style.height = h * scale + "px";
+  const ctx = cv.getContext("2d");
+  const img = ctx.createImageData(w, h);
+  const palette = new Set();
+  G.forEach((row, y) => row.forEach((c, x) => {
+    if (c === null) return;
+    if (!/^#[0-9a-f]{6}$/i.test(c)) throw new Error(`${label}: bad color ${c}`);
+    palette.add(c.toLowerCase());
+    const [r, g, b] = hexToRgb(c), i = (y * w + x) * 4;
+    img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = 255;
+  }));
+  ctx.putImageData(img, 0, 0);
+  CANVAS_INFO.set(cv, { w, h, scale, palette, label });
+  cv.setAttribute("aria-label", label);
+  return cv;
+}
+function fig(G, scale, caption, label, stageColor) {
+  const f = document.createElement("figure");
+  const s = document.createElement("div");
+  s.className = "stage"; s.style.background = stageColor;
+  s.appendChild(toCanvas(G, scale, label));
+  f.appendChild(s);
+  const c = document.createElement("figcaption"); c.textContent = caption; f.appendChild(c);
+  return f;
+}
+
+function build() {
+  const root = document.getElementById("cards");
+  for (const st of STYLES) {
+    const card = document.createElement("section");
+    card.className = "card";
+    const sample = st.build("happy");
+    card.innerHTML = `
+      <div class="head">
+        <div class="num">${st.n}</div>
+        <div>
+          <div class="title">${st.name}</div>
+          <div class="meta"><span class="chip">${sample[0].length} × ${sample.length} cells</span><span class="chip">${st.scale}x preview</span></div>
+          <p class="desc">${st.desc}</p>
+        </div>
+      </div>
+      <div class="label">Large preview</div>`;
+    const big = document.createElement("div"); big.className = "row";
+    big.appendChild(fig(bigScene(st, "happy"), st.scale, "Happy", `${st.name} happy`, st.stage));
+    big.appendChild(fig(bigScene(st, "upset"), st.scale, "Upset and stinky", `${st.name} upset`, st.stage));
+    card.appendChild(big);
+    const lab = document.createElement("div"); lab.className = "label"; lab.textContent = "In town, real size (2x)";
+    card.appendChild(lab);
+    const town = document.createElement("div"); town.className = "row";
+    town.appendChild(fig(townScene(st, "happy"), 2, "Happy", `${st.name} town happy`, "#eef3f7"));
+    town.appendChild(fig(townScene(st, "upset"), 2, "Upset", `${st.name} town upset`, "#eef3f7"));
+    card.appendChild(town);
+    root.appendChild(card);
+  }
+}
+
+function pixelCheck() {
+  const fails = [];
+  let n = 0;
+  for (const [cv, info] of CANVAS_INFO) {
+    n++;
+    const rect = cv.getBoundingClientRect();
+    if (cv.width !== info.w || cv.height !== info.h) fails.push(`${info.label}: canvas ${cv.width}x${cv.height} != grid ${info.w}x${info.h}`);
+    if (!Number.isInteger(info.scale)) fails.push(`${info.label}: non-integer scale`);
+    if (Math.abs(rect.width - info.w * info.scale) > 0.01 || Math.abs(rect.height - info.h * info.scale) > 0.01)
+      fails.push(`${info.label}: shown ${rect.width}x${rect.height}, expected ${info.w * info.scale}x${info.h * info.scale}`);
+    const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+    let badA = 0, badC = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3];
+      if (a !== 0 && a !== 255) { badA++; continue; }
+      if (a === 255) {
+        const hex = "#" + [d[i], d[i + 1], d[i + 2]].map(v => v.toString(16).padStart(2, "0")).join("");
+        if (!info.palette.has(hex)) badC++;
+      }
+    }
+    if (badA) fails.push(`${info.label}: ${badA} partial-alpha pixels`);
+    if (badC) fails.push(`${info.label}: ${badC} off-palette pixels`);
+  }
+  const el = document.getElementById("check");
+  const msg = fails.length ? `Pixel check FAILED (${fails.length}): ${fails.join("; ")}` : `Pixel check passed: ${n} grids`;
+  el.textContent = msg;
+  el.className = fails.length ? "bad" : "ok";
+  console.log(msg);
+}
+
+try {
+  build();
+  requestAnimationFrame(() => requestAnimationFrame(pixelCheck));
+} catch (err) {
+  const el = document.getElementById("check");
+  el.textContent = "Pixel check FAILED: " + err.message;
+  el.className = "bad";
+  console.error(err);
+}
+</script>
+</body>
+</html>

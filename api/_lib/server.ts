@@ -1,0 +1,166 @@
+/* Server helpers for Vercel functions. Uses the service role key (env only). */
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import * as webpushNs from "web-push";
+// web-push is CommonJS; this works in both the Vercel build and the Vite dev server.
+const webpush: typeof import("web-push") = (webpushNs as any).default ?? webpushNs;
+import type { VercelRequest, VercelResponse } from "@vercel/node";
+import WebSocket from "ws";
+import { gameDay, isoDow, wallClock, weekStart } from "../../shared/time.js";
+import { makeRing, type Pair } from "../../shared/ring.js";
+import { barForCaretaker, barForGroup, barForWard, nudgeText, revealText, REVIEW_TEXT, type Pronouns } from "../../shared/copy.js";
+
+export function env(name: string): string {
+  const v = process.env[name];
+  if (!v) throw new Error(`Missing env ${name}`);
+  return v;
+}
+
+let admin: SupabaseClient | null = null;
+export function db(): SupabaseClient {
+  if (!admin) admin = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false, autoRefreshToken: false }, realtime: { transport: WebSocket as any } });
+  return admin;
+}
+
+export async function userFrom(req: VercelRequest): Promise<{ id: string; email?: string } | null> {
+  const h = req.headers.authorization || "";
+  const token = h.startsWith("Bearer ") ? h.slice(7) : "";
+  if (!token) return null;
+  const { data, error } = await db().auth.getUser(token);
+  if (error || !data.user) return null;
+  return { id: data.user.id, email: data.user.email ?? undefined };
+}
+
+export function fail(res: VercelResponse, status: number, message: string) {
+  res.status(status).json({ error: message });
+}
+
+export function onlyPost(req: VercelRequest, res: VercelResponse): boolean {
+  if (req.method !== "POST") { fail(res, 405, "Use POST"); return false; }
+  return true;
+}
+
+/** Make and save the ring for one group's week. Safe to call twice (second call is a no-op). */
+export async function startWeek(groupId: string, ws: string, firstDay: string): Promise<{ applied: boolean; pairs: Pair[] }> {
+  const s = db();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data: input, error } = await s.rpc("pn_ring_input", { gid: groupId, ws });
+    if (error) throw error;
+    const ids = (input.members as string[]) || [];
+    const last = ((input.last as Pair[]) || []);
+    const pairs = makeRing(ids, last);
+    const { data: applied, error: e2 } = await s.rpc("pn_apply_week", { gid: groupId, ws, first_day: firstDay, pairs });
+    if (!e2) return { applied: !!applied, pairs };
+    if (!String(e2.message).includes("does not match")) throw e2;
+  }
+  throw new Error("Could not build the ring");
+}
+
+/** Roll every started group into the current week if it is behind. */
+export async function rolloverAll(now = new Date()) {
+  const today = gameDay(now), ws = weekStart(today);
+  const { data: groups, error } = await db().from("groups").select("id,current_week").not("current_week", "is", null).lt("current_week", ws);
+  if (error) throw error;
+  const out: string[] = [];
+  for (const g of groups || []) { const r = await startWeek(g.id, ws, ws); if (r.applied) out.push(g.id); }
+  return out;
+}
+
+/* ---------------- Web Push ---------------- */
+let vapidReady = false;
+function vapid() {
+  if (!vapidReady) { webpush.setVapidDetails(env("VAPID_SUBJECT"), env("VAPID_PUBLIC_KEY"), env("VAPID_PRIVATE_KEY")); vapidReady = true; }
+}
+
+export interface PushMsg { title: string; body: string; url?: string; tag?: string }
+
+export async function pushTo(userIds: string[], msg: PushMsg): Promise<number> {
+  if (!userIds.length) return 0;
+  vapid();
+  const s = db();
+  const { data: subs, error } = await s.from("push_subscriptions").select("endpoint,p256dh,auth,user_id").in("user_id", userIds);
+  if (error) throw error;
+  let sent = 0;
+  await Promise.all((subs || []).map(async sub => {
+    try {
+      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+        JSON.stringify({ title: msg.title, body: msg.body, url: msg.url || "/", tag: msg.tag }), { TTL: 60 * 60 * 12, urgency: "normal" });
+      sent++;
+    } catch (e: any) {
+      if (e?.statusCode === 404 || e?.statusCode === 410) await s.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+    }
+  }));
+  return sent;
+}
+
+/** Claim a dedupe key. Returns true only the first time. */
+async function claim(key: string): Promise<boolean> {
+  const { data, error } = await db().from("notification_log").upsert({ key }, { onConflict: "key", ignoreDuplicates: true }).select("key");
+  if (error) throw error;
+  return (data || []).length > 0;
+}
+
+const TITLE = "Parasocial Network";
+
+/** Send whatever notifications are due right now. Every send is deduped by key. */
+export async function runNotifications(now = new Date()) {
+  const s = db();
+  const today = gameDay(now), dow = isoDow(today), hour = wallClock(now).h;
+  const log: string[] = [];
+  const { data: profiles } = await s.from("profiles").select("id,display_name,pronouns,group_id,look");
+  const byId = new Map((profiles || []).map(p => [p.id as string, p]));
+  const { data: groups } = await s.from("groups").select("id,current_week").not("current_week", "is", null);
+  const started = new Set((groups || []).map(g => g.id as string));
+  const membersOf = (gid: string) => (profiles || []).filter(p => p.group_id === gid).map(p => p.id as string);
+
+  // 1. Bars added at the 3am rollover, delivered from 8am
+  if (hour >= 8 && hour < 23) {
+    const { data: events, error } = await s.rpc("pn_bar_events", { d: today });
+    if (error) throw error;
+    for (const ev of events || []) {
+      if (!started.has(ev.group_id)) continue;
+      if (!(await claim(`bar:${ev.ward_id}:${today}`))) continue;
+      const ward = byId.get(ev.ward_id); if (!ward) continue;
+      const name = ward.display_name as string, pr = (ward.pronouns ?? null) as Pronouns;
+      const self = ev.ward_id === ev.caretaker_id;
+      await pushTo([ev.caretaker_id], { title: TITLE, body: barForCaretaker(ev.level, name, pr, self), tag: `bar-${ev.ward_id}` });
+      if (!self) await pushTo([ev.ward_id], { title: TITLE, body: barForWard(ev.level), tag: `bar-${ev.ward_id}` });
+      const rest = membersOf(ev.group_id).filter(id => id !== ev.ward_id && id !== ev.caretaker_id);
+      await pushTo(rest, { title: TITLE, body: barForGroup(ev.level, name), tag: `bar-${ev.ward_id}` });
+      log.push(`bar ${name} ${ev.level}`);
+    }
+  }
+
+  // 2. Monday reveal, from 8am
+  if (dow === 1 && hour >= 8 && hour < 23) {
+    const { data: rows } = await s.from("assignments").select("caretaker_id,ward_id,group_id").eq("week_start", today);
+    for (const a of rows || []) {
+      if (!(await claim(`reveal:${a.caretaker_id}:${today}`))) continue;
+      const ward = byId.get(a.ward_id);
+      await pushTo([a.caretaker_id], { title: TITLE, body: revealText((ward?.display_name as string) || "a friend", a.caretaker_id === a.ward_id), tag: "reveal" });
+      log.push(`reveal ${a.caretaker_id}`);
+    }
+  }
+
+  // 3. Evening nudge, from 7pm, to anyone in the ring who has not logged today
+  if (hour >= 19 && hour < 23) {
+    const { data: targets, error } = await s.rpc("pn_nudge_targets", { d: today });
+    if (error) throw error;
+    for (const t of targets || []) {
+      if (!(await claim(`nudge:${t.user_id}:${today}`))) continue;
+      const ward = byId.get(t.ward_id);
+      await pushTo([t.user_id], { title: TITLE, body: nudgeText((ward?.display_name as string) || "your friend", t.user_id === t.ward_id), tag: "nudge" });
+      log.push(`nudge ${t.user_id}`);
+    }
+  }
+
+  // 4. Sunday review reminder, from 6pm
+  if (dow === 7 && hour >= 18 && hour < 23) {
+    for (const p of profiles || []) {
+      if (!p.group_id || !started.has(p.group_id) || !p.look) continue;
+      if (!(await claim(`review:${p.id}:${today}`))) continue;
+      await pushTo([p.id], { title: TITLE, body: REVIEW_TEXT, url: "/?review=1", tag: "review" });
+      log.push(`review ${p.id}`);
+    }
+  }
+  return { today, hour, sent: log };
+}

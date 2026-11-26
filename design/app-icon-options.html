@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App Icon Options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: var(--foreground, #2b2034);
+    --cardbg: var(--card, #ffffff);
+    --sub: var(--muted-foreground, #6d6478);
+    --line: var(--foreground, #2b2034);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  main { max-width: 720px; margin: 0 auto; padding: 4px 6px 16px; }
+  h1 { font-size: 19px; font-weight: 800; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .lede { margin: 0 0 16px; color: var(--sub); }
+  .label {
+    font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--sub); margin: 0 0 6px;
+  }
+  .card {
+    background: var(--cardbg);
+    border: 3px solid var(--line);
+    box-shadow: 5px 5px 0 var(--line);
+    padding: 14px;
+    margin-bottom: 22px;
+  }
+  .head { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+  .num {
+    flex: none; width: 34px; height: 34px; display: grid; place-items: center;
+    background: var(--line); color: var(--cardbg); font-weight: 800; font-size: 17px;
+  }
+  .title { font-weight: 800; font-size: 16px; line-height: 1.2; }
+  .desc { color: var(--sub); margin: 2px 0 0; font-size: 13px; }
+  .body { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  .screens { display: flex; flex-direction: column; gap: 10px; flex: 1 1 260px; min-width: 0; }
+  canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .wall {
+    border-radius: 18px; padding: 16px 12px 10px;
+    display: flex; justify-content: space-around; gap: 6px;
+  }
+  .wall.light { background: linear-gradient(160deg, #f1e9f7 0%, #dde9f3 55%, #e7f1e6 100%); }
+  .wall.dark  { background: linear-gradient(160deg, #1d1f33 0%, #2a2140 60%, #17232b 100%); }
+  .app { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 64px; }
+  .app span {
+    font-size: 11px; font-weight: 500; white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; max-width: 70px; letter-spacing: -0.01em;
+  }
+  .wall.light .app span { color: #1c1c1e; }
+  .wall.dark .app span { color: #f5f5f7; }
+  .lineup { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+  .lineup .wall { justify-content: space-between; padding-left: 14px; padding-right: 14px; }
+  #check {
+    padding: 10px 12px; font-weight: 700; font-size: 13px;
+    border: 3px solid var(--line); background: var(--cardbg);
+  }
+  #check.ok::before { content: "\2713  "; color: #3e9b55; }
+  #check.bad { color: #c23b3b; }
+  .foot { color: var(--sub); font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>App icon options</h1>
+  <p class="lede">Five concepts in the Softserve style. Each is a 30 × 30 cell grid. On the home screen it shows at 2x (60 px), with corners trimmed in whole cells the way iOS will round them.</p>
+
+  <div class="label">All five at real size</div>
+  <div class="lineup" id="lineup"></div>
+
+  <div id="cards"></div>
+  <div id="check">Running pixel check...</div>
+  <p class="foot">Every icon is a cell grid drawn 1 cell = 1 canvas pixel, then scaled up by a whole number with no smoothing.</p>
+</main>
+
+<script>
+/* =====================================================================
+   Grid helpers. Every cell is one solid hex color or null.
+   ===================================================================== */
+const N = 30;
+function blank(w, h, fill = null) { return Array.from({ length: h }, () => Array(w).fill(fill)); }
+function clone(g) { return g.map(r => r.slice()); }
+function put(G, x, y, c) {
+  if (y < 0 || y >= G.length || x < 0 || x >= G[0].length) throw new Error(`put ${x},${y} outside grid`);
+  G[y][x] = c;
+}
+function rect(G, x0, y0, x1, y1, c) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) put(G, x, y, c); }
+/* Ellipse rasterized by testing each cell center. */
+function ellipse(G, cx, cy, rx, ry, c) {
+  for (let y = 0; y < G.length; y++) for (let x = 0; x < G[0].length; x++) {
+    const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry;
+    if (dx * dx + dy * dy <= 1) G[y][x] = c;
+  }
+}
+function sym(halfRows, name) {
+  const hw = halfRows[0].length;
+  return halfRows.map((r, i) => {
+    if (r.length !== hw) throw new Error(`${name}: half row ${i} is ${r.length}, expected ${hw}`);
+    return r + [...r].reverse().join("");
+  });
+}
+function keyGrid(rows, name) {
+  const w = rows[0].length;
+  rows.forEach((r, i) => { if (r.length !== w) throw new Error(`${name}: row ${i} is ${r.length}, expected ${w}`); });
+  return rows.map(r => [...r].map(ch => (ch === "." ? null : ch)));
+}
+function stampKeys(K, list, name) {
+  for (const [x, y, k] of list) {
+    if (y < 0 || y >= K.length || x < 0 || x >= K[0].length) throw new Error(`${name}: key ${x},${y} out of bounds`);
+    K[y][x] = k;
+  }
+}
+function sprite(rows, pal, name) {
+  return keyGrid(rows, name).map(r => r.map(k => {
+    if (k === null) return null;
+    if (!(k in pal)) throw new Error(`${name}: key "${k}" missing from palette`);
+    return pal[k];
+  }));
+}
+function stamp(dst, src, ox, oy, name = "stamp") {
+  src.forEach((row, y) => row.forEach((c, x) => {
+    if (c === null) return;
+    const X = ox + x, Y = oy + y;
+    if (Y < 0 || Y >= dst.length || X < 0 || X >= dst[0].length) throw new Error(`${name}: cell ${X},${Y} outside grid`);
+    dst[Y][X] = c;
+  }));
+}
+/* Softserve shading: darker tone on bottom/right silhouette edges and under other materials. */
+function shade(K, ramps, name) {
+  const h = K.length, w = K[0].length;
+  const empty = (x, y) => x < 0 || y < 0 || x >= w || y >= h || K[y][x] === null;
+  return K.map((row, y) => row.map((k, x) => {
+    if (k === null) return null;
+    const r = ramps[k];
+    if (r === undefined) throw new Error(`${name}: key "${k}" has no color`);
+    if (typeof r === "string") return r;
+    let lo = empty(x, y + 1);
+    for (let i = 1; i <= (r.band || 1); i++) if (empty(x + i, y)) lo = true;
+    if (r.under && y > 0 && r.under.includes(K[y - 1][x])) lo = true;
+    return lo && r.lo ? r.lo : r.mid;
+  }));
+}
+/* iOS-style corner trim in grid space (radius about 22% of the side). */
+function masked(G) {
+  const n = G.length, r = 0.2237 * n;
+  return G.map((row, y) => row.map((c, x) => {
+    const cx = x + 0.5, cy = y + 0.5;
+    const qx = Math.min(Math.max(cx, r), n - r), qy = Math.min(Math.max(cy, r), n - r);
+    return (cx - qx) ** 2 + (cy - qy) ** 2 <= r * r ? c : null;
+  }));
+}
+
+/* =====================================================================
+   Shared Softserve palette and small sprites
+   ===================================================================== */
+const SS = {
+  hair: "#4d4066", hairLo: "#3d3254", shine: "#7a6b98",
+  skin: "#fde7d6", skinLo: "#f6cdb8",
+  coral: "#f7a396", coralLo: "#e5877d", coralHi: "#fbc3b8",
+  mintBag: "#8fd0c4", mintBagLo: "#72b8ab",
+  jeans: "#8f89b0", jeansLo: "#77719a",
+  shoe: "#ffffff", shoeLo: "#dcd7ea",
+  eye: "#4d4066", mouth: "#e07d86", blush: "#f8b5ad",
+  mud: "#9b7457", mudLo: "#7d5b42",
+};
+const HEART8 = [".hh..hh.", "hhhhhhhh", "hhhhhhhh", ".hhhhhh.", "..hhhh..", "...hh..."];
+const SPARK7 = ["...y...", "...y...", "..yYy..", "yyYWYyy", "..yYy..", "...y...", "...y..."];
+const FLY = sprite(["w.w", ".k."], { w: "#e8f1f6", k: "#4d4066" }, "fly");
+const FLY2 = sprite(["w..", ".kw"], { w: "#e8f1f6", k: "#4d4066" }, "fly2");
+const STINK = sprite([".g", "g.", "g.", ".g", ".g", "g."], { g: "#8cbf5b" }, "stink");
+const STINK_S = sprite(["g.", ".g", ".g", "g."], { g: "#8cbf5b" }, "stinkS");
+
+/* The full-body Softserve girl from art-styles.html (16 x 24). */
+const BODY = keyGrid(sym([
+  ".....hhh", "...hhhhh", "..hhhhhh", ".hhhhhhh", ".hhhhhhh", ".hhhhhss",
+  ".hhhssss", ".hhsssss", ".hhsssss", ".hhsssss", ".hhhssss", ".hhhhsss",
+  ".hhhhccc", "..hhcccc", ".chhbccc", ".chhbccc", ".cchbccc", ".cc.cccc",
+  ".ss.cccc", "....jjjj", "....jjj.", "....jjj.", "....fff.", "...ffff.",
+], "body"), "body");
+stampKeys(BODY, [[3,3,"H"],[4,3,"H"],[5,2,"H"],[6,2,"H"],[9,2,"H"],[10,2,"H"],[11,3,"H"],[12,3,"H"]], "body shine");
+const BODY_RAMPS = {
+  h: { mid: SS.hair, lo: SS.hairLo }, H: SS.shine,
+  s: { mid: SS.skin, lo: SS.skinLo, under: ["h", "H"] },
+  c: { mid: SS.coral, lo: SS.coralLo, band: 2, under: ["s", "h"] },
+  b: { mid: SS.mintBag, lo: SS.mintBagLo }, j: { mid: SS.jeans, lo: SS.jeansLo },
+  f: { mid: SS.shoe, lo: SS.shoeLo },
+  e: SS.eye, m: SS.mouth, p: SS.blush, d: SS.mud, D: SS.mudLo,
+};
+
+/* =====================================================================
+   The five icons. Each returns a full 30 x 30 grid (no empty cells).
+   ===================================================================== */
+const ICONS = [];
+
+/* 1. Face: close-up portrait */
+ICONS.push({
+  n: 1, name: "Hi friend", desc: "A close-up of the Softserve girl, dot eyes and blush, on mint. Most personal, reads as a face at any size.",
+  build() {
+    const BG = "#a8dcc9";
+    const K = keyGrid(sym([
+      "...............", "...............", "...............",
+      ".........hhhhhh", "......hhhhhhhhh", ".....hhhhhhhhhh", "....hhhhhhhhhhh",
+      "...hhhhhhhhhhhh", "...hhhhhhhhhhhh", "..hhhhhhhhhhhhh", "..hhhhhhhhhhhss",
+      "..hhhhhhhhhssss", "..hhhhhhhssssss", "..hhhhhhsssssss", "..hhhhhssssssss",
+      "..hhhhsssssssss", "..hhhhsssssssss", "..hhhhsssssssss", "..hhhhsssssssss",
+      "..hhhhsssssssss", "..hhhhhssssssss", "..hhhhhssssssss", "..hhhhhhsssssss",
+      "..hhhhhhhssssss", "..hhhhhhhhhSSSS", "..hhhhhhhhccccc", ".chhhhhhhcccccc",
+      ".cchhhhhccccccc", ".ccchhhcccccccc", ".cccccccccccccc",
+    ], "face"), "face");
+    const shine = [[5,7],[6,7],[7,6],[8,6],[9,5],[10,5],[11,5]];
+    stampKeys(K, shine.flatMap(([x, y]) => [[x, y, "H"], [29 - x, y, "H"]]), "face shine");
+    stampKeys(K, [
+      [9,16,"e"],[10,16,"e"],[9,17,"e"],[10,17,"e"],[19,16,"e"],[20,16,"e"],[19,17,"e"],[20,17,"e"],
+      [7,19,"p"],[8,19,"p"],[21,19,"p"],[22,19,"p"],
+      [14,20,"m"],[15,20,"m"],
+      [12,26,"w"],[12,27,"w"],[17,26,"w"],[17,27,"w"],
+    ], "face details");
+    const C = shade(K, {
+      h: { mid: SS.hair, lo: SS.hairLo }, H: SS.shine,
+      s: { mid: SS.skin, lo: SS.skinLo, under: ["h", "H"] }, S: SS.skinLo,
+      c: SS.coral, w: "#ffffff", e: SS.eye, p: SS.blush, m: SS.mouth,
+    }, "face");
+    const G = blank(N, N, BG);
+    stamp(G, C, 0, 0, "face");
+    return G;
+  },
+});
+
+/* 2. Little house with a heart in the gable */
+ICONS.push({
+  n: 2, name: "Home with heart", desc: "One little house from the town, with a heart in the roof. Cozy and simple, but less about people.",
+  build() {
+    const SKY = "#cde8f5", GRASS = "#a3d6a6", GRASS_LO = "#8cc79a", PATH = "#f6eedf";
+    const WALL = "#fbe3a6", WALL_LO = "#efcd85", ROOF = SS.coral, ROOF_LO = SS.coralLo, ROOF_HI = SS.coralHi;
+    const G = blank(N, N, SKY);
+    // clouds
+    rect(G, 4, 6, 7, 6, "#ffffff"); rect(G, 3, 7, 8, 7, "#ffffff");
+    rect(G, 23, 3, 25, 3, "#ffffff"); rect(G, 22, 4, 26, 4, "#ffffff");
+    // ground and path
+    rect(G, 0, 25, N - 1, N - 1, GRASS);
+    const path = { 25: [13, 16], 26: [12, 17], 27: [12, 17], 28: [11, 18], 29: [11, 18] };
+    for (const [y, [a, b]] of Object.entries(path)) rect(G, a, +y, b, +y, PATH);
+    // bushes
+    ellipse(G, 4.5, 25, 3, 2.6, GRASS_LO); ellipse(G, 25.5, 25, 3, 2.6, GRASS_LO);
+    // chimney (behind roof)
+    rect(G, 19, 5, 21, 9, "#8f89b0");
+    // roof
+    for (let r = 3; r <= 13; r++) {
+      const k = r - 2, x0 = 14 - k + 1, x1 = 15 + k - 1;
+      for (let x = x0; x <= x1; x++) {
+        let c = ROOF;
+        if (r === 13) c = ROOF_LO;
+        else if (x <= x0 + 1) c = ROOF_HI;
+        else if (x >= x1) c = ROOF_LO;
+        put(G, x, r, c);
+      }
+    }
+    // heart in gable
+    stamp(G, sprite(HEART8, { h: "#ff8fa8" }, "heart"), 11, 6, "gable heart");
+    // walls
+    rect(G, 6, 14, 23, 24, WALL);
+    rect(G, 6, 14, 23, 14, WALL_LO);
+    rect(G, 23, 14, 23, 24, WALL_LO);
+    // windows
+    rect(G, 8, 17, 10, 19, "#bfe0f2"); rect(G, 19, 17, 21, 19, "#bfe0f2");
+    put(G, 8, 17, "#ffffff"); put(G, 19, 17, "#ffffff");
+    // door with rounded top
+    rect(G, 13, 19, 16, 24, "#8f89b0"); rect(G, 14, 18, 15, 18, "#8f89b0");
+    put(G, 15, 22, SS.skin);
+    return G;
+  },
+});
+
+/* 3. Tiny town at dusk */
+ICONS.push({
+  n: 3, name: "Town at night", desc: "Three little houses with lit windows under a periwinkle night sky. Shows the town idea, and pops on light wallpaper.",
+  build() {
+    const SKY = "#7b7fc6", STAR = "#fff3c4", GROUND = "#6f9e95", GROUND_HI = "#80b0a5", LIT = "#ffe9a3";
+    const G = blank(N, N, SKY);
+    for (const [x, y] of [[13,4],[19,3],[23,7],[16,7],[25,12],[4,12],[10,9]]) put(G, x, y, STAR);
+    // crescent moon
+    ellipse(G, 7, 6.5, 2.6, 2.6, STAR); ellipse(G, 8.3, 5.6, 2.1, 2.1, SKY);
+    // ground
+    rect(G, 0, 24, N - 1, N - 1, GROUND); rect(G, 0, 24, N - 1, 24, GROUND_HI);
+    rect(G, 13, 25, 16, N - 1, "#b7b3cf");
+    function house(x0, w, roofTop, bodyTop, wall, wallLo, roof, roofLo, win) {
+      const half = w / 2, rows = bodyTop - roofTop;
+      for (let i = 0; i < rows; i++) {
+        const a = x0 + half - 1 - i, b = x0 + half + i;
+        for (let x = a; x <= b; x++) put(G, x, roofTop + i, i === rows - 1 || x === b ? roofLo : roof);
+      }
+      rect(G, x0, bodyTop, x0 + w - 1, 23, wall);
+      rect(G, x0 + w - 1, bodyTop, x0 + w - 1, 23, wallLo);
+      for (const [wx, wy] of win) rect(G, wx, wy, wx + 1, wy + 1, LIT);
+    }
+    house(2, 8, 11, 16, "#c8b8e8", "#ae9cd6", "#8f89b0", "#77719a", [[4,18]]);
+    house(20, 8, 12, 17, "#a9d4c0", "#8cbca6", "#5fa596", "#4f8e80", [[24,19]]);
+    house(10, 10, 7, 12, "#f7c0a8", "#e8a68c", "#ef8f83", "#d87569", [[12,14],[16,14]]);
+    rect(G, 14, 19, 15, 23, "#8a6a8f");
+    return G;
+  },
+});
+
+/* 4. Girl holding up a sparkle */
+ICONS.push({
+  n: 4, name: "Sparkle", desc: "The full Softserve girl holding up a sparkle, like she just checked off a habit. Happy and game-y.",
+  build() {
+    const BG = "#cdbff0", SHADOW = "#b4a4e2";
+    const K = clone(BODY);
+    // lower the right arm, then redraw it raised
+    for (const [x, y] of [[14,14],[14,15],[14,16],[13,16],[13,17],[14,17],[13,18],[14,18]]) K[y][x] = null;
+    stampKeys(K, [[5,8,"e"],[10,8,"e"],[4,9,"p"],[11,9,"p"],[7,10,"m"],[8,10,"m"]], "sparkle face");
+    const C = shade(K, BODY_RAMPS, "sparkle body");
+    const G = blank(N, N, BG);
+    const ox = 5, oy = 4;
+    rect(G, ox + 2, oy + 23, ox + 13, oy + 23, SHADOW);
+    rect(G, ox + 3, oy + 24, ox + 12, oy + 24, SHADOW);
+    stamp(G, C, ox, oy, "sparkle body");
+    const arm = [[13,14,SS.coral],[14,14,SS.coral],[14,13,SS.coral],[15,13,SS.coralLo],[15,12,SS.coral],[16,12,SS.coralLo],[16,11,SS.coral],[17,11,SS.coralLo]];
+    for (const [x, y, c] of arm) put(G, ox + x, oy + y, c);
+    for (const [x, y] of [[17,10],[18,10],[17,9],[18,9]]) put(G, ox + x, oy + y, SS.skin);
+    stamp(G, sprite(SPARK7, { y: "#ffc94a", Y: "#ffe08a", W: "#fff7d6" }, "spark"), ox + 15, oy + 1, "spark");
+    for (const [x, y] of [[ox + 12, oy + 2], [ox + 21, oy + 9]]) put(G, x, y, "#fff7d6");
+    return G;
+  },
+});
+
+/* 5. Stinky but cute */
+ICONS.push({
+  n: 5, name: "Stinky", desc: "The girl looking grumpy and muddy, with stink lines, flies, and a little poop. Funny, and says what the app is about.",
+  build() {
+    const BG = "#f6e2a0", SHADOW = "#e6cc80";
+    const K = clone(BODY);
+    stampKeys(K, [
+      [4,7,"e"],[5,8,"e"],[11,7,"e"],[10,8,"e"],[7,10,"e"],[8,10,"e"],
+      [11,10,"d"],[3,8,"d"],[6,15,"d"],[7,16,"D"],[10,17,"d"],[11,17,"D"],[5,20,"d"],[10,21,"d"],[11,22,"d"],
+    ], "stinky face");
+    const C = shade(K, BODY_RAMPS, "stinky body");
+    const G = blank(N, N, BG);
+    const ox = 4, oy = 4;
+    rect(G, ox + 2, oy + 23, ox + 13, oy + 23, SHADOW);
+    rect(G, ox + 3, oy + 24, ox + 12, oy + 24, SHADOW);
+    stamp(G, C, ox, oy, "stinky body");
+    stamp(G, STINK, 1, 11, "stink L");
+    stamp(G, STINK_S, 21, 9, "stink R1");
+    stamp(G, STINK_S, 24, 12, "stink R2");
+    stamp(G, FLY, 6, 2, "fly 1");
+    stamp(G, FLY2, 20, 5, "fly 2");
+    stamp(G, FLY, 13, 1, "fly 3");
+    const POOP = sprite([
+      "...d...", "..dbd..", ".dbhbd.", "dbbbbbd", ".ddddd.",
+    ], { d: SS.mudLo, b: SS.mud, h: "#b8916f" }, "poop");
+    stamp(G, POOP, 20, 23, "poop");
+    return G;
+  },
+});
+
+/* Neutral filler apps for the home-screen rows */
+const FILLERS = [
+  { label: "Messages", build() { const G = blank(N, N, "#52c46a"); ellipse(G, 15, 14, 9, 7.5, "#ffffff"); rect(G, 8, 19, 10, 22, "#ffffff"); return G; } },
+  { label: "Camera", build() { const G = blank(N, N, "#e6e6eb"); rect(G, 6, 10, 23, 22, "#3a3a40"); ellipse(G, 15, 16, 4.6, 4.6, "#8e8e96"); ellipse(G, 15, 16, 2.4, 2.4, "#3a3a40"); rect(G, 11, 8, 18, 9, "#3a3a40"); return G; } },
+  { label: "Mail", build() { const G = blank(N, N, "#3b8cf0"); rect(G, 6, 9, 23, 20, "#ffffff"); for (let i = 0; i < 9; i++) { put(G, 6 + i, 9 + Math.floor(i * 0.7), "#3b8cf0"); put(G, 23 - i, 9 + Math.floor(i * 0.7), "#3b8cf0"); } return G; } },
+  { label: "Clock", build() { const G = blank(N, N, "#1c1c1e"); ellipse(G, 15, 15, 10, 10, "#ffffff"); rect(G, 14, 8, 15, 15, "#1c1c1e"); rect(G, 15, 14, 19, 15, "#1c1c1e"); return G; } },
+];
+
+/* =====================================================================
+   Rendering: 1 cell = 1 canvas pixel, CSS upscale by a whole number.
+   ===================================================================== */
+const CANVAS_INFO = new Map();
+function hexToRgb(hex) { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function toCanvas(G, scale, label) {
+  if (!Number.isInteger(scale) || scale < 1) throw new Error(`${label}: scale must be a whole number`);
+  const h = G.length, w = G[0].length;
+  G.forEach((r, i) => { if (r.length !== w) throw new Error(`${label}: grid row ${i} is ${r.length}`); });
+  const cv = document.createElement("canvas");
+  cv.width = w; cv.height = h;
+  cv.style.width = w * scale + "px"; cv.style.height = h * scale + "px";
+  const ctx = cv.getContext("2d");
+  const img = ctx.createImageData(w, h);
+  const palette = new Set();
+  G.forEach((row, y) => row.forEach((c, x) => {
+    if (c === null) return;
+    if (!/^#[0-9a-f]{6}$/i.test(c)) throw new Error(`${label}: bad color ${c}`);
+    palette.add(c.toLowerCase());
+    const [r, g, b] = hexToRgb(c), i = (y * w + x) * 4;
+    img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = 255;
+  }));
+  ctx.putImageData(img, 0, 0);
+  CANVAS_INFO.set(cv, { w, h, scale, palette, label });
+  cv.setAttribute("aria-label", label);
+  return cv;
+}
+function appTile(G, label) {
+  const a = document.createElement("div"); a.className = "app";
+  a.appendChild(toCanvas(masked(G), 2, label));
+  const s = document.createElement("span"); s.textContent = label; a.appendChild(s);
+  return a;
+}
+function homeRow(kind, tiles) {
+  const w = document.createElement("div"); w.className = "wall " + kind;
+  tiles.forEach(t => w.appendChild(t));
+  return w;
+}
+
+function build() {
+  const grids = ICONS.map(ic => {
+    const G = ic.build();
+    if (G.length !== N || G.some(r => r.length !== N)) throw new Error(`icon ${ic.n}: grid is not ${N} x ${N}`);
+    if (G.some(r => r.some(c => c === null))) throw new Error(`icon ${ic.n}: has empty cells (icons must be full squares)`);
+    return G;
+  });
+  const fillers = FILLERS.map(f => f.build());
+
+  const lineup = document.getElementById("lineup");
+  for (const kind of ["light", "dark"]) {
+    lineup.appendChild(homeRow(kind, grids.map((G, i) => appTile(G, `${i + 1}`))));
+  }
+
+  const root = document.getElementById("cards");
+  ICONS.forEach((ic, i) => {
+    const card = document.createElement("section");
+    card.className = "card";
+    card.innerHTML = `
+      <div class="head"><div class="num">${ic.n}</div>
+        <div><div class="title">${ic.name}</div><p class="desc">${ic.desc}</p></div>
+      </div>`;
+    const body = document.createElement("div"); body.className = "body";
+    const big = document.createElement("div");
+    big.innerHTML = `<div class="label">Full square, 6x</div>`;
+    big.appendChild(toCanvas(grids[i], 6, `icon ${ic.n} big`));
+    body.appendChild(big);
+    const screens = document.createElement("div"); screens.className = "screens";
+    screens.innerHTML = `<div class="label">Home screen, real size</div>`;
+    for (const kind of ["light", "dark"]) {
+      const tiles = [appTile(fillers[0], FILLERS[0].label), appTile(grids[i], "Parasocial"),
+                     appTile(fillers[1], FILLERS[1].label), appTile(fillers[kind === "light" ? 3 : 2], FILLERS[kind === "light" ? 3 : 2].label)];
+      screens.appendChild(homeRow(kind, tiles));
+    }
+    body.appendChild(screens);
+    card.appendChild(body);
+    root.appendChild(card);
+  });
+}
+
+function pixelCheck() {
+  const fails = [];
+  let n = 0;
+  for (const [cv, info] of CANVAS_INFO) {
+    n++;
+    const rect = cv.getBoundingClientRect();
+    if (cv.width !== info.w || cv.height !== info.h) fails.push(`${info.label}: canvas ${cv.width}x${cv.height} != grid ${info.w}x${info.h}`);
+    if (!Number.isInteger(info.scale)) fails.push(`${info.label}: non-integer scale`);
+    if (Math.abs(rect.width - info.w * info.scale) > 0.01 || Math.abs(rect.height - info.h * info.scale) > 0.01)
+      fails.push(`${info.label}: shown ${rect.width}x${rect.height}, expected ${info.w * info.scale}x${info.h * info.scale}`);
+    const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+    let badA = 0, badC = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3];
+      if (a !== 0 && a !== 255) { badA++; continue; }
+      if (a === 255) {
+        const hex = "#" + [d[i], d[i + 1], d[i + 2]].map(v => v.toString(16).padStart(2, "0")).join("");
+        if (!info.palette.has(hex)) badC++;
+      }
+    }
+    if (badA) fails.push(`${info.label}: ${badA} partial-alpha pixels`);
+    if (badC) fails.push(`${info.label}: ${badC} off-palette pixels`);
+  }
+  const el = document.getElementById("check");
+  const msg = fails.length ? `Pixel check FAILED (${fails.length}): ${fails.join("; ")}` : `Pixel check passed: ${n} canvases, whole-number scale, solid alpha, palette colors only`;
+  el.textContent = msg;
+  el.className = fails.length ? "bad" : "ok";
+  console.log(msg);
+}
+
+try {
+  build();
+  requestAnimationFrame(() => requestAnimationFrame(pixelCheck));
+} catch (err) {
+  const el = document.getElementById("check");
+  el.textContent = "Pixel check FAILED: " + err.message;
+  el.className = "bad";
+  console.error(err);
+}
+</script>
+</body>
+</html>

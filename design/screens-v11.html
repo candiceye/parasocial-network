@@ -1,0 +1,1210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parasocial Screens v11</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Inter, system-ui, sans-serif; }
+  canvas.px { display: block; image-rendering: pixelated; image-rendering: crisp-edges; flex: none; }
+
+  .intro { margin: 4px 4px 22px; max-width: 640px; }
+  .intro h1 { font: 800 18px/1.2 Inter; letter-spacing: -.01em; }
+  .intro p { font: 500 13px/1.5 Inter; color: var(--muted-foreground, #777); margin-top: 6px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 30px 16px; align-items: start; }
+  .slot { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+  .cap { align-self: stretch; max-width: 390px; margin: 0 auto 10px; display: flex; gap: 8px; align-items: baseline; font: 700 12px/1.3 Inter; color: var(--foreground, #222); }
+  .cap .n { font: 800 11px Inter; font-variant-numeric: tabular-nums; min-width: 26px; padding: 2px 0; text-align: center; border: 2px solid currentColor; }
+  .cap .d { font-weight: 500; color: var(--muted-foreground, #777); }
+
+  /* ---------- phone shell ---------- */
+  .phone { --ink:#2b2540; --ink2:#5f5876; --line:#2b2540; --card:#ffffff; --btn:#ffcf5a; --mint:#9fe0c4; --coral:#ff9d8f; --sky:#bfe3f5;
+    position: relative; width: 100%; max-width: 390px; height: 844px; background: var(--ink); color: var(--ink); }
+  .screen { position: absolute; inset: 3px; overflow: hidden; background: var(--bg, #bfe3f5); }
+  .inner { position: absolute; inset: 0; padding: 12px 20px 22px; display: flex; flex-direction: column; gap: 14px; }
+  .status { display: flex; justify-content: space-between; align-items: center; font: 700 13px Inter; padding: 2px 8px 0; height: 22px; flex: none; }
+  .status .r { display: flex; gap: 6px; align-items: center; font: 800 11px Inter; }
+  .batt { width: 22px; height: 11px; border: 2px solid currentColor; padding: 1px; }
+  .batt i { display: block; height: 100%; width: 70%; background: currentColor; }
+  .night { color: #eef0ff; }
+
+  /* ---------- type ---------- */
+  .step { font: 800 11px Inter; letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); }
+  .night .step { color: #c9c6ec; }
+  .sub { font: 600 14px/1.45 Inter; color: var(--ink); }
+  .sub2 { font: 600 12.5px/1.4 Inter; color: var(--ink2); }
+  .note { font: 600 12px/1.45 Inter; color: var(--ink2); text-align: center; padding: 0 10px; }
+  .k { font: 800 10.5px Inter; letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); }
+  .ph { display: flex; flex-direction: column; gap: 4px; }
+  .ph.c { align-items: center; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* ---------- components ---------- */
+  .card { background: var(--card); border: 3px solid var(--line); box-shadow: 4px 4px 0 var(--line); }
+  .btn { flex: none; display: flex; justify-content: center; align-items: center; gap: 10px; background: var(--btn); color: var(--ink);
+    border: 3px solid var(--line); box-shadow: 0 5px 0 var(--line); padding: 15px 18px; font: 800 14px Inter; letter-spacing: .06em; text-transform: uppercase; }
+  .btn.ghost { background: var(--card); }
+  .btn.small { padding: 8px 12px; font-size: 11.5px; box-shadow: 0 3px 0 var(--line); }
+  .push { margin-top: auto; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .input { background: #fff; border: 3px solid var(--line); padding: 12px 14px; font: 600 15px Inter; display: flex; align-items: center; gap: 8px; min-height: 50px; }
+  .input.focus { box-shadow: 4px 4px 0 var(--btn), 4px 4px 0 3px var(--line); }
+  .input .ph2 { color: #a19bb5; }
+  .caret { width: 2px; height: 18px; background: var(--ink); }
+  .dots { letter-spacing: .18em; font-size: 18px; line-height: 1; }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .grow { flex: 1; min-width: 0; }
+  .tag { display: inline-flex; align-items: center; gap: 5px; font: 800 10.5px Inter; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border: 2px solid var(--line); background: #fff; white-space: nowrap; }
+  .tag.fresh { background: var(--mint); } .tag.stinky { background: #d6ec9a; } .tag.hungry { background: #ffc98a; } .tag.mad { background: var(--coral); } .tag.wait { background: #e2ddf6; } .tag.you { background: var(--btn); }
+
+  .opt { display: flex; align-items: center; gap: 12px; padding: 13px 14px; background: #fff; border: 3px solid var(--line); font: 700 15px Inter; }
+  .opt.on { background: var(--btn); box-shadow: 4px 4px 0 var(--line); }
+  .opt .t { flex: 1; }
+  .opt .s { font: 600 12px Inter; color: var(--ink2); }
+  .radio { width: 20px; height: 20px; border: 3px solid var(--line); background: #fff; display: grid; place-items: center; flex: none; }
+  .on .radio i { width: 8px; height: 8px; background: var(--ink); }
+
+  .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .chip { display: flex; align-items: center; gap: 9px; padding: 10px 11px; background: #fff; border: 3px solid #d7d2e6; font: 700 13px Inter; min-width: 0; }
+  .chip.on { background: var(--btn); border-color: var(--line); box-shadow: 3px 3px 0 var(--line); }
+  .chip span.t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill { font: 700 12.5px Inter; padding: 5px 9px; background: #fff; border: 2px solid var(--line); display: inline-flex; gap: 6px; align-items: center; }
+  .pill b { font-weight: 800; color: var(--ink2); }
+
+  .seg { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); border: 3px solid var(--line); background: #fff; }
+  .seg span { text-align: center; font: 800 11px Inter; letter-spacing: .05em; text-transform: uppercase; color: var(--ink2); padding: 7px 0; }
+  .seg span + span { border-left: 3px solid var(--line); }
+  .seg span.on { background: var(--ink); color: #fff; }
+
+  .toggle { width: 50px; height: 28px; border: 3px solid var(--line); background: #e6e2f2; position: relative; flex: none; }
+  .toggle i { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; background: #fff; border: 3px solid var(--line); }
+  .toggle.on { background: var(--mint); }
+  .toggle.on i { left: auto; right: 2px; }
+
+  .list { display: flex; flex-direction: column; }
+  .li { display: flex; align-items: center; gap: 12px; padding: 13px 14px; font: 700 14px Inter; }
+  .li + .li { border-top: 3px solid #ece8f6; }
+  .li .v { font: 600 13px Inter; color: var(--ink2); }
+  .chev { font: 800 15px Inter; color: var(--ink2); }
+  .danger { color: #c2413a; }
+
+  /* ---------- town overlay ---------- */
+  .world { position: absolute; left: 0; top: 0; }
+  .lab { position: absolute; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; }
+  .lab .nm { font: 800 11.5px Inter; padding: 1px 6px; background: #fff; border: 2px solid var(--line); white-space: nowrap; }
+  .lab .nm.ward { background: var(--btn); }
+  .ov { position: absolute; left: 14px; right: 14px; }
+  .hud { display: flex; gap: 10px; }
+  .hud .card { flex: 1; display: flex; align-items: center; gap: 9px; padding: 8px 10px; min-width: 0; }
+  .hud .v { font: 800 17px Inter; font-variant-numeric: tabular-nums; line-height: 1; }
+  .hud .l { font: 800 9.5px Inter; letter-spacing: .07em; text-transform: uppercase; color: var(--ink2); margin-top: 3px; white-space: nowrap; }
+  .iconbtn { width: 46px; flex: none; display: grid; place-items: center; background: #fff; border: 3px solid var(--line); box-shadow: 4px 4px 0 var(--line); }
+  .hint { align-self: center; font: 700 12px Inter; background: #fff; border: 2px solid var(--line); padding: 4px 10px; }
+  .edge { position: absolute; display: flex; align-items: center; gap: 6px; font: 800 11px Inter; background: var(--btn); border: 2px solid var(--line); padding: 4px 8px 4px 6px; box-shadow: 3px 3px 0 var(--line); }
+  .count { font: 700 12px Inter; background: var(--ink); color: #fff; padding: 2px 7px; margin-left: 4px; letter-spacing: .02em; text-transform: none; }
+
+  /* sheet */
+  .sheet { position: absolute; left: 10px; right: 10px; bottom: 10px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .sheet .x { margin-left: auto; align-self: flex-start; font: 800 11px Inter; letter-spacing: .05em; text-transform: uppercase; border: 2px solid var(--line); padding: 4px 8px; background: #fff; }
+  .nm2 { font: 800 22px/1 Inter; letter-spacing: -.01em; margin-bottom: 6px; }
+  .meter { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .mcell { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 4px 7px; border: 3px solid var(--line); background: #f3f1f9; font: 800 10px Inter; letter-spacing: .06em; text-transform: uppercase; color: #9c96b0; }
+  .mcell.on { color: var(--ink); }
+  .mcell.on.s1 { background: #d6ec9a; } .mcell.on.s2 { background: #ffc98a; } .mcell.on.s3 { background: #e9c9a6; }
+  .mini { width: 32px; height: 32px; display: grid; place-items: center; border: 3px solid var(--line); background: #f3f1f9; }
+  .mini.was { background: #fff; border-style: dashed; }
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .day { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 800 9.5px Inter; letter-spacing: .05em; text-transform: uppercase; color: var(--ink2); }
+  .day b { width: 100%; text-align: center; font: 800 12px Inter; font-variant-numeric: tabular-nums; color: var(--ink); padding: 6px 0; border: 2px solid var(--line); background: #fff; }
+  .day b.full { background: var(--mint); } .day b.part { background: #ffe9a6; } .day b.zero { background: var(--coral); }
+  .day i { font: 800 9.5px Inter; font-style: normal; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+  .day i.plus { color: #b07a10; } .day i.bar { color: #c2413a; }
+  .day b.future { border-style: dashed; border-color: #bdb7d0; color: #bdb7d0; background: transparent; }
+  .day b.today { box-shadow: 0 3px 0 var(--line); }
+  .kv { display: flex; justify-content: space-between; align-items: center; gap: 10px; font: 600 13.5px Inter; }
+  .kv b { font-weight: 800; }
+  .hr { height: 3px; background: #ece8f6; }
+
+  /* habit rows */
+  .hrow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+  .hrow .t { flex: 1; font: 700 15px Inter; }
+  .hrow.on .t { color: var(--ink2); text-decoration: line-through; text-decoration-thickness: 2px; }
+  .gain { font: 800 11px Inter; letter-spacing: .04em; text-transform: uppercase; padding: 3px 7px; border: 2px solid var(--line); white-space: nowrap; }
+  .gain.clean { background: #d6ec9a; } .gain.coin { background: var(--btn); }
+
+  /* customizer */
+  .cz-stage { display: flex; justify-content: center; padding-top: 2px; }
+  .panel { padding: 14px; display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow: hidden; }
+  .opts { display: flex; gap: 6px; flex-wrap: nowrap; overflow: hidden; padding: 0 3px 3px 0; margin-right: -14px; }
+  .tile { border: 3px solid #d7d2e6; background: #f6f4fb; padding: 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; font: 700 9.5px Inter; color: var(--ink2); }
+  .tile.on { border-color: var(--line); background: #fff; box-shadow: 3px 3px 0 var(--line); color: var(--ink); }
+  .sw { width: 26px; height: 26px; flex: none; border: 3px solid #fff; outline: 3px solid #d7d2e6; margin: 3px 2px 3px 3px; }
+  .sw.on { outline-color: var(--line); box-shadow: 3px 3px 0 3px var(--line); }
+
+  /* lock screen */
+  .lock { position: absolute; inset: 0; padding: 64px 12px 20px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .ltime { font: 700 84px/1 Inter; letter-spacing: -.04em; color: #f2f1ff; font-variant-numeric: tabular-nums; }
+  .ldate { font: 600 17px Inter; color: #e2e0fa; margin-bottom: 26px; }
+  .notif { align-self: stretch; display: flex; gap: 11px; padding: 12px 13px; background: #eceaf8; border: 3px solid var(--line); box-shadow: 4px 4px 0 var(--line); color: #1d1a2c; }
+  .nb { flex: 1; min-width: 0; }
+  .nt { display: flex; justify-content: space-between; font: 700 11px Inter; color: #6a6680; text-transform: uppercase; letter-spacing: .04em; }
+  .nx { font: 600 15px/1.35 Inter; margin-top: 3px; }
+  .lockfoot { margin-top: auto; font: 700 11px Inter; letter-spacing: .06em; text-transform: uppercase; color: #c9c6ec; background: #2b2540; padding: 4px 9px; border: 2px solid #c9c6ec; }
+
+  /* install */
+  .stepc { display: flex; gap: 12px; align-items: center; padding: 12px 14px; }
+  .bubble { width: 28px; height: 28px; flex: none; display: grid; place-items: center; font: 800 13px Inter; background: var(--ink); color: #fff; }
+  .safari { position: absolute; left: 0; right: 0; bottom: 0; background: #f4f3f8; border-top: 3px solid var(--line); padding: 10px 22px 26px; display: flex; justify-content: space-between; align-items: center; }
+  .safari .ic { width: 36px; height: 36px; display: grid; place-items: center; }
+  .safari .ic.hl { background: var(--btn); border: 3px solid var(--line); }
+  .url { position: absolute; left: 14px; right: 14px; bottom: 86px; background: #fff; border: 3px solid var(--line); padding: 9px 12px; font: 600 13px Inter; text-align: center; color: var(--ink2); }
+
+  #check { margin-top: 26px; font: 600 12px/1.4 Inter; padding: 8px 12px; border: 2px solid currentColor; display: inline-block; }
+  #check.pass { color: #2f8a5b; } #check.fail { color: #c2413a; }
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>Parasocial Network, screens v11 (Softserve)</h1>
+  <p>Full v1 flow in the Softserve style. Characters have no outlines, a tiny dot face and a shine band on the hair. Every sprite, icon, scene and pixel heading is a cell grid drawn 1 cell = 1 canvas pixel and scaled by a whole number. Story: it's Thursday. Candice looks after Derek this week, Lee forgot Sam all week, and Jo joined today.</p>
+</div>
+<div class="grid" id="grid"></div>
+<div id="check">Running pixel check...</div>
+<script>
+/* ======================================================================
+   PIXEL RULE: every piece of art is a grid of cells; each cell is one
+   solid palette color or empty. Polygons are rasterized by each cell's
+   center, so no cell is ever split. Canvases are 1 cell = 1 canvas pixel,
+   upscaled by a whole number. Motion happens in whole cells. Time-of-day
+   tinting recolors whole cells, never blends inside one.
+   ====================================================================== */
+function blank(w, h, c = null) { const mk = v => Array.from({ length: h }, () => Array(w).fill(v)); return { w, h, cells: mk(c), own: mk(null), lay: mk(null) }; }
+function grid(rows, pal, name = "grid") {
+  const w = rows[0].length;
+  rows.forEach((r, i) => {
+    if (r.length !== w) throw new Error(`${name}: row ${i} is ${r.length} wide, expected ${w}: "${r}"`);
+    for (const ch of r) if (ch !== "." && !(ch in pal)) throw new Error(`${name}: unknown color key "${ch}"`);
+  });
+  return { w, h: rows.length, cells: rows.map(r => [...r].map(ch => ch === "." ? null : pal[ch])) };
+}
+function stamp(dst, src, x0, y0, owner, layer) {
+  src.cells.forEach((row, y) => row.forEach((c, x) => {
+    const X = x0 + x, Y = y0 + y;
+    if (c && X >= 0 && Y >= 0 && X < dst.w && Y < dst.h) { dst.cells[Y][X] = c; if (dst.own && owner !== undefined) dst.own[Y][X] = owner; if (dst.lay) dst.lay[Y][X] = layer || null; }
+  }));
+}
+function put(g, x, y, c) { if (x >= 0 && y >= 0 && x < g.w && y < g.h) g.cells[y][x] = c; }
+function rect(g, x0, y0, x1, y1, c) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) put(g, x, y, c); }
+function fillPoly(g, pts, c, owner) {
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.max(0, Math.floor(Math.min(...xs))), x1 = Math.min(g.w - 1, Math.ceil(Math.max(...xs)));
+  const y0 = Math.max(0, Math.floor(Math.min(...ys))), y1 = Math.min(g.h - 1, Math.ceil(Math.max(...ys)));
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const px = x + .5, py = y + .5; let pos = false, neg = false;
+    for (let k = 0; k < pts.length; k++) {
+      const [ax, ay] = pts[k], [bx, by] = pts[(k + 1) % pts.length];
+      const cr = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+      if (cr > 0) pos = true; else if (cr < 0) neg = true;
+    }
+    if (!(pos && neg)) { g.cells[y][x] = c; if (g.own && owner !== undefined) g.own[y][x] = owner; if (g.lay) g.lay[y][x] = null; }
+  }
+}
+let ALL = [];
+const hexRGB = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const toHex = ([r, g, b]) => "#" + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+const mix = (a, b, t) => { const A = hexRGB(a), B = hexRGB(b); return toHex(A.map((v, i) => v + (B[i] - v) * t)); };
+const mul = (a, k) => toHex(hexRGB(a).map(v => v * k));
+const lum = c => { const [r, g, b] = hexRGB(c); return .299 * r + .587 * g + .114 * b; };
+function paint(cv, g) {
+  const ctx = cv.getContext("2d"), img = ctx.createImageData(g.w, g.h), d = img.data;
+  for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+    const c = g.cells[y][x]; if (!c) continue;
+    if (!/^#[0-9a-f]{6}$/i.test(c)) throw new Error(`bad color ${c}`);
+    const [r, gg, b] = hexRGB(c), i = (y * g.w + x) * 4; d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+function canvasFor(g, scale) {
+  if (!Number.isInteger(scale) || scale < 1) throw new Error(`scale must be a whole number, got ${scale}`);
+  const cv = document.createElement("canvas");
+  cv.className = "px"; cv.width = g.w; cv.height = g.h;
+  cv.style.width = g.w * scale + "px"; cv.style.height = g.h * scale + "px";
+  ALL.push({ cv, g, scale }); paint(cv, g); return cv;
+}
+function repaint(cv, g) { const rec = ALL.find(a => a.cv === cv); if (!rec) return; rec.g = g; paint(cv, g); }
+
+/* ===== Pixel font ===== */
+const GLYPHS = {
+  A:[".###.","#...#","#...#","#####","#...#","#...#","#...#"], B:["####.","#...#","#...#","####.","#...#","#...#","####."],
+  C:[".###.","#...#","#....","#....","#....","#...#",".###."], D:["####.","#...#","#...#","#...#","#...#","#...#","####."],
+  E:["#####","#....","#....","####.","#....","#....","#####"], F:["#####","#....","#....","####.","#....","#....","#...."],
+  G:[".###.","#...#","#....","#.###","#...#","#...#",".####"], H:["#...#","#...#","#...#","#####","#...#","#...#","#...#"],
+  I:["###",".#.",".#.",".#.",".#.",".#.","###"], J:["..###","...#.","...#.","...#.","#..#.","#..#.",".##.."],
+  K:["#...#","#..#.","#.#..","##...","#.#..","#..#.","#...#"], L:["#....","#....","#....","#....","#....","#....","#####"],
+  M:["#...#","##.##","#.#.#","#.#.#","#...#","#...#","#...#"], N:["#...#","##..#","#.#.#","#..##","#...#","#...#","#...#"],
+  O:[".###.","#...#","#...#","#...#","#...#","#...#",".###."], P:["####.","#...#","#...#","####.","#....","#....","#...."],
+  Q:[".###.","#...#","#...#","#...#","#.#.#","#..#.",".##.#"], R:["####.","#...#","#...#","####.","#.#..","#..#.","#...#"],
+  S:[".####","#....","#....",".###.","....#","....#","####."], T:["#####","..#..","..#..","..#..","..#..","..#..","..#.."],
+  U:["#...#","#...#","#...#","#...#","#...#","#...#",".###."], V:["#...#","#...#","#...#","#...#","#...#",".#.#.","..#.."],
+  W:["#...#","#...#","#...#","#.#.#","#.#.#","#.#.#",".#.#."], X:["#...#","#...#",".#.#.","..#..",".#.#.","#...#","#...#"],
+  Y:["#...#","#...#",".#.#.","..#..","..#..","..#..","..#.."], Z:["#####","....#","...#.","..#..",".#...","#....","#####"],
+  "0":[".###.","#...#","#..##","#.#.#","##..#","#...#",".###."], "1":["..#..",".##..","..#..","..#..","..#..","..#..",".###."],
+  "2":[".###.","#...#","....#","...#.","..#..",".#...","#####"], "3":["####.","....#","....#",".###.","....#","....#","####."],
+  "4":["#...#","#...#","#...#","#####","....#","....#","....#"], "5":["#####","#....","####.","....#","....#","#...#",".###."],
+  "6":[".###.","#....","#....","####.","#...#","#...#",".###."], "7":["#####","....#","...#.","..#..",".#...",".#...",".#..."],
+  "8":[".###.","#...#","#...#",".###.","#...#","#...#",".###."], "9":[".###.","#...#","#...#",".####","....#","....#",".###."],
+  "$":["..#..",".####","#.#..",".###.","..#.#","####.","..#.."], "+":[".....","..#..","..#..","#####","..#..","..#..","....."],
+  ":":[".","#",".",".",".","#","."], "!":["#","#","#","#","#",".","#"], "?":[".###.","#...#","....#","...#.","..#..",".....","..#.."],
+  "'":["#","#",".",".",".",".","."], ".":[".",".",".",".",".",".","#"], " ":["..","..","..","..","..","..",".."],
+};
+for (const [k, g] of Object.entries(GLYPHS)) g.forEach((r, i) => { if (r.length !== g[0].length || g.length !== 7) throw new Error(`glyph ${k} row ${i}`); });
+function textGrid(str, color, shadow) {
+  const chars = [...str.toUpperCase()].map(ch => { if (!GLYPHS[ch]) throw new Error(`no glyph "${ch}"`); return GLYPHS[ch]; });
+  const w = chars.reduce((s, g) => s + g[0].length + 1, 0) - 1 + (shadow ? 1 : 0);
+  const out = blank(w, shadow ? 8 : 7);
+  const pass = (c, dx, dy) => { let x = 0; chars.forEach(g => { g.forEach((r, y) => [...r].forEach((ch, i) => { if (ch === "#") out.cells[y + dy][x + i + dx] = c; })); x += g[0].length + 1; }); };
+  if (shadow) pass(shadow, 1, 1); pass(color, 0, 0); return out;
+}
+
+/* =====================================================================
+   SOFTSERVE CHARACTERS, 18 x 26 cells.
+   A material key map (symmetric halves mirrored), then Softserve shading:
+   no outline; a deeper tone of the same color on bottom/right edges where
+   one material meets another; a cast shadow under hair; a pastel shine
+   band across the crown; a tiny dot face.
+   ===================================================================== */
+const SW = 18, SH = 26;
+const mir = half => half + [...half].reverse().join("");
+function symRows(halves, name) {
+  return halves.map((r, i) => { if (r.length !== SW / 2) throw new Error(`${name}: half row ${i} is ${r.length}, expected ${SW / 2}`); return mir(r); });
+}
+const BODY = symRows([
+  ".........", ".........", ".........",
+  "......sss", "....sssss", "...ssssss",
+  "..sssssss", "..sssssss", "..sssssss", "..sssssss", "..sssssss", "..sssssss", "..sssssss",
+  "...ssssss", "....sssss",
+  ".....tttt", "...tttttt",
+  "...aatttt", "...aatttt", "...aatttt", "...kktttt",
+  ".....pppp", ".....ppp.", ".....ppp.", ".....fff.", "....ffff.",
+], "body");
+if (BODY.length !== SH) throw new Error(`body has ${BODY.length} rows`);
+const HAIR = {
+  Short: [".........",".........","......hhh","....hhhhh","...hhhhhh","..hhhhhhh","..hhhhhhh","..hhhhhhh","..hh.hh..","..h......"],
+  Long:  [".........",".........","......hhh","....hhhhh","...hhhhhh","..hhhhhhh",".hhhhhhhh",".hhhhhh..",".hhhh....",".hhh.....",
+          ".hhh.....",".hhh.....",".hhh.....",".hhh.....",".hhh.....",".hh......",".hh......",".hh......",".hh......",".h......."],
+  Bob:   [".........",".........","......hhh","....hhhhh","...hhhhhh","..hhhhhhh",".hhhhhhhh",".hhhhhhhh",".hhhhhhhh",".hhh.....",
+          ".hhh.....",".hhh.....",".hhh.....",".hhh.....","..h......"],
+  Bun:   [".......hh","......hhh","......hhh","....hhhhh","...hhhhhh","..hhhhhhh","..hhhhhhh","..hhhhhhh","..hh.....","..h......"],
+  Curly: [".........","....hh.hh","...hhhhhh","..hhhhhhh",".hhhhhhhh",".hhhhhhhh","hhhhhhhhh","hhhhhhhhh","hhhh.....","hhh......",
+          "hhh......",".hh......","hhh......",".h......."],
+  Spiky: [".........","...h...h.","...hh.hhh","..hhhhhhh","..hhhhhhh",".hhhhhhhh","..hhhhhhh","..hhhhhhh","..h.hh.h.","..h......"],
+};
+const HATS = {
+  None: null,
+  Cap:    [".........",".........","......qqq","....qqqqq","...qqqqqq","..qqqqqqq","..qqqqqqq",".rrrrrrrr"],
+  Beanie: [".........","........o",".....qqqq","....qqqqq","...qqqqqq","..qqqqqqq","..rrrrrrr","..rrrrrrr"],
+};
+const HAIR_K = {}, HAT_K = {};
+for (const [k, v] of Object.entries(HAIR)) HAIR_K[k] = symRows(v, `hair ${k}`);
+for (const [k, v] of Object.entries(HATS)) HAT_K[k] = v ? symRows(v, `hat ${k}`) : null;
+
+const SKINS  = ["#fde7d6", "#f6d0b1", "#e8b48f", "#c98f6b", "#a06d4e", "#7a5038"];
+const HAIRS  = ["#4d4066", "#7a5a48", "#c98a5a", "#f0c978", "#f2a3a0", "#8fb8e0", "#b9a3e3"];
+const TOPS   = ["#f7a396", "#f6d27a", "#8fd0c4", "#93bfe8", "#b9a3e3", "#f5efe4", "#6e5f8f", "#f2a8c4"];
+const OUTFITS = {
+  Jacket: { pants: "#8f89b0", shoes: "#ffffff" },
+  Tee:    { pants: "#7d8fb8", shoes: "#f7a396" },
+  Hoodie: { pants: "#6e5f8f", shoes: "#ffffff" },
+  Tank:   { pants: "#d9b98f", shoes: "#ffffff", shorts: true },
+  Dress:  { pants: null,      shoes: "#e5877d", dress: true },
+};
+const MOUTH = "#e07d86", BLUSH = "#f8b5ad", DIRT = "#a07c5c", DIRT2 = "#866447";
+const loOf = c => mix(mul(c, .86), "#6a4a8a", .10);
+const hiOf = c => mix(c, "#ffffff", .38);
+const BARS_MOOD = ["fresh", "stinky", "hungry", "mad"];
+
+function character(look, mood = "fresh", frame = 0, blink = false) {
+  const K = BODY.map(r => [...r]);
+  const set = (x, y, v) => { if (x >= 0 && y >= 0 && x < SW && y < SH) K[y][x] = v; };
+  const both = (x, y, v) => { set(x, y, v); set(SW - 1 - x, y, v); };
+  const of = look.outfit, O = OUTFITS[of];
+  if (!O) throw new Error(`unknown outfit ${of}`);
+
+  if (of === "Tee")    { both(3, 19, "A"); both(4, 19, "A"); }
+  if (of === "Jacket") { for (let y = 16; y <= 20; y++) { set(8, y, "i"); set(9, y, "i"); } both(7, 16, "i"); }
+  if (of === "Hoodie") { for (let x = 4; x <= 13; x++) set(x, 15, "u"); both(7, 17, "i"); both(7, 18, "i"); for (let x = 6; x <= 11; x++) set(x, 20, "v"); }
+  if (of === "Tank")   { for (let y = 16; y <= 19; y++) { both(3, y, "A"); both(4, y, "A"); } both(5, 15, "A"); both(6, 15, "A"); both(5, 16, "A"); }
+  if (O.shorts) for (let x = 0; x < SW; x++) if (K[23][x] === "p") K[23][x] = "L";
+  if (O.dress) {
+    for (let x = 4; x <= 13; x++) { set(x, 21, "d"); set(x, 22, "d"); }
+    for (let x = 0; x < SW; x++) if (K[23][x] === "p") K[23][x] = "L";
+  }
+  if (look.bag) { both(6, 16, "b"); both(6, 17, "b"); both(6, 18, "b"); both(3, 15, "B"); both(4, 15, "B"); }
+
+  const hair = HAIR_K[look.hair], hat = HAT_K[look.hat || "None"];
+  if (!hair) throw new Error(`unknown hair ${look.hair}`);
+  hair.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== ".") set(x, y, "h"); }));
+  if (hat) {
+    // the hat replaces hair above the brim; side hair below the brim stays
+    for (let y = 0; y < hat.length; y++) for (let x = 0; x < SW; x++) if (K[y][x] === "h" && (y < hat.length - 1 || hat[y][x] !== ".")) K[y][x] = BODY[y][x] === "s" ? "s" : ".";
+    hat.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== ".") set(x, y, ch); }));
+  }
+  // shine band follows the top of the hair (or hat crown)
+  const crown = hat ? "q" : "h";
+  for (const x of [4, 5, 6, 7, 10, 11, 12, 13]) {
+    let t = -1; for (let y = 0; y < SH; y++) if (K[y][x] === crown) { t = y; break; }
+    if (t >= 0 && K[t + 1][x] === crown && K[t + 2][x] === crown) K[t + 1][x] = crown === "h" ? "H" : "Q";
+  }
+
+  // face: eyes row 10, blush row 11, mouth row 12
+  const eyes = () => both(6, 10, blink ? "l" : "e");
+  if (mood === "fresh") { eyes(); both(5, 11, "c"); set(8, 12, "m"); set(9, 12, "m"); }
+  if (mood === "stinky") { eyes(); set(8, 12, "e"); set(9, 12, "e"); }
+  if (mood === "hungry") { eyes(); both(5, 9, "e"); both(6, 8, "e"); set(7, 13, "e"); set(8, 12, "e"); set(9, 12, "e"); set(10, 13, "e"); }
+  if (mood === "mad") {
+    both(6, 10, "e"); both(5, 8, "e"); both(6, 9, "e");
+    for (let x = 7; x <= 10; x++) set(x, 12, "e"); set(8, 13, "m"); set(9, 13, "m");
+    both(4, 11, "R"); both(5, 11, "R");
+  }
+  if (mood === "mad" && frame % 2 === 0) {      // shaking fists
+    for (let y = 17; y <= 20; y++) { both(3, y, "."); both(4, y, "."); }
+    for (const [x, y, v] of [[3, 16, "a"], [2, 15, "a"], [0, 13, "k"], [1, 13, "k"], [0, 14, "k"], [1, 14, "k"]]) both(x, y, v);
+  }
+  if (mood === "mad" && frame % 4 >= 2) {       // stomp: left foot lifted one cell
+    for (let x = 4; x <= 7; x++) set(x, 25, ".");
+    set(5, 23, "."); set(6, 23, "."); set(7, 23, ".");
+    for (let x = 5; x <= 7; x++) set(x, 22, "p");
+    for (let x = 4; x <= 7; x++) set(x, 24, "f");
+    for (let x = 5; x <= 7; x++) set(x, 23, "f");
+    set(4, 24, ".");
+  }
+
+  const skin = look.skin, top = look.top, hatC = look.hatColor || top;
+  const face = lum(skin) < 150 ? "#2f2440" : "#4d4066";
+  const C = {
+    s: skin, A: skin, L: skin, k: skin, l: loOf(skin),
+    e: face, m: MOUTH, c: BLUSH, R: mix(BLUSH, "#e0455f", .35),
+    t: top, a: top, u: top, v: top, d: top, i: "#ffffff",
+    b: top === "#8fd0c4" ? "#f6d27a" : "#8fd0c4", B: top === "#8fd0c4" ? "#f6d27a" : "#8fd0c4",
+    p: O.pants || top, f: O.shoes,
+    h: look.hairColor, H: hiOf(look.hairColor),
+    q: hatC, Q: hiOf(hatC), r: loOf(hatC), o: "#ffffff",
+  };
+  const group = ch => ({ e: "s", m: "s", c: "s", R: "s", l: "s", k: "s", A: "s", L: "s", H: "h", Q: "q", a: "t", u: "t", v: "t", B: "b" })[ch] || ch;
+  const flat = new Set([..."emcRHQoilr"]);
+  const G = (x, y) => (x < 0 || y < 0 || x >= SW || y >= SH || K[y][x] === ".") ? null : group(K[y][x]);
+  const out = blank(SW, SH);
+  for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
+    const ch = K[y][x]; if (ch === ".") continue;
+    let c = C[ch];
+    if (c === undefined) throw new Error(`character: key "${ch}" has no color`);
+    if (!flat.has(ch)) {
+      const gr = group(ch);
+      let lo = G(x + 1, y) !== gr || G(x, y + 1) !== gr;
+      if (gr === "s" && (G(x, y - 1) === "h" || G(x, y - 1) === "q")) lo = true;
+      if (ch === "u" || ch === "v") lo = true;
+      if (lo) c = loOf(c);
+    }
+    out.cells[y][x] = c;
+  }
+  const bars = BARS_MOOD.indexOf(mood);
+  const SMUDGE = [[11, 18], [6, 19], [13, 12], [7, 22], [12, 16], [10, 23]];
+  for (const [x, y] of SMUDGE.slice(0, Math.max(0, bars) * 2)) if (out.cells[y][x] && K[y][x] !== "e") out.cells[y][x] = (x + y) % 2 ? DIRT : DIRT2;
+  return out;
+}
+
+const LOOKS = {
+  me:    { name: "Candice", hair: "Long",  hairColor: "#4d4066", skin: "#fde7d6", outfit: "Hoodie", top: "#f7a396", hat: "None", bag: true },
+  sam:   { name: "Sam",     hair: "Spiky", hairColor: "#f0c978", skin: "#f6d0b1", outfit: "Jacket", top: "#8fd0c4", hat: "None", bag: true },
+  ana:   { name: "Ana",     hair: "Bun",   hairColor: "#4d4066", skin: "#c98f6b", outfit: "Dress",  top: "#93bfe8", hat: "None", bag: false },
+  lee:   { name: "Lee",     hair: "Short", hairColor: "#7a5a48", skin: "#e8b48f", outfit: "Tee",    top: "#f6d27a", hat: "Cap", hatColor: "#f7a396", bag: true },
+  derek: { name: "Derek",   hair: "Curly", hairColor: "#4d4066", skin: "#a06d4e", outfit: "Tee",    top: "#b9a3e3", hat: "None", bag: false },
+  jo:    { name: "Jo",      hair: "Bob",   hairColor: "#f2a3a0", skin: "#f6d0b1", outfit: "Tank",   top: "#93bfe8", hat: "Beanie", hatColor: "#8fd0c4", bag: true },
+};
+
+/* ===== Props and effects (Softserve: no outlines) ===== */
+const FLY_A = grid(["w.w", ".o."], { o: "#4d4066", w: "#e4eef8" }, "fly a");
+const FLY_B = grid(["...", "wow"], { o: "#4d4066", w: "#e4eef8" }, "fly b");
+const STINK = [grid([".g", "g.", "g.", ".g", ".g", "g."], { g: "#8cc152" }, "stink a"), grid(["g.", ".g", ".g", "g.", "g.", ".g"], { g: "#8cc152" }, "stink b")];
+const GROWL = grid(["o.o.o", ".o.o."], { o: "#f0a04b" }, "growl");
+const POOP = grid(["...d...", "..dhd..", ".dbbbd.", "dbhbbbd", ".ddddd."], { d: "#6b4426", b: "#8a5a30", h: "#a8743f" }, "poop");
+const ANGER = grid(["rr.rr", "r...r", ".....", "r...r", "rr.rr"], { r: "#ef6a6a" }, "anger");
+const HEART = grid([".a.a.", "aaaaa", "aaaaa", ".aaa.", "..a.."], { a: "#ff8fa3" }, "heart");
+const SPARK = grid(["..y..", "..y..", "yyoyy", "..y..", "..y.."], { y: "#ffd25a", o: "#fff4cc" }, "spark");
+const COIN = grid([".ccc.", "cyyyc", "cyoyc", "cyoyc", "cyyyc", ".ccc."], { c: "#e8a93a", y: "#ffd25a", o: "#fff4cc" }, "coin");
+const TREE = grid([
+  ".....gggg.....", "...gggGgggg...", "..ggGGgggggg..", ".gggGggggggdg.", "ggGgggggggggdg", "gggggggggggddg",
+  "gggggggggggddg", ".gggggggggddd.", "..gdggggddd...", "...ddddddd....", "......tt......", "......tT......", "......tT......",
+], { g: "#8fcf8a", G: "#b5e3a6", d: "#72b57a", t: "#b08868", T: "#957058" }, "tree");
+const CONE = grid([".o.", ".w.", "ooo"], { o: "#ff9d6b", w: "#ffffff" }, "cone");
+const LAMP = grid(["lll", ".p.", ".p.", ".p.", ".p.", ".p.", ".p.", ".p.", ".p.", ".p.", ".p.", ".p.", ".p.", ".p.", ".p.", "ppp"], { l: "#fff3c4", p: "#8a80ab" }, "lamp");
+const R = (...a) => { let s = ""; for (let k = 0; k < a.length; k += 2) s += a[k].repeat(a[k + 1]); return s; };
+const BENCH = grid(["bbbbbbbb", "BBBBBBBB", ".l....l."], { b: "#e0b48a", B: "#c99f78", l: "#8a80ab" }, "bench");
+const SHELTER = grid([
+  R("r", 20), R("R", 20), R(".", 1, "p", 1, ".", 16, "p", 1, ".", 1),
+  ...Array(7).fill(R(".", 1, "p", 1, "g", 16, "p", 1, ".", 1)),
+  R(".", 1, "p", 1, ".", 16, "p", 1, ".", 1), R(".", 1, "p", 1, ".", 1, "b", 14, ".", 1, "p", 1, ".", 1), R(".", 1, "p", 1, ".", 1, "B", 1, ".", 12, "B", 1, ".", 1, "p", 1, ".", 1),
+  R(".", 1, "p", 1, ".", 16, "p", 1, ".", 1),
+], { r: "#ff9d8f", R: "#e5877d", p: "#8a80ab", g: "#d9eef7", b: "#c99f78", B: "#a8805e" }, "shelter");
+
+/* ===== Small UI icons (pixel, 9 x 9 unless noted) ===== */
+const ICON_ROWS = {
+  walk: ["....oo...","....oo...","...oooo..","..o.oo.o.","....oo...","...o..o..","...o...o.","..o....o.","........."],
+  book: [".........",".oo...oo.","o..o.o..o","o..o.o..o","o..o.o..o","o..o.o..o",".ooooooo.",".........","........."],
+  drop: ["....o....","....o....","...ooo...","..ooooo..","..ooooo..","..ooooo..","...ooo...",".........","........."],
+  moon: ["...ooo...","..oo.....",".oo......",".oo......",".oo......","..oo...o.","...ooooo.",".........","........."],
+  yoga: ["....oo...","....oo...","o..oooo..o",".........","........."].slice(0, 0),
+  pen:  [".......oo","......o.o",".....o.o.","....o.o..","...o.o...","..oo.....","..o......",".o.......","........."],
+  dog:  [".........","o......o.","oo....oo.","oooooooo.",".oooooo..",".o....o..",".o....o..",".........","........."],
+  lift: [".........","o.......o","ooooooooo","o...o...o","....o....","...ooo...","...o.o...","...o.o...","........."],
+  plus: [".........","....o....","....o....","....o....","ooooooooo","....o....","....o....","....o....","........."],
+  gear: ["...o.o...","..ooooo..",".oo...oo.","oo.....oo",".o..o..o.","oo.....oo",".oo...oo.","..ooooo..","...o.o..."],
+  share:["....o....","...ooo...","..o.o.o..","....o....","....o....","oo..o..oo","o.......o","o.......o","ooooooooo"],
+  addsq:["ooooooooo","o.......o","o...o...o","o...o...o","o.ooooo.o","o...o...o","o...o...o","o.......o","ooooooooo"],
+  bell: ["....o....","...ooo...","..ooooo..","..ooooo..","..ooooo..",".ooooooo.","ooooooooo","....o....","........."],
+  note: ["....oooo.","....o..o.","....o..o.","....o..o.","....o..o.","..ooo.oo.",".oooooo..",".ooo.....","........."],
+  spk:  ["....o....","...oo..o.","oooo.o..o","o..o..o.o","o..o..o.o","oooo.o..o","...oo..o.","....o....","........."],
+  link: [".........","..oo.....",".o..o....",".o..o.o..","..o.oo...","...oo.o..","....o..o.","....o..o.",".....oo.."],
+  door: ["ooooooo..","o.....o..","o.....o..","o...o.o.o","o.....o.o","o.....ooo","o.....o.o","o.....o..","ooooooo.."],
+  fwd:  [".....o...","......o..",".......o.","ooooooooo",".......o.","......o..",".....o...",".........","........."],
+  back: ["...o.....","..o......",".o.......","ooooooooo",".o.......","..o......","...o.....",".........","........."],
+  dots: [".........",".........",".........",".........","oo..o..oo","oo..o..oo",".........",".........","........."].map(r => r),
+  tabs: ["..ooooooo","..o.....o","ooooooo.o","o.....o.o","o.....o.o","o.....ooo","o.....o..","ooooooo..","........."],
+  book2:[".........","oooo.oooo","o..o.o..o","o..o.o..o","o..ooo..o","o..o.o..o","ooooooooo",".........","........."],
+  check:[".........",".........","........o",".......oo","o.....oo.","oo...oo..",".oo.oo...","..ooo....","...o....."],
+};
+delete ICON_ROWS.yoga;
+const icon = (k, color = "#2b2540") => grid(ICON_ROWS[k], { o: color }, `icon ${k}`);
+const FLAME = grid(["...o.....","...oo....","..ooo.o..",".oooyoo..",".ooyyyoo.","ooyyyyyoo","ooyywyyoo",".oyyyyyo.","..ooooo.."], { o: "#ff8a5c", y: "#ffd25a", w: "#fff4cc" }, "flame");
+const FLAME_OFF = grid(["...o.....","...oo....","..ooo.o..",".oooyoo..",".ooyyyoo.","ooyyyyyoo","ooyyyyyoo",".oyyyyyo.","..ooooo.."], { o: "#b9b3cc", y: "#dcd8e8" }, "flame off");
+const COIN9 = grid(["..ccccc..",".cyyyyyc.","cyyoyyyyc","cyoyyyyyc","cyoyyyyyc","cyyyyyyyc","cyyyyyyc.".padEnd(9, "."),".cyyyyyc.","..ccccc.."].map((r, i) => i === 6 ? "cyyyyyyyc" : r), { c: "#e8a93a", y: "#ffd25a", o: "#fff4cc" }, "coin9");
+/* bar icons, 11 x 11 */
+const BAR_ICON = {
+  stink: grid(["..g...g....",".g...g...g.",".g...g..g..","..g...g.g..","...g...g...","..g...g....",".g...g...g.",".g...g..g..","..g...g.g..","...g...g...","..........."], { g: "#5f9a3a" }, "bar stink"),
+  hunger: grid(["...........","..o.o.o....","..o.o.o....","..ooooo....","...ooo.....","....o......","....o......","....o..www.","....o.wwwww","....o.wwwww","......wwww."].map(r => r), { o: "#8a6a4c", w: "#c98a5a" }, "bar hunger"),
+  poop: grid(["...........",".....d.....","....dhd....","...dbbbd...","..dbhbbbd..","..ddddddd..",".dbbhbbbbd.","dbhbbbbbbbd","ddddddddddd","...........","..........."], { d: "#6b4426", b: "#8a5a30", h: "#a8743f" }, "bar poop"),
+};
+const BAR_OFF = c => { const g = blank(c.w, c.h); c.cells.forEach((r, y) => r.forEach((v, x) => { if (v) g.cells[y][x] = "#c9c4da"; })); return g; };
+function checkbox(on) {
+  const g = blank(11, 11);
+  for (let k = 0; k < 11; k++) { g.cells[0][k] = "#2b2540"; g.cells[10][k] = "#2b2540"; g.cells[k][0] = "#2b2540"; g.cells[k][10] = "#2b2540"; }
+  for (let y = 1; y < 10; y++) for (let x = 1; x < 10; x++) g.cells[y][x] = on ? "#6cc49a" : "#ffffff";
+  if (on) [[2, 5], [3, 6], [4, 7], [5, 6], [6, 5], [7, 4], [8, 3], [3, 5], [4, 6], [5, 5], [6, 4], [7, 3]].forEach(([x, y]) => g.cells[y][x] = "#ffffff");
+  return g;
+}
+function appIcon(size = 18) {
+  // placeholder app icon (final icon is being designed separately)
+  const g = blank(size, size, "#ffcf5a");
+  const corner = [[0, 0], [1, 0], [0, 1]];
+  for (const [x, y] of corner) { put(g, x, y, null); put(g, size - 1 - x, y, null); put(g, x, size - 1 - y, null); put(g, size - 1 - x, size - 1 - y, null); }
+  const ch = character(LOOKS.me, "fresh");
+  for (let y = 0; y < 14; y++) for (let x = 2; x < 16; x++) { const c = ch.cells[y + 1][x]; if (c) put(g, x, y + 4, c); }
+  return g;
+}
+function head(who, mood = "fresh", bg = null, rows = 16) {
+  const g = blank(SW, rows, bg); stamp(g, character(LOOKS[who], mood), 0, 0); return g;
+}
+function lookHead(look, rows = 16, bg = null) { const g = blank(SW, rows, bg); stamp(g, character(look, "fresh"), 0, 0); return g; }
+
+/* A single grass tile with a character standing on it, plus effects. */
+function tileScene(look, mood, frame = 0, opts = {}) {
+  const w = opts.w || 64, h = opts.h || 58, cx = Math.floor(w / 2), feet = opts.feet || h - 18;
+  const g = blank(w, h);
+  const half = opts.half || 26, q = Math.floor(half / 2);
+  fillPoly(g, [[cx, feet - q], [cx + half, feet], [cx, feet + q], [cx - half, feet]], opts.ground || "#a8dc9a");
+  fillPoly(g, [[cx - half, feet], [cx, feet + q], [cx, feet + q + 4], [cx - half, feet + 4]], "#d1a47c");
+  fillPoly(g, [[cx, feet + q], [cx + half, feet], [cx + half, feet + 4], [cx, feet + q + 4]], "#b58862");
+  // soft ground shadow under feet (cells, not blur)
+  for (let x = cx - 7; x <= cx + 6; x++) put(g, x, feet + 1, "#8fca82");
+  for (let x = cx - 5; x <= cx + 4; x++) put(g, x, feet + 2, "#8fca82");
+  const bars = BARS_MOOD.indexOf(mood);
+  const ox = cx - 9, oy = feet - SH + 1;
+  if (bars >= 3) for (const [dx, dy] of [[-20, 2], [12, 4]]) stamp(g, POOP, cx + dx, feet + dy - 2);
+  let dx = 0, dy = 0;
+  if (bars >= 3) { dx = [0, 1, 0, -1][frame % 4]; }
+  else if (frame % 12 < 2) dy = -1;
+  stamp(g, character(look, mood, frame, frame % 17 === 5), ox + dx, oy + dy);
+  if (bars >= 1) {
+    [[-6, 0], [21, 3]].forEach(([sx, ph]) => { const rise = (frame + ph) % 5; stamp(g, STINK[(frame + ph) % 2], ox + sx, oy + 10 - rise); });
+    const orbit = [[22, 2], [18, -4], [9, -6], [0, -4], [-4, 2], [0, 8], [9, 10], [18, 8]];
+    [0, 4].slice(0, bars >= 2 ? 2 : 1).forEach((off, n) => { const [fx, fy] = orbit[(frame + off) % 8]; stamp(g, (frame + n) % 2 ? FLY_A : FLY_B, ox + fx - 1, oy + fy); });
+  }
+  if (bars === 2) stamp(g, GROWL, ox + 19, oy + 18 + (frame % 2));
+  if (bars >= 3 && frame % 4 < 2) stamp(g, ANGER, ox + 17, oy - 2);
+  (opts.extras || []).forEach(([spr, x, y]) => stamp(g, spr, x, y));
+  return g;
+}
+
+/* ===== Time of day (whole-cell recolor) ===== */
+const PHASES = {
+  day:       { sky: "#bfe3f5", world: c => c, chars: c => c, lit: 0 },
+  afternoon: { sky: "#ffd9a8", world: c => mix(c, "#ffad42", .16), chars: c => mix(c, "#ffad42", .07), lit: .1 },
+  night:     { sky: "#252a57", world: c => mix(mul(c, .45), "#2a3270", .3), chars: c => mix(mul(c, .76), "#3a4280", .12), lit: .65 },
+};
+const EMISSIVE = new Set(["#ffe9a3", "#fff3c4", "#fffbe6", "#ffd98a", "#ffcf5a"]);
+const tintCache = {};
+function applyPhase(g, phase) {
+  const P = PHASES[phase], cache = tintCache[phase] || (tintCache[phase] = { w: {}, c: {} });
+  for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+    const c = g.cells[y][x]; if (!c || EMISSIVE.has(c)) continue;
+    const isChar = g.lay[y][x] === "c", m = isChar ? cache.c : cache.w;
+    g.cells[y][x] = m[c] || (m[c] = (isChar ? P.chars : P.world)(c));
+  }
+  return g;
+}
+
+/* ===== Isometric town (tile = 48 x 24 cells) ===== */
+const N = 9, HW = 24, HH = 12;
+const TW = 448, TH = 312, OX = 224, OY = 82;
+const P = (i, j) => [OX + (i - j) * HW, OY + (i + j) * HH];
+const up = (p, h) => [p[0], p[1] - h];
+const add = (p, dx, dy) => [p[0] + dx, p[1] + dy];
+const center = (i, j) => P(i + .5, j + .5);
+const GROUND = { p: ["#f3e6cf", "#eddcc0"], g: ["#a8dc9a", "#a0d592"], s: ["#f1ebe0", "#e9e2d5"], r: ["#a29fb8", "#a29fb8"], d: ["#d8b48c", "#d1ac84"] };
+const MAP = ["ggggggggg", "gssssssss", "gsrrrrrrr", "gsrgggpgg", "gsrgggpgg", "gsrgggpgg", "dsrpppppp", "gsrgggpgg", "gsrgggpgg"];
+const HOMES = [
+  { who: "sam",   i: 2, j: 0, face: "j", walls: ["#ffc2ad", "#f2a690", "#ffd6c8"], h: 40, stand: [2, 1] },
+  { who: "me",    i: 4, j: 0, face: "j", walls: ["#ffe3a0", "#f5cc78", "#fff0c4"], h: 52, stand: [4, 1] },
+  { who: "ana",   i: 6, j: 0, face: "j", walls: ["#b5e6d2", "#94d1ba", "#d2f2e5"], h: 40, stand: [6, 1] },
+  { who: "lee",   i: 0, j: 2, face: "i", walls: ["#d6cbf3", "#bcafe6", "#e7e0fa"], h: 46, stand: [1, 2] },
+  { who: "derek", i: 0, j: 4, face: "i", walls: ["#bfe0f7", "#9fcaeb", "#dbeefb"], h: 40, stand: [1, 4] },
+];
+const TREES = [[0, 0], [1, 0], [3, 0], [5, 0], [7, 0], [8, 0], [0, 1], [0, 3], [0, 5], [0, 7], [0, 8], [3, 3], [8, 3], [3, 5], [8, 5], [4, 8], [8, 8], [3, 7], [7, 7]];
+const FLOWERS = [[4, 3], [7, 4], [4, 5], [5, 7], [8, 7], [7, 3], [5, 4]];
+const BENCHES = [[5, 5], [7, 5], [5, 8]];
+const LAMPS = [[3, 1], [5, 1], [1, 3]];
+
+function box(g, i0, j0, i1, j1, h, [cl, cr, ct], owner) {
+  const T = P(i0, j0), Rr = P(i1, j0), B = P(i1, j1), L = P(i0, j1);
+  fillPoly(g, [L, B, up(B, h), up(L, h)], cl, owner);
+  fillPoly(g, [B, Rr, up(Rr, h), up(B, h)], cr, owner);
+  fillPoly(g, [up(T, h), up(Rr, h), up(B, h), up(L, h)], ct, owner);
+  return { T, R: Rr, B, L };
+}
+function facePoly(origin, dir, s, z, w, hgt) {
+  const sy = dir === "j" ? 1 : -1, p = add(origin, s, sy * s / 2 - z);
+  return [p, add(p, w, sy * w / 2), add(p, w, sy * w / 2 - hgt), add(p, 0, -hgt)];
+}
+function building(g, home, litChance, seed) {
+  const a = 1 / 12, h = home.h, who = home.who;
+  const { L, B } = box(g, home.i + a, home.j + a, home.i + 1 - a, home.j + 1 - a, h, home.walls, who);
+  const T2 = up(P(home.i + a, home.j + a), h), R2 = up(P(home.i + 1 - a, home.j + a), h), B2 = up(P(home.i + 1 - a, home.j + 1 - a), h), L2 = up(P(home.i + a, home.j + 1 - a), h);
+  fillPoly(g, [add(T2, 0, 2), add(R2, -4, 0), add(B2, 0, -2), add(L2, 4, 0)], mix(home.walls[1], home.walls[2], .5), who);
+  const rb = { i: home.i + .375, j: home.j + .375 };
+  const rbT = up(P(rb.i, rb.j), h), rbR = up(P(rb.i + .25, rb.j), h), rbB = up(P(rb.i + .25, rb.j + .25), h), rbL = up(P(rb.i, rb.j + .25), h);
+  fillPoly(g, [rbL, rbB, up(rbB, 5), up(rbL, 5)], "#efe9f7", who);
+  fillPoly(g, [rbB, rbR, up(rbR, 5), up(rbB, 5)], "#d9d1ea", who);
+  fillPoly(g, [up(rbT, 5), up(rbR, 5), up(rbB, 5), up(rbL, 5)], "#ffffff", who);
+  let n = 0;
+  for (const [origin, dir] of [[L, "j"], [B, "i"]]) {
+    for (let z = 5; z + 12 < h; z += 14) {
+      n++;
+      if (dir === home.face && z < 14) continue;
+      const lit = ((seed * 31 + n * 17) % 100) / 100 < litChance;
+      fillPoly(g, facePoly(origin, dir, 4, z, 12, 10), "#8a80ab", who);
+      fillPoly(g, facePoly(origin, dir, 6, z + 2, 8, 6), lit ? "#ffe9a3" : "#d4ecfa", who);
+    }
+  }
+  const origin = home.face === "j" ? L : B;
+  fillPoly(g, facePoly(origin, home.face, 6, 0, 8, 14), "#8a80ab", who);
+  fillPoly(g, facePoly(origin, home.face, 8, 0, 4, 12), "#c99f78", who);
+  fillPoly(g, facePoly(origin, home.face, 2, 15, 16, 3), "#ff9d8f", who);
+}
+function sky(g, phase, frame) {
+  if (phase === "night") {
+    for (let k = 0; k < 90; k++) { const x = (k * 97) % TW, y = (k * 53) % 80; if ((k + Math.floor(frame / 6)) % 13 !== 0) put(g, x, y, "#fffbe6"); }
+    for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) { const dx = x - 4, dy = y - 4; if (dx * dx + dy * dy <= 16 && !((x - 6) * (x - 6) + (y - 3) * (y - 3) <= 10)) put(g, 300 + x, 30 + y, "#fffbe6"); }
+  } else {
+    const sun = phase === "afternoon" ? [74, 30, "#ffd98a"] : [330, 14, "#fff3c4"];
+    for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) { const dx = x - 5, dy = y - 5; if (dx * dx + dy * dy <= 25) put(g, sun[0] + x, sun[1] + y, sun[2]); }
+    for (const [cx, cy, w] of [[120, 22, 22], [290, 40, 28], [30, 54, 16], [400, 26, 18]]) {
+      for (let yy = 0; yy < 3; yy++) for (let xx = 0; xx < w; xx++) put(g, cx + xx, cy + yy, "#ffffff");
+      for (let xx = 4; xx < w - 5; xx++) { put(g, cx + xx, cy - 1, "#ffffff"); put(g, cx + xx, cy - 2, "#ffffff"); }
+    }
+  }
+}
+function diamondRing(g, i, j, outer, inner) {
+  const c = center(i, j);
+  fillPoly(g, [add(c, 0, -12), add(c, 24, 0), add(c, 0, 12), add(c, -24, 0)], outer);
+  fillPoly(g, [add(c, 0, -9), add(c, 18, 0), add(c, 0, 9), add(c, -18, 0)], inner);
+}
+/* state: { bars: {who: n}, ward: "derek", select: "sam", jo: true } */
+function drawTown(frame, phase, state) {
+  const g = blank(TW, TH), night = phase === "night";
+  sky(g, phase, frame);
+  for (let i = 0; i < N; i++) fillPoly(g, [P(i, N), P(i + 1, N), add(P(i + 1, N), 0, 12), add(P(i, N), 0, 12)], "#d1a47c");
+  for (let j = 0; j < N; j++) fillPoly(g, [P(N, j), P(N, j + 1), add(P(N, j + 1), 0, 12), add(P(N, j), 0, 12)], "#b58862");
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = MAP[j][i]; fillPoly(g, [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)], GROUND[k][(i + j) % 2]); }
+  for (let i = 3; i < N; i++) { const c = center(i, 2); fillPoly(g, [add(c, -6, -3), add(c, -2, -3), add(c, 6, 1), add(c, 2, 1)], "#f5f1ea"); }
+  for (let j = 3; j < N; j++) { const c = center(2, j); fillPoly(g, [add(c, -6, 1), add(c, 2, -3), add(c, 6, -3), add(c, -2, 1)], "#f5f1ea"); }
+  for (const [i, j] of FLOWERS) { const c = center(i, j); [[-8, 0, "#ffb3c7"], [-5, 2, "#fff3a6"], [4, -2, "#ffb3c7"], [7, 1, "#c9b8ff"], [0, 4, "#fff3a6"], [-1, -4, "#c9b8ff"]].forEach(([dx, dy, col]) => { put(g, c[0] + dx, c[1] + dy, col); put(g, c[0] + dx + 1, c[1] + dy, "#7cc08a"); }); }
+  if (night) for (const [i, j] of LAMPS) { const c = center(i, j); fillPoly(g, [add(c, 10, -4), add(c, 22, 2), add(c, 10, 8), add(c, -2, 2)], "#ffd98a"); }
+  const homeOf = who => HOMES.find(h => h.who === who);
+  if (state.ward) { const h = homeOf(state.ward); diamondRing(g, h.stand[0], h.stand[1], "#ffcf5a", GROUND.s[(h.stand[0] + h.stand[1]) % 2]); }
+  if (state.select) { const h = homeOf(state.select); diamondRing(g, h.stand[0], h.stand[1], "#ffffff", GROUND.s[(h.stand[0] + h.stand[1]) % 2]); }
+  for (const h of HOMES) if ((state.bars[h.who] || 0) >= 3) {
+    const sc = center(...h.stand);
+    for (const [dx, dy] of [[-20, 4], [14, 7], [-6, 10]]) stamp(g, POOP, sc[0] + dx, sc[1] + dy - 4, h.who);
+  }
+  const lot = center(0, 6);
+  for (const [dx, dy] of [[-10, -4], [8, -2], [-2, 4]]) stamp(g, CONE, lot[0] + dx, lot[1] + dy, "jo");
+
+  const things = [];
+  const litChance = PHASES[phase].lit;
+  HOMES.forEach((h, n) => things.push({ d: h.i + h.j, k: 0, draw: () => building(g, h, litChance, n + 3) }));
+  for (const [i, j] of TREES) things.push({ d: i + j, k: 1, draw: () => { const c = center(i, j); stamp(g, TREE, c[0] - 7, c[1] - 11); } });
+  for (const [i, j] of BENCHES) things.push({ d: i + j, k: 1, draw: () => { const c = center(i, j); stamp(g, BENCH, c[0] - 4, c[1] - 6); } });
+  for (const [i, j] of LAMPS) things.push({ d: i + j + .3, k: 1, draw: () => { const c = center(i, j); stamp(g, LAMP, c[0] + 9, c[1] - 14); } });
+  things.push({ d: 12, k: 1, draw: () => {
+    const c = center(6, 6);
+    fillPoly(g, [add(c, 0, -8), add(c, 16, 0), add(c, 0, 8), add(c, -16, 0)], "#e6e0f0");
+    fillPoly(g, [add(c, 0, -5), add(c, 10, 0), add(c, 0, 5), add(c, -10, 0)], "#9fd6ee");
+    const jet = frame % 2 ? [[0, -2], [0, -3], [0, -4], [0, -5], [-1, -6], [1, -6], [-2, -4], [2, -4]] : [[0, -2], [0, -3], [0, -4], [0, -5], [0, -6], [-1, -7], [1, -7], [-2, -5], [2, -5]];
+    jet.forEach(([dx, dy]) => put(g, c[0] + dx, c[1] + dy, "#e8f6fc"));
+  }});
+  things.push({ d: 7, k: 1, draw: () => { const c = center(1, 6); stamp(g, SHELTER, c[0] - 10, c[1] - 14, "jo"); } });
+  const ci = 7.6 - (frame % 50) / 12;
+  things.push({ d: ci + 2.5, k: 2, draw: () => {
+    box(g, ci - .3, 2.3, ci + .3, 2.7, 6, ["#93bfe8", "#7aa8d8", "#b5d6f5"]);
+    const c = P(ci, 2.5); fillPoly(g, [add(c, -8, -10), add(c, 0, -14), add(c, 8, -10), add(c, 0, -6)], night ? "#ffe9a3" : "#dff0fb");
+  }});
+  for (const h of HOMES) {
+    const [i, j] = h.stand, c = center(i, j), bars = state.bars[h.who] || 0, mood = BARS_MOOD[bars];
+    let dx = 0, dy = 0;
+    if (bars >= 3) { dx = [0, 1, 0, -1][frame % 4]; }
+    else if ((frame + h.i * 5) % 14 < 2) dy = -1;
+    const blink = (frame + h.i * 7) % 19 === 0;
+    things.push({ d: i + j + .1, k: 3, draw: () => {
+      const ox = c[0] - 9 + dx, oy = c[1] - 24 + dy;
+      stamp(g, character(LOOKS[h.who], mood, frame, blink), ox, oy, h.who, "c");
+      if (bars >= 1) {
+        const orbit = [[22, 2], [18, -4], [9, -6], [0, -4], [-4, 2], [0, 8], [9, 10], [18, 8]];
+        [0, 3, 5].slice(0, bars).forEach((off, n) => { const [fx, fy] = orbit[(frame + off) % 8]; stamp(g, (frame + n) % 2 ? FLY_A : FLY_B, ox + fx - 1, oy + fy, h.who, "c"); });
+        [[-5, 0], [20, 3]].forEach(([sx, ph]) => { const rise = (frame + ph) % 5; stamp(g, STINK[(frame + ph) % 2], ox + sx, oy + 10 - rise, h.who, "c"); });
+      }
+      if (bars === 2) stamp(g, GROWL, ox + 19, oy + 18 + (frame % 2), h.who, "c");
+      if (bars >= 3 && frame % 4 < 2) stamp(g, ANGER, ox + 17, oy - 3, h.who, "c");
+    }});
+  }
+  if (state.jo) {
+    const jc = center(1, 6);
+    things.push({ d: 7.2, k: 3, draw: () => stamp(g, character(LOOKS.jo, "fresh", frame, frame % 23 === 0), jc[0] - 9, jc[1] - 24 + ((frame % 16) < 2 ? -1 : 0), "jo", "c") });
+  }
+  things.sort((a, b) => a.d - b.d || a.k - b.k).forEach(t => t.draw());
+  return applyPhase(g, phase);
+}
+/* crop the town into a phone-sized grid; sky fills the rest */
+function cropTown(full, cw, ch, x0, yShift, phase) {
+  const out = blank(cw, ch, PHASES[phase].sky);
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+    const sy = y - yShift, sx = x + x0;
+    if (sy >= 0 && sy < full.h && sx >= 0 && sx < full.w && full.cells[sy][sx]) { out.cells[y][x] = full.cells[sy][sx]; out.lay[y][x] = full.lay[sy][sx]; }
+  }
+  if (phase === "night") for (let k = 0; k < 60; k++) { const x = (k * 37 + 11) % cw, y = (k * 23) % Math.max(1, yShift + 10); if (out.cells[y][x] === PHASES.night.sky) out.cells[y][x] = "#fffbe6"; }
+  return out;
+}
+const TS = 2;
+
+/* =====================================================================
+   SCREENS
+   ===================================================================== */
+const SCREENS = [];
+function screen(n, title, desc, bg, html, opts = {}) { SCREENS.push({ n, title, desc, bg, html, ...opts }); }
+const status = (t, night) => `<div class="status ${night ? "night" : ""}"><span class="num">${t}</span><span class="r">5G<span class="batt"><i></i></span></span></div>`;
+const T = (text, extra = "") => `<div data-t="${text}" ${extra}></div>`;
+const heads = list => list.map(w => `<span data-head="${w}"></span>`).join("");
+const meter = bars => `<div class="meter">${[["stink", "Stinky", "s1"], ["hunger", "Hungry", "s2"], ["poop", "Poop", "s3"]].map(([ic, l, s], i) =>
+  `<div class="mcell ${s} ${i < bars ? "on" : ""}"><span data-bar="${ic}" data-on="${i < bars ? 1 : 0}"></span>${l}</div>`).join("")}</div>`;
+const days = list => `<div class="days">${list.map(([d, v, cls]) => `<div class="day">${d}<b class="${cls || ""}">${v}</b></div>`).join("")}</div>`;
+
+/* 1 */
+screen(1, "Welcome / sign up", "From Sam's invite link", "#bfe3f5", `
+  ${status("9:12")}
+  <div class="ph c" style="margin-top:6px">${T("PARASOCIAL")}${T("NETWORK")}</div>
+  <div class="ph c" data-scene="welcome"></div>
+  <div class="card row" style="padding:12px 14px"><span data-head="sam"></span><div class="grow"><div style="font:800 15px/1.3 Inter">Sam invited you to Parasocial Network</div><div class="sub2" style="margin-top:3px">The Group Chat · 4 friends so far</div></div></div>
+  <div class="field"><span class="k">Your name</span><div class="input">Candice</div></div>
+  <div class="field"><span class="k">Email</span><div class="input focus">candice@example.com<span class="caret"></span></div></div>
+  <div class="field"><span class="k">Password</span><div class="input"><span class="dots">••••••••••</span></div></div>
+  <div class="btn push">Join Sam's group</div>
+  <div class="note" style="margin-top:-2px">Already have an account? <b style="color:var(--ink)">Log in</b></div>`);
+
+/* 2 */
+screen(2, "Pronouns", "Used in notifications to friends", "#dcd3f5", `
+  ${status("9:13")}
+  <div class="step">About you · 1 of 3</div>
+  ${T("PRONOUNS")}
+  <div class="sub">Your friends get a ping when your character needs help. Pick how it should talk about you.</div>
+  <div class="list" style="gap:10px">
+    <div class="opt"><span class="radio"><i></i></span><span class="t">he/him/his</span></div>
+    <div class="opt on"><span class="radio"><i></i></span><span class="t">she/her/hers</span></div>
+    <div class="opt"><span class="radio"><i></i></span><span class="t">they/them/theirs</span></div>
+    <div class="opt"><span class="radio"><i></i></span><span class="t">Skip</span><span class="s">Use my name</span></div>
+  </div>
+  <div class="k" style="margin-top:4px">Preview</div>
+  <div class="notif" style="background:#fff"><span data-app></span><div class="nb"><div class="nt"><span>Parasocial Network</span><span>now</span></div><div class="nx">Candice is hungry. Please feed her.</div></div></div>
+  <div class="note">If you skip, it says "Please feed Candice." You can change this in settings.</div>
+  <div class="btn push">Next</div>`);
+
+/* 3 */
+screen(3, "Pick daily habits", "1 to 3, examples or your own", "#c8ecd9", `
+  ${status("9:14")}
+  <div class="step">About you · 2 of 3</div>
+  ${T("DAILY HABITS")}
+  <div class="sub">Pick 1 to 3 things you'll do every day. Any one of them keeps your friend clean and fed.</div>
+  <div class="chips">
+    ${[["walk", "Move 20 min", 1], ["book", "Read 10 pages", 1], ["lift", "Lift", 0], ["pen", "Journal", 0], ["drop", "Drink water", 0], ["moon", "Bed by 11", 0]]
+      .map(([i, t, on]) => `<div class="chip ${on ? "on" : ""}"><span data-ic="${i}"></span><span class="t">${t}</span></div>`).join("")}
+  </div>
+  <div class="field"><span class="k">Write your own</span><div class="input focus"><span data-ic="dog"></span><span class="grow">Walk the dog<span class="caret" style="display:inline-block;vertical-align:-3px;margin-left:2px"></span></span><span class="btn small" style="box-shadow:none;padding:5px 10px">Add</span></div></div>
+  <div class="field"><span class="k">Your habits · 3 of 3</span>
+    <div class="pills"><span class="pill">Move 20 min <b>×</b></span><span class="pill">Read 10 pages <b>×</b></span><span class="pill">Walk the dog <b>×</b></span></div></div>
+  <div class="card" style="padding:10px 12px;box-shadow:none;border-width:2px;background:#fff"><div class="sub2" style="color:var(--ink)">Friends only see how many you did each day, like Mon 2/3. Never what they are.</div></div>
+  <div class="btn push">Next: make your character</div>`);
+
+/* 4 */
+screen(4, "Character customizer", "Live Softserve preview", "#bfe3f5", `
+  ${status("9:16")}
+  <div class="step">About you · 3 of 3</div>
+  <div class="cz-stage" data-scene="cz"></div>
+  <div class="card panel">
+    <div class="k">Hair</div><div class="opts" data-opts="hair"></div>
+    <div style="display:flex;gap:14px;align-items:flex-start"><div style="display:flex;flex-direction:column;gap:11px"><div class="k">Hat</div><div class="opts" data-opts="hat"></div></div>
+      <div style="display:flex;flex-direction:column;gap:11px;margin-left:auto;align-items:flex-end"><div class="k">Backpack</div><div class="seg" style="--n:2;width:96px;margin-top:6px"><span class="on">On</span><span>Off</span></div></div></div>
+    <div class="k">Hair color</div><div class="opts" data-sw="hairColor"></div>
+    <div class="k">Skin</div><div class="opts" data-sw="skin"></div>
+    <div class="k">Outfit</div><div class="opts" data-opts="outfit"></div>
+    <div class="k">Top color</div><div class="opts" data-sw="top"></div>
+  </div>
+  <div class="btn">Looks good</div>`);
+
+/* 5 */
+screen(5, "Create group + waiting room", "Creator view, before Start", "#ffe7b0", `
+  ${status("9:20")}
+  <div class="step">Your group</div>
+  ${T("WAITING ROOM")}
+  <div class="field"><span class="k">Group name</span><div class="input">The Group Chat</div></div>
+  <div class="card" style="padding:12px 14px;display:flex;flex-direction:column;gap:10px">
+    <div class="k">Invite link</div>
+    <div class="row"><span data-ic="link"></span><span class="grow" style="font:700 13.5px Inter;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">parasocial-network.vercel.app/j/k7qm2</span></div>
+    <div class="row"><span class="btn small" style="flex:1">Copy link</span><span class="btn small ghost" style="flex:1">Share</span></div>
+    <div class="sub2">Paste it in your group chat. Up to 12 people.</div>
+  </div>
+  <div class="card" style="padding:12px 14px;display:flex;flex-direction:column;gap:10px">
+    <div class="row" style="justify-content:space-between"><span class="k">Here so far</span><span class="tag">4 of 12</span></div>
+    <div class="list">
+      ${[["me", "Candice", "You · started the group"], ["sam", "Sam", "Joined 2 min ago"], ["ana", "Ana", "Joined just now"], ["lee", "Lee", "Making a character..."]]
+        .map(([w, n, s]) => `<div class="row" style="padding:6px 0"><span data-head="${w}"></span><div><div style="font:800 14px Inter">${n}</div><div class="sub2">${s}</div></div></div>`).join("")}
+    </div>
+  </div>
+  <div class="btn push">Start the week</div>
+  <div class="note" style="margin-top:-4px">The first week is short and ends Sunday. People who join after you start wait at the bus stop until Monday.</div>`);
+
+/* 6a and 6b: town */
+screen("6a", "Home, afternoon", "Thursday 4:40pm, before logging", "#ffd9a8", "", { town: { phase: "afternoon", cx: -44, yShift: 24, bars: { derek: 1, sam: 3, ana: 2 }, ward: "derek", jo: true, time: "4:40", dollars: 7, streak: 0, best: 9, today: "0 of 3 today" } });
+screen("6b", "Home, night", "Thursday 9:30pm, after logging. Ward is off screen.", "#252a57", "", { town: { phase: "night", cx: 70, yShift: 24, bars: { derek: 0, sam: 3, ana: 2 }, ward: "derek", jo: true, time: "9:30", dollars: 8, streak: 1, best: 9, today: "2 of 3 today", night: true } });
+
+/* 7 */
+screen(7, "Log today", "First habit clears the bar, second earns $1", "#c8ecd9", `
+  ${status("6:15")}
+  <div class="step">Thursday</div>
+  ${T("TODAY")}
+  <div class="card" style="padding:12px 14px;display:flex;gap:12px;align-items:center">
+    <span data-scene="ward"></span>
+    <div class="grow" style="display:flex;flex-direction:column;gap:8px">
+      <div style="font:800 16px/1.25 Inter">Derek is clean again!</div>
+      <div class="sub2">Your ward this week</div>
+      <div data-mini="0"></div>
+    </div>
+  </div>
+  <div class="ph c" data-coin style="margin:-2px 0 -4px"></div>
+  <div class="list" style="gap:10px">
+    <div class="card hrow on"><span data-cb="1"></span><span class="t">Move 20 min</span><span class="gain clean">Bar cleared</span></div>
+    <div class="card hrow on" style="background:#fff7dc"><span data-cb="1"></span><span class="t">Read 10 pages</span><span class="gain coin">+$1</span></div>
+    <div class="card hrow"><span data-cb="0"></span><span class="t">Walk the dog</span><span data-ic="dog"></span></div>
+  </div>
+  <div class="note">Derek had no bars left, so that one paid you $1. Tap again to undo, any time before 3am.</div>
+  <div class="btn push">Done</div>`);
+
+/* 8 */
+screen(8, "Building detail sheet", "Tapped Sam's building (midday)", "#bfe3f5", "", { town: { phase: "day", cx: 26, yShift: -4, bars: { derek: 1, sam: 3, ana: 2 }, ward: "derek", select: "sam", jo: false, time: "12:20", sheet: true } });
+
+/* 9 */
+screen(9, "Health bar states", "0 to 3 bars, side by side", "#dcd3f5", `
+  ${status("10:02")}
+  <div class="step">How bars work</div>
+  ${T("0 TO 3 BARS")}
+  <div class="sub">Each day your caretaker logs nothing, you get a bar. Each habit they log clears one.</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    ${[[0, "Fresh", "fresh", "All good"], [1, "Stinky", "stinky", "Stink lines, flies"], [2, "Hungry", "hungry", "Upset, tummy growls"], [3, "Pooped", "mad", "Stomping mad"]]
+      .map(([b, l, cls, d]) => `<div class="card" style="padding:10px 8px 10px;display:flex;flex-direction:column;align-items:center;gap:7px;box-shadow:3px 3px 0 var(--line)">
+        <span data-state="${b}"></span><span class="tag ${cls}">${b} · ${l}</span><span class="sub2" style="text-align:center;font-size:11.5px">${d}</span></div>`).join("")}
+  </div>
+  <div class="card" style="padding:12px 12px 10px;display:flex;flex-direction:column;gap:10px;box-shadow:3px 3px 0 var(--line)">
+    <div class="kv"><b>Example week</b><span class="sub2">your habits, then Derek</span></div>
+    <div class="days ex">${[["Mon", "2/3", "full", "+$2"], ["Tue", "0/3", "zero", "1 bar"], ["Wed", "0/3", "zero", "2 bars"], ["Thu", "1/3", "part", "1 bar"], ["Fri", "2/3", "part", "+$1"], ["Sat", "3/3", "full", "+$3"], ["Sun", "1/3", "part", "+$1"]]
+      .map(([d, v, c, r]) => `<div class="day">${d}<b class="${c}">${v}</b><i class="${r.startsWith("+") ? "plus" : "bar"}">${r}</i></div>`).join("")}</div>
+  </div>
+  <div class="note">Bars reset every Monday. If your ward has no bars, each habit earns you $1.</div>`);
+
+/* 10 */
+screen(10, "Bus stop", "Jo joined Thursday, waits for Monday", "#bfe3f5", `
+  ${status("2:40")}
+  <div class="step">Welcome, Jo</div>
+  <div class="ph c" data-scene="bus"></div>
+  ${T("NEXT BUS: MONDAY")}
+  <div class="sub">New people move in at the start of a week so this one stays fair. Your building is going up on the empty lot.</div>
+  <div class="card row" style="padding:12px 16px"><span style="font:800 40px/1 Inter" class="num">4</span><span class="sub2" style="color:var(--ink)">days until you get someone to look after (and someone looks after you)</span></div>
+  <div class="card" style="padding:12px 14px;display:flex;flex-direction:column;gap:8px"><span class="k">Already in town</span><div class="row" style="gap:8px">${heads(["me", "sam", "ana", "lee", "derek"])}</div></div>
+  <div class="note">Until then, practice logging. It won't affect anyone.</div>
+  <div class="btn push">Practice today</div>`);
+
+/* 11 */
+screen(11, "Monday reveal", "New ring, everyone fresh", "#ffd6e3", `
+  ${status("7:30")}
+  <div class="step">Week of Dec 1</div>
+  <div class="ph c">${T("THIS WEEK YOU")}${T("LOOK AFTER ANA")}</div>
+  <div class="ph c" data-scene="reveal"></div>
+  <div class="card" style="padding:12px 14px;display:flex;flex-direction:column;gap:10px">
+    <span class="k">This week's ring</span>
+    <div class="ph c" data-ring></div>
+    <div class="sub2" style="text-align:center;color:var(--ink)">You → Ana → Sam → Jo → Derek → Lee → you</div>
+    <span class="sub2" style="text-align:center">Each person looks after the next one. Lee looks after you.</span>
+  </div>
+  <div class="note">Everyone starts the week fresh and clean. Jo moved in!</div>
+  <div class="btn push">Let's go</div>`);
+
+/* 12 */
+screen(12, "Sunday review", "Keep, change, drop, add", "#ffe7b0", `
+  ${status("8:02")}
+  <div class="step">Sunday · Week of Nov 24</div>
+  ${T("WEEK IN REVIEW")}
+  <div class="card row" style="padding:12px 14px"><span data-head="derek"></span><div class="grow"><div style="font:800 14px Inter">You looked after Derek</div><div class="sub2">Stinky 1 day. You earned $4.</div></div></div>
+  <div class="k">Your habits for next week</div>
+  ${[["Move 20 min", "6 of 7 days", 0], ["Read 10 pages", "4 of 7 days", 1], ["Walk the dog", "1 of 7 days", 2]].map(([t, s, on]) => `
+  <div class="card" style="padding:10px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:3px 3px 0 var(--line)">
+    <div class="row" style="justify-content:space-between"><span style="font:800 14px Inter">${t}</span><span class="sub2 num">${s}</span></div>
+    <div class="seg">${["Keep", "Change", "Drop"].map((l, i) => `<span class="${i === on ? "on" : ""}">${l}</span>`).join("")}</div>
+    ${on === 1 ? `<div class="input focus" style="min-height:40px;padding:8px 10px;font-size:14px">Read 5 pages<span class="caret"></span></div>` : ""}
+  </div>`).join("")}
+  <div class="card row" style="padding:11px 12px;border-style:dashed;box-shadow:none;background:transparent"><span data-ic="plus"></span><span style="font:700 14px Inter">Add a habit</span><span class="sub2" style="margin-left:auto">2 of 3 now</span></div>
+  <div class="btn push">Lock in for Monday</div>
+  <div class="note" style="margin-top:-4px">Skip this and your habits stay the same.</div>`);
+
+/* 13 */
+screen(13, "Install + notifications", "iPhone guide in Safari", "#c8ecd9", `
+  ${status("9:22")}
+  <div class="step">One more thing</div>
+  ${T("ADD TO HOME SCREEN")}
+  <div class="sub">iPhone only sends notifications to apps on your home screen. Takes 20 seconds.</div>
+  <div class="list" style="gap:8px">
+    <div class="card stepc"><span class="bubble">1</span><span class="grow sub" style="font-size:13.5px">Tap <b>Share</b> at the bottom of Safari</span><span data-ic="share"></span></div>
+    <div class="card stepc"><span class="bubble">2</span><span class="grow sub" style="font-size:13.5px">Scroll down, tap <b>Add to Home Screen</b></span><span data-ic="addsq"></span></div>
+    <div class="card stepc"><span class="bubble">3</span><span class="grow sub" style="font-size:13.5px">Open Parasocial Network from your home screen</span><span data-app></span></div>
+    <div class="card stepc" style="background:#fff7dc"><span class="bubble">4</span><span class="grow sub" style="font-size:13.5px">Turn on notifications so you know when a friend is stinky</span><span data-ic="bell"></span></div>
+  </div>
+  <div class="btn ghost" style="margin-top:2px"><span data-ic="bell"></span>Enable notifications</div>
+  <div class="note" style="margin-top:-4px">This button works once you open the app from your home screen.</div>
+  <div class="url">parasocial-network.vercel.app</div>
+  <div class="safari"><span class="ic" data-ic2="back"></span><span class="ic hl" data-ic2="share"></span><span class="ic" data-ic2="book2"></span><span class="ic" data-ic2="tabs"></span></div>
+  <div style="height:120px;flex:none"></div>`);
+
+/* 14a and 14b */
+screen("14a", "Lock screen, whole group", "Everyone gets the plain version", "#252a57", "", { lock: { time: "8:05", date: "Thursday, November 27", foot: "Group version", notes: [["now", "Derek is stinky."], ["now", "Sam pooped."], ["now", "Ana is hungry."]] } });
+screen("14b", "Lock screen, caretaker", "Only Derek's caretaker gets the ask", "#252a57", "", { lock: { time: "8:00", date: "Wednesday, November 19", foot: "Caretaker version", notes: [["now", "Derek is hungry. Please feed him."], ["Yesterday", "Derek is stinky. Please clean him up."], ["Yesterday", "You haven't logged a habit today."]] } });
+
+/* 15 */
+screen(15, "Settings", "Sound, pronouns, character, leave", "#dcd3f5", `
+  ${status("9:41")}
+  ${T("SETTINGS")}
+  <div class="card row" style="padding:12px 14px"><span data-head="me"></span><div class="grow"><div style="font:800 16px Inter">Candice</div><div class="sub2">she/her/hers · $8</div></div><span class="btn small ghost">Edit character</span></div>
+  <div class="k">Sound</div>
+  <div class="card list">
+    <div class="li"><span data-ic="note"></span><span class="grow">Music</span><span class="toggle on"><i></i></span></div>
+    <div class="li"><span data-ic="spk"></span><span class="grow">Sound effects</span><span class="toggle on"><i></i></span></div>
+  </div>
+  <div class="k">You</div>
+  <div class="card list">
+    <div class="li"><span class="grow">Pronouns</span><span class="v">she/her/hers</span><span class="chev">›</span></div>
+    <div class="li"><span class="grow">Notifications</span><span class="v">On</span><span class="chev">›</span></div>
+    <div class="li"><span class="grow">Habits</span><span class="v">Change on Sunday</span><span class="chev">›</span></div>
+  </div>
+  <div class="k">The Group Chat</div>
+  <div class="card list">
+    <div class="li"><span data-ic="link"></span><span class="grow">Copy invite link</span><span class="v">6 of 12</span></div>
+    <div class="li danger"><span data-ic="door" data-color="#c2413a"></span><span class="grow">Leave group</span><span class="v" style="color:#c2413a">Takes effect Monday</span></div>
+  </div>
+  <div class="note push">Music and sound settings are saved on this phone.</div>`);
+
+/* ===== Build ===== */
+const LAYOUT = { cells: {} };
+const timers = [];
+function stepCorners(el, r = 24, s = 4) {
+  // stepped (pixel) corners, all edges axis aligned on whole pixels
+  const pts = [];
+  const steps = r / s;
+  const corner = (fx, fy) => { for (let k = 0; k <= steps; k++) { const a = k * s, b = r - k * s; pts.push([fx(a), fy(b)]); if (k < steps) pts.push([fx(a + s), fy(b)]); } };
+  // top-left: from (0,r) up to (r,0)
+  for (let k = 0; k < steps; k++) { pts.push([`${k * s}px`, `${r - k * s}px`]); pts.push([`${(k + 1) * s}px`, `${r - k * s}px`]); }
+  pts.push([`${r}px`, "0px"]);
+  pts.push([`calc(100% - ${r}px)`, "0px"]);
+  for (let k = 0; k < steps; k++) { pts.push([`calc(100% - ${r - k * s}px)`, `${k * s}px`]); pts.push([`calc(100% - ${r - k * s}px)`, `${(k + 1) * s}px`]); }
+  pts.push(["100%", `${r}px`]);
+  pts.push(["100%", `calc(100% - ${r}px)`]);
+  for (let k = 0; k < steps; k++) { pts.push([`calc(100% - ${k * s}px)`, `calc(100% - ${r - k * s}px)`]); pts.push([`calc(100% - ${(k + 1) * s}px)`, `calc(100% - ${r - k * s}px)`]); }
+  pts.push([`calc(100% - ${r}px)`, "100%"]);
+  pts.push([`${r}px`, "100%"]);
+  for (let k = 0; k < steps; k++) { pts.push([`${r - k * s}px`, `calc(100% - ${k * s}px)`]); pts.push([`${r - k * s}px`, `calc(100% - ${(k + 1) * s}px)`]); }
+  pts.push(["0px", `calc(100% - ${r}px)`]);
+  el.style.clipPath = `polygon(${pts.map(p => p.join(" ")).join(",")})`;
+}
+function townHTML(s) {
+  const t = s.town;
+  const hud = t.sheet ? "" : `
+    <div class="ov" style="top:12px;display:flex;flex-direction:column;gap:10px">
+      ${status(t.time, t.night)}
+      <div class="hud">
+        <div class="card"><span data-coin9></span><div><div class="v">$${t.dollars}</div><div class="l">Dollars</div></div></div>
+        <div class="card"><span data-flame="${t.streak > 0 ? 1 : 0}"></span><div><div class="v">${t.streak} day${t.streak === 1 ? "" : "s"}</div><div class="l">Streak</div></div></div>
+        <div class="iconbtn"><span data-ic="gear"></span></div>
+      </div>
+    </div>
+    <div class="ov" style="bottom:22px;display:flex;flex-direction:column;gap:10px">
+      <div class="hint">Drag to look around. Tap a building to check in.</div>
+      <div class="btn"><span data-ic="check"></span>Log a habit<span class="count">${t.today}</span></div>
+    </div>`;
+  const sheet = !t.sheet ? "" : `
+    <div class="ov" style="top:12px">${status(t.time)}</div>
+    <div class="card sheet">
+      <div class="row" style="align-items:flex-start"><span data-head3="sam"></span><div class="grow"><div class="nm2">Sam</div><span class="tag mad">Pooped · 3 bars</span></div><span class="x">Close</span></div>
+      <div data-meter="3"></div>
+      <div class="kv"><span>Looked after by</span><b>Lee</b></div>
+      <div class="kv"><span>Sam looks after</span><b>You</b></div>
+      <div class="hr"></div>
+      <div class="kv"><span>Sam's habits this week</span><span class="sub2">2 a day</span></div>
+      ${days([["Mon", "2/2", "full"], ["Tue", "2/2", "full"], ["Wed", "1/2", "part"], ["Thu", "1/2", "part today"], ["Fri", "", "future"], ["Sat", "", "future"], ["Sun", "", "future"]])}
+      <div class="hr"></div>
+      <div class="kv"><span>Sam's dollars</span><span class="row" style="gap:7px"><span data-coin9></span><b class="num" style="font-size:16px">$12</b></span></div>
+    </div>`;
+  return `<div class="world" data-town></div><div data-labels></div>${hud}${sheet}`;
+}
+function lockHTML(s) {
+  const L = s.lock;
+  return `<div class="world" data-lockbg></div>
+    <div class="ov" style="top:12px">${status(L.time, true)}</div>
+    <div class="lock">
+      <div class="ltime">${L.time}</div><div class="ldate">${L.date}</div>
+      ${L.notes.map(([when, text]) => `<div class="notif"><span data-app></span><div class="nb"><div class="nt"><span>Parasocial Network</span><span>${when}</span></div><div class="nx">${text}</div></div></div>`).join("")}
+      <div class="lockfoot">${L.foot}</div>
+    </div>`;
+}
+
+const CZ = { hair: "Long", hat: "None", hairColor: "#4d4066", skin: "#fde7d6", outfit: "Hoodie", top: "#f7a396", bag: true };
+let anim = [];
+function build() {
+  timers.forEach(clearInterval); timers.length = 0; anim = []; ALL = [];
+  const root = document.getElementById("grid"); root.innerHTML = "";
+  for (const s of SCREENS.filter(s => !window.ONLY || window.ONLY.includes(String(s.n)))) {
+    const slot = document.createElement("div"); slot.className = "slot";
+    const body = s.town ? townHTML(s) : s.lock ? lockHTML(s) : `<div class="inner">${s.html}</div>`;
+    slot.innerHTML = `<div class="cap"><span class="n">${s.n}</span><span>${s.title}</span><span class="d">${s.desc}</span></div>
+      <div class="phone"><div class="screen" style="background:${s.bg}">${body}</div></div>`;
+    root.appendChild(slot);
+    const ph = slot.querySelector(".phone"), sc = slot.querySelector(".screen");
+    stepCorners(ph, 28, 4); stepCorners(sc, 24, 4);
+  }
+  fill(root);
+}
+let SHOWN = [];
+function fill(root) {
+  SHOWN = SCREENS.filter(s => !window.ONLY || window.ONLY.includes(String(s.n)));
+  const $$ = sel => root.querySelectorAll(sel);
+  $$("[data-t]").forEach(el => {
+    const g = textGrid(el.dataset.t, "#2b2540", "#ffffff");
+    const room = (el.closest(".inner") || el.parentElement).clientWidth - 44;
+    el.appendChild(canvasFor(g, g.w * 3 <= room ? 3 : 2));
+  });
+  $$("[data-ic]").forEach(el => el.appendChild(canvasFor(icon(el.dataset.ic, el.dataset.color || "#2b2540"), 2)));
+  $$("[data-ic2]").forEach(el => el.appendChild(canvasFor(icon(el.dataset.ic2, "#3a77d6"), 3)));
+  $$("[data-head]").forEach(el => el.appendChild(canvasFor(head(el.dataset.head), 2)));
+  $$("[data-head3]").forEach(el => el.appendChild(canvasFor(head(el.dataset.head3, "mad"), 3)));
+  $$("[data-cb]").forEach(el => el.appendChild(canvasFor(checkbox(el.dataset.cb === "1"), 2)));
+  $$("[data-app]").forEach(el => el.appendChild(canvasFor(appIcon(), 2)));
+  $$("[data-coin9]").forEach(el => el.appendChild(canvasFor(COIN9, 3)));
+  $$("[data-flame]").forEach(el => el.appendChild(canvasFor(el.dataset.flame === "1" ? FLAME : FLAME_OFF, 3)));
+  $$("[data-mini]").forEach(el => { el.innerHTML = `<div class="row" style="gap:6px">${["stink", "hunger", "poop"].map((ic, i) => `<span class="mini ${i === 0 ? "was" : ""}"><span data-bar="${ic}" data-on="0"></span></span>`).join("")}<span class="sub2" style="margin-left:2px">0 bars</span></div>`; });
+  $$("[data-meter]").forEach(el => { el.innerHTML = meter(+el.dataset.meter); });
+  $$("[data-bar]").forEach(el => { const g = BAR_ICON[el.dataset.bar]; el.appendChild(canvasFor(el.dataset.on === "1" ? g : BAR_OFF(g), 2)); });
+  $$("[data-coin]").forEach(el => {
+    // "+$1" moment: coin + pixel text composed in one grid
+    const txt = textGrid("+$1", "#2b2540", "#ffffff");
+    const g = blank(COIN.w * 2 + 4 + txt.w + 12, 14);
+    const big = blank(COIN.w * 2, COIN.h * 2); COIN.cells.forEach((r, y) => r.forEach((c, x) => { if (c) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) big.cells[y * 2 + b][x * 2 + a] = c; }));
+    stamp(g, big, 0, 1); stamp(g, txt, COIN.w * 2 + 4, 3); stamp(g, SPARK, g.w - 5, 0);
+    el.appendChild(canvasFor(g, 3));
+  });
+  $$("[data-ring]").forEach(el => {
+    const order = ["me", "ana", "sam", "jo", "derek", "lee"], W = 132, H = 84, cx = 66, cy = 41, rx = 50, ry = 28;
+    const g = blank(W, H);
+    const at = a => [cx + rx * Math.cos(a), cy + ry * Math.sin(a)];
+    const ang = k => -Math.PI / 2 + k * Math.PI * 2 / order.length;
+    // dotted loop
+    for (let a = 0; a < Math.PI * 2; a += .1) { const [x, y] = at(a); const X = Math.floor(x), Y = Math.floor(y); if ((Math.round(a * 10)) % 2 === 0) put(g, X, Y, "#b3abcf"); }
+    // arrowheads halfway between people, pointing clockwise
+    order.forEach((w, k) => {
+      const a = (ang(k) + ang(k + 1)) / 2, [x, y] = at(a);
+      const tx = -rx * Math.sin(a), ty = ry * Math.cos(a), L = Math.hypot(tx, ty), ux = tx / L, uy = ty / L, nx = -uy, ny = ux;
+      fillPoly(g, [[x + ux * 4, y + uy * 4], [x - ux * 2 + nx * 3.5, y - uy * 2 + ny * 3.5], [x - ux * 2 - nx * 3.5, y - uy * 2 - ny * 3.5]], "#6e5f8f");
+    });
+    order.forEach((w, k) => {
+      const [x, y] = at(ang(k)), X = Math.round(x) - 9, Y = Math.round(y) - 8;
+      if (w === "me") { rect(g, X - 1, Y - 1, X + 18, Y + 15, "#ffcf5a"); }
+      else rect(g, X - 1, Y - 1, X + 18, Y + 15, "#ffffff");
+      stamp(g, head(w), X, Y);
+    });
+    el.appendChild(canvasFor(g, 2));
+  });
+  // health states (animated)
+  $$("[data-state]").forEach(el => {
+    const b = +el.dataset.state, look = LOOKS.derek;
+    const mk = f => tileScene(look, BARS_MOOD[b], f, { w: 60, h: 54, half: 24 });
+    const room = el.closest(".card").clientWidth - 22, sc = 60 * 3 <= room ? 3 : 2;
+    const cv = canvasFor(mk(0), sc); el.appendChild(cv);
+    anim.push(f => repaint(cv, mk(f)));
+  });
+  // scenes
+  $$("[data-scene]").forEach(el => {
+    const k = el.dataset.scene;
+    if (k === "welcome") {
+      const g = blank(100, 44);
+      const mkTile = (look, cx) => { const t = tileScene(look, "fresh", 0, { w: 44, h: 44, half: 18, feet: 32 }); stamp(g, t, cx - 22, 0); };
+      mkTile(LOOKS.sam, 28); mkTile(LOOKS.ana, 72);
+      stamp(g, HEART, 47, 6); stamp(g, SPARK, 4, 4); stamp(g, SPARK, 91, 10);
+      el.appendChild(canvasFor(g, 3));
+    }
+    if (k === "cz") {
+      const mk = f => tileScene(CZ, "fresh", f, { w: 64, h: 46, half: 26, feet: 30, extras: [[SPARK, 52, 2]] });
+      const cv = canvasFor(mk(0), 3); el.appendChild(cv); anim.push(f => repaint(cv, mk(f)));
+    }
+    if (k === "ward") {
+      const mk = f => tileScene(LOOKS.derek, "fresh", f, { w: 48, h: 46, half: 20, feet: 32, extras: [[SPARK, 1, 4], [SPARK, 41, 12], [HEART, 37, 0]] });
+      const cv = canvasFor(mk(0), 2); el.appendChild(cv); anim.push(f => repaint(cv, mk(f)));
+    }
+    if (k === "reveal") {
+      const mk = f => tileScene(LOOKS.ana, "fresh", f, { w: 72, h: 52, half: 28, feet: 34, extras: [[HEART, 6, 8], [HEART, 60, 4], [SPARK, 56, 22], [SPARK, 8, 24]] });
+      const cv = canvasFor(mk(0), 3); el.appendChild(cv); anim.push(f => repaint(cv, mk(f)));
+    }
+    if (k === "bus") {
+      const mk = f => {
+        const W = 108, Hh = 62, g = blank(W, Hh), cx = 54, top = 14;
+        fillPoly(g, [[cx, top], [cx + 52, top + 26], [cx, top + 52], [cx - 52, top + 26]], "#a8dc9a");
+        fillPoly(g, [[cx - 52, top + 26], [cx, top + 52], [cx, top + 56], [cx - 52, top + 30]], "#d1a47c");
+        fillPoly(g, [[cx, top + 52], [cx + 52, top + 26], [cx + 52, top + 30], [cx, top + 56]], "#b58862");
+        fillPoly(g, [[34, top + 14], [64, top + 29], [34, top + 44], [4, top + 29]], "#f1ebe0");
+        fillPoly(g, [[78, top + 18], [100, top + 29], [78, top + 40], [56, top + 29]], "#d8b48c");
+        for (const [x, y] of [[70, 34], [86, 30], [82, 42]]) stamp(g, CONE, x, y);
+        stamp(g, SHELTER, 8, 18);
+        stamp(g, character(LOOKS.jo, "fresh", f, f % 17 === 3), 22, 18 + (f % 12 < 2 ? -1 : 0));
+        return g;
+      };
+      const cv = canvasFor(mk(0), 3); el.appendChild(cv); anim.push(f => repaint(cv, mk(f)));
+    }
+  });
+  // customizer options
+  $$("[data-opts]").forEach(el => {
+    const key = el.dataset.opts;
+    const items = key === "hair" ? Object.keys(HAIR) : key === "hat" ? Object.keys(HATS) : Object.keys(OUTFITS);
+    items.forEach(v => {
+      const look = { ...CZ, [key]: v }; if (key === "hat" && v !== "None") look.hatColor = "#8fd0c4";
+      const t = document.createElement("div"); t.className = "tile" + (CZ[key] === v ? " on" : "");
+      const g = key === "outfit" ? (() => { const gg = blank(SW, SH); stamp(gg, character(look, "fresh"), 0, 0); return gg; })() : lookHead(look, 15);
+      t.appendChild(canvasFor(g, key === "outfit" ? 2 : 2)); t.insertAdjacentHTML("beforeend", v);
+      el.appendChild(t);
+    });
+  });
+  $$("[data-sw]").forEach(el => {
+    const key = el.dataset.sw, list = key === "hairColor" ? HAIRS : key === "skin" ? SKINS : TOPS;
+    el.innerHTML = list.map(c => `<span class="sw ${CZ[key] === c ? "on" : ""}" style="background:${c}"></span>`).join("");
+  });
+  // towns
+  root.querySelectorAll(".slot").forEach((slot, idx) => {
+    const s = SHOWN[idx]; if (!s.town) return;
+    const t = s.town, scr = slot.querySelector(".screen");
+    const cw = Math.ceil(scr.clientWidth / TS), ch = Math.ceil(scr.clientHeight / TS);
+    const yShift = t.yShift || 0;
+    const x0 = OX + t.cx - Math.floor(cw / 2);
+    const mk = f => cropTown(drawTown(f, t.phase, { bars: t.bars, ward: t.ward, select: t.select, jo: t.jo }), cw, ch, x0, yShift, t.phase);
+    const host = slot.querySelector("[data-town]"), cv = canvasFor(mk(0), TS);
+    host.appendChild(cv); anim.push(f => { if (f % 2 === 0) repaint(cv, mk(f)); });
+    // labels (UI layer)
+    const labs = slot.querySelector("[data-labels]");
+    const people = HOMES.map(h => ({ who: h.who, stand: h.stand, bars: t.bars[h.who] || 0 }));
+    if (t.jo) people.push({ who: "jo", stand: [1, 6], bars: -1 });
+    for (const p of people) {
+      const c = center(...p.stand), x = (c[0] - x0) * TS, y = (c[1] - 24 + yShift) * TS;
+      const W = scr.clientWidth;
+      if (x < -10 || x > W + 10) {
+        if (p.who === t.ward && !t.sheet) { const e = document.createElement("div"); e.className = "edge"; e.style.top = Math.round(y + 34) + "px"; e.style[x < 0 ? "left" : "right"] = "8px";
+          e.innerHTML = x < 0 ? `<span data-ic="back"></span>${LOOKS[p.who].name} · your ward` : `${LOOKS[p.who].name} · your ward<span data-ic="fwd"></span>`; labs.appendChild(e); }
+        continue;
+      }
+      if (t.sheet && p.who !== "sam" && p.who !== "lee" && p.who !== "me") continue;
+      const st = p.bars < 0 ? ["wait", "Arrives Mon"] : [["fresh", "Fresh"], ["stinky", "Stinky"], ["hungry", "Hungry"], ["mad", "Pooped"]][p.bars];
+      const name = p.who === "me" ? "You" : LOOKS[p.who].name;
+      const ward = p.who === t.ward;
+      const d = document.createElement("div"); d.className = "lab";
+      d.style.left = x + "px"; d.style.top = (y - 48) + "px";
+      d.innerHTML = `<span class="nm ${ward ? "ward" : ""}">${ward ? name + " · your ward" : name}</span><span class="tag ${st[0]}" style="font-size:9.5px;padding:0 5px">${st[1]}</span>`;
+      labs.appendChild(d);
+      const hw = d.offsetWidth / 2; d.style.left = Math.max(hw + 6, Math.min(W - hw - 6, x)) + "px";
+    }
+    labs.querySelectorAll("[data-ic]").forEach(el => el.appendChild(canvasFor(icon(el.dataset.ic), 2)));
+  });
+  // lock screen backgrounds: night town crop, dimmed by whole-cell recolor
+  root.querySelectorAll(".slot").forEach((slot, idx) => {
+    const s = SHOWN[idx]; if (!s.lock) return;
+    const scr = slot.querySelector(".screen");
+    const cw = Math.ceil(scr.clientWidth / TS), ch = Math.ceil(scr.clientHeight / TS);
+    const g = cropTown(drawTown(3, "night", { bars: { derek: s.lock.foot.startsWith("Care") ? 2 : 1, sam: 3, ana: 2 }, jo: false }), cw, ch, OX - 20 - Math.floor(cw / 2), 180, "night");
+    slot.querySelector("[data-lockbg]").appendChild(canvasFor(g, TS));
+  });
+  check();
+}
+
+function check() {
+  const bad = [];
+  let n = 0;
+  for (const { cv, g, scale } of ALL) {
+    if (!cv.isConnected) continue;
+    n++;
+    if (!Number.isInteger(scale)) bad.push(`non-integer scale ${scale}`);
+    if (cv.width !== g.w || cv.height !== g.h) bad.push("canvas is not 1 cell = 1 pixel");
+    if (cv.style.width !== g.w * scale + "px" || cv.style.height !== g.h * scale + "px") bad.push("css size is not a whole-number multiple");
+    const pal = new Set(); g.cells.forEach(r => r.forEach(c => c && pal.add(c.toLowerCase())));
+    const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] !== 0 && d[i + 3] !== 255) { bad.push(`partial alpha ${d[i + 3]}`); break; }
+      if (d[i + 3] === 255) { const hex = "#" + [d[i], d[i + 1], d[i + 2]].map(v => v.toString(16).padStart(2, "0")).join(""); if (!pal.has(hex)) { bad.push(`off-palette ${hex}`); break; } }
+    }
+    const cs = getComputedStyle(cv);
+    if (cs.transform !== "none" || cs.borderRadius !== "0px" || cs.opacity !== "1" || cs.filter !== "none") bad.push("css effect on pixel art");
+  }
+  const el = document.getElementById("check");
+  const msg = bad.length ? `Pixel check FAILED: ${[...new Set(bad)].slice(0, 5).join("; ")}` : `Pixel check passed: ${n} pixel canvases, alpha 0 or 255 only, palette colors only, whole-number scales, no CSS effects.`;
+  el.textContent = msg; el.className = bad.length ? "fail" : "pass"; console.log(msg);
+}
+
+build();
+let frame = 0;
+setInterval(() => { frame++; anim.forEach(fn => fn(frame)); }, 200);
+let lastW = 0;
+addEventListener("resize", () => { const w = document.getElementById("grid").clientWidth; if (w === lastW) return; lastW = w; clearTimeout(window.__rb); window.__rb = setTimeout(build, 150); });
+lastW = document.getElementById("grid").clientWidth;
+document.fonts && document.fonts.ready.then(() => build());
+</script>
+</body>
+</html>

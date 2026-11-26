@@ -1,0 +1,101 @@
+import { supabase } from "./supabase";
+import { normalizeLook, type Look } from "../pixel/character";
+import type { Pronouns } from "../../shared/copy";
+
+export interface DayCount { day: string; done: number | null; total: number }
+export interface Member {
+  id: string; name: string; pronouns: Pronouns; look: Look | null; slot: number; leaving: boolean;
+  ready: boolean; in_ring: boolean; ward_id: string | null; caretaker_id: string | null;
+  bars: number; dollars: number; tomatoed: boolean; habit_names?: string[]; days: DayCount[];
+}
+export interface Group { id: string; name: string; invite_code: string; creator_id: string; started_on: string | null; current_week: string | null; needs_rollover: boolean }
+export interface Me { tomatoes: number; id: string; name: string; pronouns: Pronouns; look: Look | null; group_id: string | null; leaving: boolean; reveal_seen_week: string | null }
+export interface TownData { today: string; week_start: string; me: Me | null; group: Group | null; members: Member[]; last_ring: { caretaker_id: string; ward_id: string }[] }
+export interface Habit { id: string; name: string; starts_on: string; ends_on: string | null; position: number }
+
+function check<T>(r: { data: T; error: { message: string } | null }): T {
+  if (r.error) throw new Error(r.error.message);
+  return r.data;
+}
+
+export async function getTown(): Promise<TownData> {
+  const t = check(await supabase.rpc("pn_town")) as TownData;
+  if (t.me) t.me.look = t.me.look ? normalizeLook(t.me.look) : null;
+  t.members = (t.members || []).map(m => ({ ...m, look: m.look ? normalizeLook(m.look) : null }));
+  return t;
+}
+
+export interface HistoryEvent {
+  id: string;
+  kind: "task" | "dirty" | "tomato";
+  actor_id?: string | null;
+  actor_name: string;
+  actor_look: Look | null;
+  target_name: string | null;
+  occurred_at: string;
+}
+
+export async function fetchHistory(before?: string): Promise<{ events: HistoryEvent[]; nextCursor: string | null }> {
+  const page = check(await supabase.rpc("pn_history", { before_cursor: before ?? null })) as {
+    events: HistoryEvent[]; nextCursor: string | null;
+  };
+  return {
+    ...page,
+    events: page.events.map(event => ({
+      ...event, actor_look: event.actor_look ? normalizeLook(event.actor_look) : null,
+    })),
+  };
+}
+
+/** Habits active on a day, plus ones starting later (next week's plan). */
+export async function myHabits(): Promise<Habit[]> {
+  return check(await supabase.from("habits").select("id,name,starts_on,ends_on,position").order("starts_on").order("position")) as Habit[];
+}
+export const activeOn = (hs: Habit[], day: string) => hs.filter(h => h.starts_on <= day && (!h.ends_on || h.ends_on > day));
+
+export async function myLogs(from: string, to: string): Promise<{ habit_id: string; day: string }[]> {
+  return check(await supabase.from("habit_logs").select("habit_id,day").gte("day", from).lte("day", to)) as { habit_id: string; day: string }[];
+}
+
+export interface LogResult { changed: boolean; ward: string | null; bars_before?: number; bars?: number; dollars_before?: number; dollars?: number }
+export async function logHabit(habit: string, done: boolean): Promise<LogResult> {
+  return check(await supabase.rpc("log_habit", { habit, done })) as LogResult;
+}
+// A database rejection is final. A connection error can arrive after the write commits.
+export class TomatoRejectedError extends Error {}
+function tomatoResult<T>(r: { data: T; error: { code?: string; message: string } | null }): T {
+  if (r.error?.code === "P0001") throw new TomatoRejectedError(r.error.message);
+  return check(r);
+}
+export async function buyTomato(requestId: string): Promise<void> {
+  tomatoResult(await supabase.rpc("buy_tomato", { request_id: requestId }));
+}
+export async function throwTomato(targetId: string, requestId: string): Promise<void> {
+  const hit = tomatoResult(await supabase.rpc("throw_tomato", { target_id: targetId, request_id: requestId }));
+  if (!hit) throw new TomatoRejectedError("They already have a tomato.");
+}
+export async function setInitialHabits(names: string[]) { check(await supabase.rpc("set_initial_habits", { names })); }
+export async function submitReview(items: unknown[]) { check(await supabase.rpc("submit_review", { items })); }
+export async function createGroup(name: string): Promise<string> { return check(await supabase.rpc("create_group", { group_name: name })) as string; }
+export async function joinGroup(code: string): Promise<string> { return check(await supabase.rpc("join_group", { code })) as string; }
+export async function setLeaving(want: boolean) { check(await supabase.rpc("set_leaving", { want })); }
+
+export async function updateProfile(id: string, patch: Partial<{ display_name: string; pronouns: Pronouns; look: Look; reveal_seen_week: string }>) {
+  check(await supabase.from("profiles").update(patch).eq("id", id));
+}
+
+async function authed(path: string, body: unknown = {}) {
+  const { data } = await supabase.auth.getSession();
+  const r = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {}) },
+    body: JSON.stringify(body),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Request failed (${r.status})`);
+  return j;
+}
+export const signUp = (b: { email: string; password: string; name: string; pronouns: Pronouns; invite: string | null }) => authed("/api/signup", b);
+export const startGroup = () => authed("/api/start");
+export const rollover = () => authed("/api/rollover");
+export const pushTest = () => authed("/api/push-test");

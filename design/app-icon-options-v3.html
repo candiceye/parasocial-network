@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skyline Icon Picks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: var(--foreground, #2b2034);
+    --cardbg: var(--card, #ffffff);
+    --sub: var(--muted-foreground, #6d6478);
+    --line: var(--foreground, #2b2034);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  main { max-width: 720px; margin: 0 auto; padding: 4px 6px 16px; }
+  h1 { font-size: 19px; font-weight: 800; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .lede { margin: 0 0 16px; color: var(--sub); }
+  .label {
+    font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--sub); margin: 0 0 6px;
+  }
+  .card {
+    background: var(--cardbg);
+    border: 3px solid var(--line);
+    box-shadow: 5px 5px 0 var(--line);
+    padding: 14px;
+    margin-bottom: 22px;
+  }
+  .head { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+  .num {
+    flex: none; width: 34px; height: 34px; display: grid; place-items: center;
+    background: var(--line); color: var(--cardbg); font-weight: 800; font-size: 17px;
+  }
+  .title { font-weight: 800; font-size: 16px; line-height: 1.2; }
+  .desc { color: var(--sub); margin: 2px 0 0; font-size: 13px; }
+  .body { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  .screens { display: flex; flex-direction: column; gap: 10px; flex: 1 1 260px; min-width: 0; }
+  canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .wall {
+    border-radius: 18px; padding: 16px 12px 10px;
+    display: flex; justify-content: space-around; gap: 6px;
+  }
+  .wall.light { background: linear-gradient(160deg, #f1e9f7 0%, #dde9f3 55%, #e7f1e6 100%); }
+  .wall.dark  { background: linear-gradient(160deg, #1d1f33 0%, #2a2140 60%, #17232b 100%); }
+  .app { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 64px; }
+  .app span {
+    font-size: 11px; font-weight: 500; white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; max-width: 70px; letter-spacing: -0.01em;
+  }
+  .wall.light .app span { color: #1c1c1e; }
+  .wall.dark .app span { color: #f5f5f7; }
+  .lineup { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+  .lineup .wall { justify-content: space-between; padding-left: 14px; padding-right: 14px; }
+  #check {
+    padding: 10px 12px; font-weight: 700; font-size: 13px;
+    border: 3px solid var(--line); background: var(--cardbg);
+  }
+  #check.ok::before { content: "\2713  "; color: #3e9b55; }
+  #check.bad { color: #c23b3b; }
+  .foot { color: var(--sub); font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>App icon, round 3: dusk skyline</h1>
+  <p class="lede">The chosen skyline plus three small tweaks. Each changes one thing. Each is a 30 × 30 cell grid. On the home screen it shows at 2x (60 px), with corners trimmed in whole cells the way iOS will round them.</p>
+
+  <div class="label">All four at real size</div>
+  <div class="lineup" id="lineup"></div>
+
+  <div id="cards"></div>
+  <div id="check">Running pixel check...</div>
+  <p class="foot">Every icon is a cell grid drawn 1 cell = 1 canvas pixel, then scaled up by a whole number with no smoothing.</p>
+</main>
+
+<script>
+/* =====================================================================
+   Grid helpers. Every cell is one solid hex color or null.
+   ===================================================================== */
+const N = 30;
+function blank(w, h, fill = null) { return Array.from({ length: h }, () => Array(w).fill(fill)); }
+function clone(g) { return g.map(r => r.slice()); }
+function put(G, x, y, c) {
+  if (y < 0 || y >= G.length || x < 0 || x >= G[0].length) throw new Error(`put ${x},${y} outside grid`);
+  G[y][x] = c;
+}
+function rect(G, x0, y0, x1, y1, c) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) put(G, x, y, c); }
+/* Ellipse rasterized by testing each cell center. */
+function ellipse(G, cx, cy, rx, ry, c) {
+  for (let y = 0; y < G.length; y++) for (let x = 0; x < G[0].length; x++) {
+    const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry;
+    if (dx * dx + dy * dy <= 1) G[y][x] = c;
+  }
+}
+function sym(halfRows, name) {
+  const hw = halfRows[0].length;
+  return halfRows.map((r, i) => {
+    if (r.length !== hw) throw new Error(`${name}: half row ${i} is ${r.length}, expected ${hw}`);
+    return r + [...r].reverse().join("");
+  });
+}
+function keyGrid(rows, name) {
+  const w = rows[0].length;
+  rows.forEach((r, i) => { if (r.length !== w) throw new Error(`${name}: row ${i} is ${r.length}, expected ${w}`); });
+  return rows.map(r => [...r].map(ch => (ch === "." ? null : ch)));
+}
+function stampKeys(K, list, name) {
+  for (const [x, y, k] of list) {
+    if (y < 0 || y >= K.length || x < 0 || x >= K[0].length) throw new Error(`${name}: key ${x},${y} out of bounds`);
+    K[y][x] = k;
+  }
+}
+function sprite(rows, pal, name) {
+  return keyGrid(rows, name).map(r => r.map(k => {
+    if (k === null) return null;
+    if (!(k in pal)) throw new Error(`${name}: key "${k}" missing from palette`);
+    return pal[k];
+  }));
+}
+function stamp(dst, src, ox, oy, name = "stamp") {
+  src.forEach((row, y) => row.forEach((c, x) => {
+    if (c === null) return;
+    const X = ox + x, Y = oy + y;
+    if (Y < 0 || Y >= dst.length || X < 0 || X >= dst[0].length) throw new Error(`${name}: cell ${X},${Y} outside grid`);
+    dst[Y][X] = c;
+  }));
+}
+/* Softserve shading: darker tone on bottom/right silhouette edges and under other materials. */
+function shade(K, ramps, name) {
+  const h = K.length, w = K[0].length;
+  const empty = (x, y) => x < 0 || y < 0 || x >= w || y >= h || K[y][x] === null;
+  return K.map((row, y) => row.map((k, x) => {
+    if (k === null) return null;
+    const r = ramps[k];
+    if (r === undefined) throw new Error(`${name}: key "${k}" has no color`);
+    if (typeof r === "string") return r;
+    let lo = empty(x, y + 1);
+    for (let i = 1; i <= (r.band || 1); i++) if (empty(x + i, y)) lo = true;
+    if (r.under && y > 0 && r.under.includes(K[y - 1][x])) lo = true;
+    return lo && r.lo ? r.lo : r.mid;
+  }));
+}
+/* iOS-style corner trim in grid space (radius about 22% of the side). */
+function masked(G) {
+  const n = G.length, r = 0.2237 * n;
+  return G.map((row, y) => row.map((c, x) => {
+    const cx = x + 0.5, cy = y + 0.5;
+    const qx = Math.min(Math.max(cx, r), n - r), qy = Math.min(Math.max(cy, r), n - r);
+    return (cx - qx) ** 2 + (cy - qy) ** 2 <= r * r ? c : null;
+  }));
+}
+
+/* =====================================================================
+   City icons. Each returns a full 30 x 30 grid (no empty cells).
+   ===================================================================== */
+/* Polygon fill: a cell is filled when its center is inside (even-odd). */
+function fillPoly(G, pts, c) {
+  for (let y = 0; y < G.length; y++) for (let x = 0; x < G[0].length; x++) {
+    const px = x + 0.5, py = y + 0.5;
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [xi, yi] = pts[i], [xj, yj] = pts[j];
+      if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    if (inside) G[y][x] = c;
+  }
+}
+/* Deterministic "random" for window patterns. */
+const lit = (x, y, k = 5) => ((x * 31 + y * 17 + ((x * y) >> 1)) % 7) < 7 / k;
+
+const ICONS = [];
+
+/* Dusk skyline, parameterized so the variants differ in one thing each. */
+const SKYLINE = {
+  bands: [[0, 6, "#6f6a9e"], [7, 12, "#a98aa8"], [13, 18, "#e3a99a"], [19, 29, "#f2c6a0"]],
+  sun: [22.5, 11.5, 4, "#fbe3b8"],
+  back: "#8c87b5", front: "#4c4a7a", win: "#f6d9a0", winK: 4,
+  backRow: [[0,2,17],[3,6,12],[7,9,15],[10,13,8],[14,16,13],[17,21,10],[22,24,16],[25,29,13]],
+  antenna: [12, 4, 7],
+  frontRow: [[0,4,20],[5,8,17],[9,12,22],[13,17,15],[18,20,21],[21,25,18],[26,29,22]],
+};
+function skyline(o) {
+  const G = blank(N, N);
+  for (const [a, b, c] of o.bands) rect(G, 0, a, N - 1, b, c);
+  const [sx, sy, sr, sc] = o.sun;
+  ellipse(G, sx, sy, sr, sr, sc);
+  for (const [x0, x1, top] of o.backRow) rect(G, x0, top, x1, N - 1, o.back);
+  rect(G, o.antenna[0], o.antenna[1], o.antenna[0], o.antenna[2], o.back);
+  for (const [x0, x1, top] of o.frontRow) {
+    rect(G, x0, top, x1, N - 1, o.front);
+    for (let y = top + 2; y < N - 1; y += 2) for (let x = x0 + 1; x < x1; x += 2) if (lit(x, y, o.winK)) put(G, x, y, o.win);
+  }
+  return G;
+}
+const V = (patch) => ({ ...SKYLINE, ...patch });
+ICONS.push({ n: 1, name: "Original", desc: "Round 2 option 1, unchanged.", build: () => skyline(SKYLINE) });
+ICONS.push({ n: 2, name: "Fewer windows", desc: "About half the lit windows, so the skyline shape reads cleaner at 60px.", build: () => skyline(V({ winK: 7 })) });
+ICONS.push({ n: 3, name: "Bigger sun", desc: "Sun grows from 8 to 11 cells across and sits a touch higher, so it reads as a sun at small size.", build: () => skyline(V({ sun: [22.5, 10.5, 5.5, "#fbe3b8"] })) });
+ICONS.push({ n: 4, name: "Warmer sky", desc: "Same layout, sky bands shifted warmer (more rose and apricot, less violet).", build: () => skyline(V({
+  bands: [[0, 6, "#7f6a9c"], [7, 12, "#c08ea2"], [13, 18, "#eeaa92"], [19, 29, "#f7cc9a"]],
+  back: "#9887b3", sun: [22.5, 11.5, 4, "#fde8bd"],
+})) });
+
+/* Neutral filler apps for the home-screen rows */
+const FILLERS = [
+  { label: "Messages", build() { const G = blank(N, N, "#52c46a"); ellipse(G, 15, 14, 9, 7.5, "#ffffff"); rect(G, 8, 19, 10, 22, "#ffffff"); return G; } },
+  { label: "Camera", build() { const G = blank(N, N, "#e6e6eb"); rect(G, 6, 10, 23, 22, "#3a3a40"); ellipse(G, 15, 16, 4.6, 4.6, "#8e8e96"); ellipse(G, 15, 16, 2.4, 2.4, "#3a3a40"); rect(G, 11, 8, 18, 9, "#3a3a40"); return G; } },
+  { label: "Mail", build() { const G = blank(N, N, "#3b8cf0"); rect(G, 6, 9, 23, 20, "#ffffff"); for (let i = 0; i < 9; i++) { put(G, 6 + i, 9 + Math.floor(i * 0.7), "#3b8cf0"); put(G, 23 - i, 9 + Math.floor(i * 0.7), "#3b8cf0"); } return G; } },
+  { label: "Clock", build() { const G = blank(N, N, "#1c1c1e"); ellipse(G, 15, 15, 10, 10, "#ffffff"); rect(G, 14, 8, 15, 15, "#1c1c1e"); rect(G, 15, 14, 19, 15, "#1c1c1e"); return G; } },
+];
+
+/* =====================================================================
+   Rendering: 1 cell = 1 canvas pixel, CSS upscale by a whole number.
+   ===================================================================== */
+const CANVAS_INFO = new Map();
+function hexToRgb(hex) { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function toCanvas(G, scale, label) {
+  if (!Number.isInteger(scale) || scale < 1) throw new Error(`${label}: scale must be a whole number`);
+  const h = G.length, w = G[0].length;
+  G.forEach((r, i) => { if (r.length !== w) throw new Error(`${label}: grid row ${i} is ${r.length}`); });
+  const cv = document.createElement("canvas");
+  cv.width = w; cv.height = h;
+  cv.style.width = w * scale + "px"; cv.style.height = h * scale + "px";
+  const ctx = cv.getContext("2d");
+  const img = ctx.createImageData(w, h);
+  const palette = new Set();
+  G.forEach((row, y) => row.forEach((c, x) => {
+    if (c === null) return;
+    if (!/^#[0-9a-f]{6}$/i.test(c)) throw new Error(`${label}: bad color ${c}`);
+    palette.add(c.toLowerCase());
+    const [r, g, b] = hexToRgb(c), i = (y * w + x) * 4;
+    img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = 255;
+  }));
+  ctx.putImageData(img, 0, 0);
+  CANVAS_INFO.set(cv, { w, h, scale, palette, label });
+  cv.setAttribute("aria-label", label);
+  return cv;
+}
+function appTile(G, label) {
+  const a = document.createElement("div"); a.className = "app";
+  a.appendChild(toCanvas(masked(G), 2, label));
+  const s = document.createElement("span"); s.textContent = label; a.appendChild(s);
+  return a;
+}
+function homeRow(kind, tiles) {
+  const w = document.createElement("div"); w.className = "wall " + kind;
+  tiles.forEach(t => w.appendChild(t));
+  return w;
+}
+
+function build() {
+  const grids = ICONS.map(ic => {
+    const G = ic.build();
+    if (G.length !== N || G.some(r => r.length !== N)) throw new Error(`icon ${ic.n}: grid is not ${N} x ${N}`);
+    if (G.some(r => r.some(c => c === null))) throw new Error(`icon ${ic.n}: has empty cells (icons must be full squares)`);
+    return G;
+  });
+  const fillers = FILLERS.map(f => f.build());
+
+  const lineup = document.getElementById("lineup");
+  for (const kind of ["light", "dark"]) {
+    lineup.appendChild(homeRow(kind, grids.map((G, i) => appTile(G, `${i + 1}`))));
+  }
+
+  const root = document.getElementById("cards");
+  ICONS.forEach((ic, i) => {
+    const card = document.createElement("section");
+    card.className = "card";
+    card.innerHTML = `
+      <div class="head"><div class="num">${ic.n}</div>
+        <div><div class="title">${ic.name}</div><p class="desc">${ic.desc}</p></div>
+      </div>`;
+    const body = document.createElement("div"); body.className = "body";
+    const big = document.createElement("div");
+    big.innerHTML = `<div class="label">Full square, 6x</div>`;
+    big.appendChild(toCanvas(grids[i], 6, `icon ${ic.n} big`));
+    body.appendChild(big);
+    const screens = document.createElement("div"); screens.className = "screens";
+    screens.innerHTML = `<div class="label">Home screen, real size</div>`;
+    for (const kind of ["light", "dark"]) {
+      const tiles = [appTile(fillers[0], FILLERS[0].label), appTile(grids[i], "Parasocial"),
+                     appTile(fillers[1], FILLERS[1].label), appTile(fillers[kind === "light" ? 3 : 2], FILLERS[kind === "light" ? 3 : 2].label)];
+      screens.appendChild(homeRow(kind, tiles));
+    }
+    body.appendChild(screens);
+    card.appendChild(body);
+    root.appendChild(card);
+  });
+}
+
+function pixelCheck() {
+  const fails = [];
+  let n = 0;
+  for (const [cv, info] of CANVAS_INFO) {
+    n++;
+    const rect = cv.getBoundingClientRect();
+    if (cv.width !== info.w || cv.height !== info.h) fails.push(`${info.label}: canvas ${cv.width}x${cv.height} != grid ${info.w}x${info.h}`);
+    if (!Number.isInteger(info.scale)) fails.push(`${info.label}: non-integer scale`);
+    if (Math.abs(rect.width - info.w * info.scale) > 0.01 || Math.abs(rect.height - info.h * info.scale) > 0.01)
+      fails.push(`${info.label}: shown ${rect.width}x${rect.height}, expected ${info.w * info.scale}x${info.h * info.scale}`);
+    const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+    let badA = 0, badC = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3];
+      if (a !== 0 && a !== 255) { badA++; continue; }
+      if (a === 255) {
+        const hex = "#" + [d[i], d[i + 1], d[i + 2]].map(v => v.toString(16).padStart(2, "0")).join("");
+        if (!info.palette.has(hex)) badC++;
+      }
+    }
+    if (badA) fails.push(`${info.label}: ${badA} partial-alpha pixels`);
+    if (badC) fails.push(`${info.label}: ${badC} off-palette pixels`);
+  }
+  const el = document.getElementById("check");
+  const msg = fails.length ? `Pixel check FAILED (${fails.length}): ${fails.join("; ")}` : `Pixel check passed: ${n} canvases, whole-number scale, solid alpha, palette colors only`;
+  el.textContent = msg;
+  el.className = fails.length ? "bad" : "ok";
+  console.log(msg);
+}
+
+try {
+  build();
+  requestAnimationFrame(() => requestAnimationFrame(pixelCheck));
+} catch (err) {
+  const el = document.getElementById("check");
+  el.textContent = "Pixel check FAILED: " + err.message;
+  el.className = "bad";
+  console.error(err);
+}
+</script>
+</body>
+</html>

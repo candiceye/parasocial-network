@@ -1,0 +1,9 @@
+.env
+.env.*
+node_modules
+dist
+design
+screenshots
+dev-art.html
+src/dev
+.git
