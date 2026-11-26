@@ -10,6 +10,21 @@ export const PHASES: Record<Phase, { label: string; sky: string; world: (c: stri
   night: { label: "Night", sky: "#22284d", world: c => mix(mul(c, 0.45), "#2a3470", 0.3), chars: c => mix(mul(c, 0.74), "#3d4585", 0.14), lit: 0.65, ui: "#e8e6f5" },
 };
 
+/** Pixel avatar tile color for avatars shown on sheets, matching the themed sheet surface. */
+export const AVATAR_BG: Record<Phase, string> = { sunrise: "#f1d3cf", day: "#efe6d4", afternoon: "#f3dfb0", night: "#3b4482" };
+/** Empty checkbox fill on sheets, matching the themed surface. */
+const SHEET_SOFT: Record<Phase, string> = { sunrise: "#fbefec", day: "#fffaf0", afternoon: "#fbf3e0", night: "#3b4482" };
+export function currentSheetSoft(): string {
+  return SHEET_SOFT[(document.documentElement.dataset.phase as Phase | undefined) ?? "day"] ?? SHEET_SOFT.day;
+}
+/** Pixel icon ink on sheets: dark on light surfaces, light on the night surface. */
+export function currentSheetInk(): string {
+  return document.documentElement.dataset.phase === "night" ? "#ece9fa" : "#2b2540";
+}
+export function currentAvatarBg(): string {
+  return AVATAR_BG[(document.documentElement.dataset.phase as Phase | undefined) ?? "day"] ?? AVATAR_BG.day;
+}
+
 /** Colors that glow and are never tinted (lit windows, lamps, stars, moon). */
 export const EMISSIVE = new Set(["#ffe9a3", "#fff3c4", "#fffbe6", "#ffd98a"]);
 const cache: Partial<Record<Phase, { w: Map<string, string>; c: Map<string, string> }>> = {};

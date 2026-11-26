@@ -10,6 +10,7 @@ import { moodFor } from "../../shared/bars";
 import { objectRef } from "../../shared/copy";
 import { iconFor } from "./HabitsStep";
 import { sfx } from "../lib/sound";
+import { currentAvatarBg, currentSheetInk, currentSheetSoft } from "../pixel/phase";
 import { ReactionParticles, statusChip, useCharacterReactions } from "./TownView";
 
 export function Sheet({ onClose, children, label, ...dialogProps }: React.HTMLAttributes<HTMLDivElement> & { onClose: () => void; children: React.ReactNode; label: string }) {
@@ -88,9 +89,9 @@ export function LogSheet({ town, habits, done, onToggled, onClose }: {
             const on = localDone.has(h.id);
             return (
               <button key={h.id} className={`card hrow ${on ? "on" : ""} ${celebration.habit === h.id ? "habit-pop" : ""}`} onClick={() => toggle(h)} disabled={busy !== null} aria-pressed={on}>
-                <Pixel grid={checkbox(on)} scale={3} label={on ? "done" : "not done"} />
+                <Pixel grid={checkbox(on, currentSheetSoft())} scale={3} label={on ? "done" : "not done"} />
                 <span className="t">{h.name}</span>
-                <Icon name={iconFor(h.name)} />
+                <Icon name={iconFor(h.name)} color={currentSheetInk()} />
               </button>
             );
           })}
@@ -210,7 +211,7 @@ export function BusStopSheet({ town, onPractice, onClose }: { town: TownData; on
       </>}
       {section === "Town" && (
         <div className="card pad"><div className="k" style={{ marginBottom: 6 }}>Already in town</div>
-          <div className="heads">{inTown.map(m => <div className="head" key={m.id}><Pixel grid={headGrid(m.look!, m)} scale={2} label={m.name} /><span>{m.name}</span></div>)}</div></div>
+          <div className="heads">{inTown.map(m => <div className="head" key={m.id}><Pixel grid={headGrid(m.look!, m, currentAvatarBg())} scale={2} label={m.name} /><span>{m.name}</span></div>)}</div></div>
       )}
       <p className="note">Until then, practice: log your habits and look after your own little you.</p>
       <button className="btn" onClick={onPractice}>Practice today</button>

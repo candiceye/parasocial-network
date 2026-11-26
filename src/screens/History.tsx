@@ -3,10 +3,12 @@ import { fetchHistory, type Member, type HistoryEvent } from "../lib/api";
 import { DEFAULT_LOOK } from "../pixel/character";
 import { headGrid, Pixel, PixelText } from "../ui/Pixel";
 import { Sheet } from "./Sheets";
+import type { Phase } from "../../shared/time";
+import { AVATAR_BG } from "../pixel/phase";
 
 const stamp = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-export function History({ members, onClose }: { members: Member[]; onClose: () => void }) {
+export function History({ members, phase, onClose }: { members: Member[]; phase: Phase; onClose: () => void }) {
   const [events, setEvents] = useState<HistoryEvent[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -66,7 +68,7 @@ export function History({ members, onClose }: { members: Member[]; onClose: () =
           const actor = members.find(m => m.id === event.actor_id);
           return (
           <li key={event.id}>
-            <Pixel grid={headGrid(actor?.look || event.actor_look || DEFAULT_LOOK, actor ?? { bars: event.kind === "dirty" ? 1 : 0 }, "#f7e7bc")} scale={2} label={event.actor_name} />
+            <Pixel grid={headGrid(actor?.look || event.actor_look || DEFAULT_LOOK, actor ?? { bars: event.kind === "dirty" ? 1 : 0 }, AVATAR_BG[phase])} scale={2} label={event.actor_name} />
             <div><div className="history-copy"><b>{event.actor_name}</b>{" "}
               {event.kind === "task" ? "completed a task" : event.kind === "dirty" ? "became dirty" : <>threw a tomato at <b>{event.target_name || "a friend"}</b></>}
             </div><time dateTime={event.occurred_at}>{stamp.format(new Date(event.occurred_at))}</time></div>

@@ -12,7 +12,8 @@ import { Icon, Pixel, PixelText, headGrid } from "../ui/Pixel";
 import { useFrame } from "../ui/useFrame";
 import { activeOn, myLogs, updateProfile, type Habit, type TownData } from "../lib/api";
 import { isoDow, phaseForHour, weekStart, type Phase } from "../../shared/time";
-import { PHASES } from "../pixel/phase";
+import { PHASES, currentAvatarBg } from "../pixel/phase";
+import type { Grid } from "../pixel/grid";
 import { setMusicPhase, sfx } from "../lib/sound";
 
 type Overlay = null | { k: "history" } | { k: "shop" } | { k: "balance" } | { k: "inventory" } | { k: "aim" } | { k: "throw"; id: string } | { k: "log" } | { k: "member"; id: string } | { k: "bus" } | { k: "settings" } | { k: "look" } | { k: "review" };
@@ -53,9 +54,11 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh }: { tow
     const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     const previousTheme = theme?.content;
     root.style.setProperty("--town-sky", sky);
+    root.dataset.phase = phase;
     if (theme) theme.content = sky;
     return () => {
       root.style.removeProperty("--town-sky");
+      delete root.dataset.phase;
       if (theme && previousTheme !== undefined) theme.content = previousTheme;
     };
   }, [phase, showReveal]);
@@ -64,6 +67,13 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh }: { tow
   useEffect(() => { if (ward && ward.bars > 0) { const t = setTimeout(() => sfx("stinky"), 400); return () => clearTimeout(t); } }, [ward?.id]);
 
   const close = () => setOverlay(null);
+  const hudTool = (k: "inventory" | "history" | "shop" | "balance", label: string, accessibleName: string, art: Grid, scale: number) => (
+    <button key={k} type="button" className="hud-action hud-tool" aria-label={accessibleName} aria-haspopup="dialog"
+      onClick={() => { sfx("tap"); setOverlay({ k }); }}>
+      <span className="hud-tool-art"><Pixel grid={art} scale={scale} /></span>
+      <span className="k">{label}</span>
+    </button>
+  );
   const sunday = isoDow(today) === 7;
   const night = phase === "night";
   const dollars = mine?.dollars ?? 0;
@@ -98,23 +108,17 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh }: { tow
           </div>
         </div>
         <div className="hud" style={{ color: PHASES[phase].ui }}>
-          <button type="button" className="hud-action home-profile" aria-label={`Edit avatar for ${me.name}`} onClick={() => { sfx("tap"); setOverlay({ k: "look" }); }}>
-            {me.look && <span className="profile-disc"><Pixel grid={headGrid(me.look, mine, null, frame)} scale={2} /></span>}
-            <span className="home-profile-copy"><span className="v">{me.name}</span>
-              {mine && <span className="k">{statusChip(mine, true).text}</span>}</span>
-          </button>
-          {([
-            ["inventory", "Sack", "Open inventory", INVENTORY_SACK, 3],
-            ["history", "History", "Open History", HISTORY_BOOK, 3],
-            ["shop", "Shop", "Open shop", SHOP, 2],
-            ["balance", `${dollars} BUX`, `Open balance, ${dollars} BUX`, DOLLAR_BILL, 2],
-          ] as const).map(([k, label, accessibleName, art, scale]) => (
-            <button key={k} type="button" className="hud-action hud-tool" aria-label={accessibleName} aria-haspopup="dialog"
-              onClick={() => { sfx("tap"); setOverlay({ k }); }}>
-              <span className="hud-tool-art"><Pixel grid={art} scale={scale} /></span>
-              <span className="k">{label}</span>
+          <div className="hud-badge">
+            <button type="button" className="hud-action home-profile" aria-label={`Edit avatar for ${me.name}`} onClick={() => { sfx("tap"); setOverlay({ k: "look" }); }}>
+              {me.look && <span className="profile-disc"><Pixel grid={headGrid(me.look, mine, null, frame)} scale={2} /></span>}
+              <span className="home-profile-copy"><span className="v">{me.name}</span>
+                {mine && <span className="k">{statusChip(mine, true).text}</span>}</span>
             </button>
-          ))}
+            {hudTool("inventory", "Sack", "Open inventory", INVENTORY_SACK, 3)}
+            {hudTool("balance", `${dollars} BUX`, `Open balance, ${dollars} BUX`, DOLLAR_BILL, 2)}
+          </div>
+          {hudTool("history", "History", "Open History", HISTORY_BOOK, 3)}
+          {hudTool("shop", "Shop", "Open shop", SHOP, 2)}
         </div>
       </div>}
       {overlay?.k === "aim" ? <div className="ov bottom">
@@ -144,14 +148,14 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh }: { tow
       </Sheet>}
       {overlay?.k === "throw" && <Sheet label="Throw a tomato" onClose={close}>
         {target ? <>
-          <div className="card ward">{target.look && <Pixel grid={headGrid(target.look, target)} scale={3} />}<strong>Throw a tomato at {target.name}?</strong></div>
+          <div className="card ward">{target.look && <Pixel grid={headGrid(target.look, target, currentAvatarBg())} scale={3} />}<strong>Throw a tomato at {target.name}?</strong></div>
           <TomatoAction key={target.id} owner={me.id} count={count} dollars={dollars} target={target.id} dirty={target.tomatoed} refresh={refreshTomatoes} onCancel={close} onThrown={id => {
             close();
             setFlight({ target: id, step: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 12 : 0 });
           }} />
         </> : <><div>This resident has left town.</div><button className="x" onClick={close}>Close</button></>}
       </Sheet>}
-      {overlay?.k === "history" && <History members={town.members} key={town.group?.id} onClose={close} />}
+      {overlay?.k === "history" && <History members={town.members} phase={phase} key={town.group?.id} onClose={close} />}
       {overlay?.k === "balance" && <Sheet label="BUX balance" onClose={close}>
         <div className="row"><Pixel grid={DOLLAR_BILL} scale={2} /><strong className="grow">You have {dollars} BUX.</strong>
           <button className="iconbtn" aria-label="Close balance" onClick={close}><Icon name="x" /></button></div>

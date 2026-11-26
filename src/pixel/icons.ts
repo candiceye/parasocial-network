@@ -66,10 +66,10 @@ export const DOLLAR_BILL = fromRows([
   ".dddddddddddddd.",
 ], { d: "#305f4c", m: "#81bc88", l: "#c9e7a4" }, "dollar bill");
 
-export function checkbox(on: boolean): Grid {
+export function checkbox(on: boolean, empty = "#fffaf0"): Grid {
   const g = blank(9, 9);
   for (let k = 0; k < 9; k++) { g.cells[0][k] = INK; g.cells[8][k] = INK; g.cells[k][0] = INK; g.cells[k][8] = INK; }
-  for (let y = 1; y < 8; y++) for (let x = 1; x < 8; x++) g.cells[y][x] = on ? "#7fbf73" : "#fffaf0";
+  for (let y = 1; y < 8; y++) for (let x = 1; x < 8; x++) g.cells[y][x] = on ? "#7fbf73" : empty;
   if (on) for (const [x, y] of [[2, 4], [3, 5], [4, 6], [5, 5], [6, 4], [6, 3], [7, 2], [3, 4], [4, 5], [5, 4]]) g.cells[y][x] = "#ffffff";
   return g;
 }
