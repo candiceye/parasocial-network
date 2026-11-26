@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon, Pixel, PixelText, headGrid, moodFromBars, tileScene } from "../ui/Pixel";
 import { SectionTabs } from "../ui/SectionTabs";
 import { BillShower } from "../ui/BillShower";
@@ -46,16 +46,35 @@ export function LogSheet({ town, habits, done, onToggled, onClose }: {
   const frame = useFrame();
   const wardName = self ? "You" : ward?.name || "";
 
-  async function toggle(h: Habit) {
-    if (busy) return;
-    const on = !localDone.has(h.id);
+  // A habit is checked off by holding it, and once it's done it stays done (no undo).
+  const HOLD_MS = 700;
+  const [holding, setHolding] = useState<string | null>(null);
+  const [hint, setHint] = useState("");
+  const holdTimer = useRef<number | undefined>(undefined);
+  const holdFired = useRef(false);
+  useEffect(() => () => window.clearTimeout(holdTimer.current), []);
+  function startHold(h: Habit) {
+    if (busy || localDone.has(h.id)) return;
+    setHint(""); holdFired.current = false;
+    window.clearTimeout(holdTimer.current);
+    setHolding(h.id);
+    holdTimer.current = window.setTimeout(() => {
+      holdFired.current = true; setHolding(null);
+      try { navigator.vibrate?.(12); } catch { /* not supported */ }
+      void check(h);
+    }, HOLD_MS);
+  }
+  function cancelHold() { window.clearTimeout(holdTimer.current); setHolding(null); }
+
+  async function check(h: Habit) {
+    if (busy || localDone.has(h.id)) return;
     setBusy(h.id); setErr("");
     setCelebration(last => ({ ...last, habit: "" }));
-    const next = new Set(localDone); if (on) next.add(h.id); else next.delete(h.id); setLocalDone(next);
+    const next = new Set(localDone); next.add(h.id); setLocalDone(next);
+    const on = true;
     try {
-      const r = await logHabit(h.id, on);
-      if (!on) { sfx("undo"); setBurst({ head: "Undone.", sub: "You can check it again any time today." }); }
-      else if (!r.ward) { sfx("check"); setBurst({ head: "Nice. That counts as practice.", sub: "You'll get someone to look after on Monday." }); }
+      const r = await logHabit(h.id, true);
+      if (!r.ward) { sfx("check"); setBurst({ head: "Nice. That counts as practice.", sub: "You'll get someone to look after on Monday." }); }
       else if ((r.bars ?? 0) < (r.bars_before ?? 0)) {
         sfx("check"); setTimeout(() => sfx("sparkle"), 260);
         setBurst(r.bars === 0
@@ -88,7 +107,19 @@ export function LogSheet({ town, habits, done, onToggled, onClose }: {
           {habits.map(h => {
             const on = localDone.has(h.id);
             return (
-              <button key={h.id} className={`card hrow ${on ? "on" : ""} ${celebration.habit === h.id ? "habit-pop" : ""}`} onClick={() => toggle(h)} disabled={busy !== null} aria-pressed={on}>
+              <button key={h.id} type="button" className={`card hrow ${on ? "on" : ""} ${holding === h.id ? "holding" : ""} ${celebration.habit === h.id ? "habit-pop" : ""}`}
+                aria-pressed={on} aria-disabled={on || busy !== null} aria-label={on ? `${h.name}, done` : `Hold to check off ${h.name}`}
+                onPointerDown={e => { if (e.pointerType === "mouse" && e.button !== 0) return; startHold(h); }}
+                onPointerUp={cancelHold} onPointerLeave={cancelHold} onPointerCancel={cancelHold}
+                onKeyDown={e => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); startHold(h); } }}
+                onKeyUp={e => { if (e.key === " " || e.key === "Enter") cancelHold(); }}
+                onContextMenu={e => e.preventDefault()}
+                onClick={e => {
+                  if (e.detail === 0) return;                          // keyboard presses are handled above
+                  if (holdFired.current) { holdFired.current = false; return; }
+                  if (!on) setHint("Hold it to check it off.");
+                }}>
+                <span className="hold-fill" aria-hidden="true" />
                 <Pixel grid={checkbox(on, currentSheetSoft())} scale={3} label={on ? "done" : "not done"} />
                 <span className="t">{h.name}</span>
                 <Icon name={iconFor(h.name)} color={currentSheetInk()} />
@@ -97,7 +128,7 @@ export function LogSheet({ town, habits, done, onToggled, onClose }: {
           })}
         </div>
         {err && <div className="err" role="alert">{err}</div>}
-        <p className="note">Honor system. Your friends are trusting you. Undo works until 3am.</p>
+        <p className="note" role="status">{hint || "Hold a habit to check it off. Once it's done, it can't be undone."}</p>
         <button className="btn" onClick={() => { sfx("tap"); onClose(); }}>Done</button>
       </Sheet>
       {celebration.habit && <BillShower key={celebration.sequence} />}

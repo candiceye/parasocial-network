@@ -51,7 +51,7 @@ friend. Motto: don't leave a zero on the board.
    refresh after installation. Settings also offers installation from a browser.
    On iOS, open the installed app to enable notifications.
 4. **Daily:** open to the town, your ward this week highlighted. Tap **Log a
-   habit**, check off habits done today (undo allowed the same game day).
+   habit**, hold a habit for about 0.7 seconds to check it off. Once checked it cannot be undone in the app.
 5. **Tap any building:** that person's character status (bars), who looks
    after them this week, their habit COUNT per day this week (e.g. Mon 3/3),
    their active habit names and BUX. Onboarding explains who can see habit names. Tapping a person also opens their details.
@@ -83,7 +83,7 @@ Each character has 0 to 3 bars of trouble, caused by its caretaker:
 - Waiting-room/bus-stop people have no ward and earn nothing.
 
 Compute deterministically from logs where possible; make habit logging a
-server-side RPC so bars and BUX update atomically. Undo reverses effects.
+server-side RPC so bars and BUX update atomically. The app no longer offers undo (hold to check, no unchecking); the RPC can still reverse a log if called directly.
 
 ## Notifications (Web Push)
 

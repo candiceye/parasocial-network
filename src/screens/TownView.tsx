@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { drawTown, type TownMember } from "../pixel/town";
+import { drawBackdrop } from "../pixel/backdrop";
 import { GROWL, HEART, TOMATO } from "../pixel/props";
 import { stamp, fromRows } from "../pixel/grid";
 import { sfx } from "../lib/sound";
@@ -114,6 +115,10 @@ export function TownView({ members, wardId, meId, phase, frame, started, focusId
     Math.max(18 - projectile.x, Math.min(view.w / SCALE - 18 - projectile.x, resting.x)),
     Math.max(view.h / SCALE * .32 - projectile.y, Math.min(view.h / SCALE * .68 - projectile.y, resting.y))
   ) : resting;
+  // layered backdrop (skyline, tree line, park meadow) that drifts slower than the town
+  const backdrop = useMemo(() => drawBackdrop(Math.ceil(view.w / SCALE) + 1, Math.ceil(view.h / SCALE) + 1, phase, {
+    far: Math.round(c.x * 0.12), mid: Math.round(c.x * 0.22), near: Math.round(c.x * 0.4), y: Math.max(-30, Math.min(30, Math.round(c.y * 0.18))),
+  }), [view.w, view.h, phase, c.x, c.y]);
   function pick(e: React.PointerEvent) {
     const rect = box.current!.getBoundingClientRect();
     const gx = Math.floor((e.clientX - rect.left) / SCALE) - c.x, gy = Math.floor((e.clientY - rect.top) / SCALE) - c.y;
@@ -178,6 +183,7 @@ export function TownView({ members, wardId, meId, phase, frame, started, focusId
         pendingTap.current = undefined;
         if (id) onTap(id);
       }}>
+      <div className="backdrop" aria-hidden="true"><Pixel grid={backdrop} scale={SCALE} label="town backdrop" /></div>
       <div className="world" style={{ left: c.x * SCALE, top: c.y * SCALE, width: W * SCALE, height: H * SCALE }}>
         <Pixel grid={scene.grid} scale={SCALE} label="your town" />
         {Object.entries(scene.anchors).map(([id, a]) => {

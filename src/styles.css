@@ -87,6 +87,7 @@ select.input { appearance: auto; }
 
 /* town */
 .town { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.backdrop { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .world { position: absolute; left: 0; top: 0; cursor: grab; }
 .world > canvas { position: absolute; left: 0; top: 0; }
 .ov { position: absolute; left: var(--safe-left); right: var(--safe-right); z-index: 2; }
@@ -174,6 +175,12 @@ select.input { appearance: auto; }
 .hrow .t { flex: 1; font: 700 14.5px var(--font); }
 .hrow.on .t { text-decoration: line-through; color: var(--ink2); }
 .bill-shower { position: absolute; inset: 0; z-index: 9; pointer-events: none; }
+.hrow { position: relative; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.hrow > :not(.hold-fill) { position: relative; z-index: 1; }
+.hrow .hold-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; z-index: 0; background: var(--cell-done, #e3efcd); }
+.hrow.holding .hold-fill { animation: hold-fill 700ms steps(20, end) forwards; }
+@keyframes hold-fill { to { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .hrow.holding .hold-fill { animation-duration: 700ms; animation-timing-function: linear; } }
 .hrow.on { background: var(--cell-done, #e3efcd); }
 @media (prefers-reduced-motion: no-preference) {
   .habit-pop { position: relative; }
