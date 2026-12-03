@@ -98,8 +98,8 @@ friend. Motto: don't leave a zero on the board.
    Current town members may read each other's task details for this game week.
 6. **Sunday review:** on Sunday, keep / change / drop each habit, add new ones
    (2 to 5 total). Completed edits save automatically and apply Monday.
-   Mid-week, the review's This week tab can add, rename or delete a habit right away
-   (2 to 5 total, honor system: deleting a checked habit keeps its check and BUX).
+   Mid-week, the review's This week tab can add or rename a habit right away (up to 5).
+   Habits can't be deleted mid-week; deleting happens in the Next week plan.
    No separate lock-in button. Making no changes keeps current habits.
 7. **Monday rollover:** new ring (random single cycle; avoid last week's pairs
    when possible; 2 people look after each other; 1 person looks after

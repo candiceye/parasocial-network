@@ -135,7 +135,6 @@ export async function throwTomato(targetId: string, requestId: string, townId?: 
 export async function setInitialHabits(names: string[]) { check(await supabase.rpc("set_initial_habits", { names })); }
 export async function addHabitToday(name: string): Promise<string> { return check(await supabase.rpc("add_habit_today", { habit_name: name })) as string; }
 export async function renameHabitToday(habit: string, name: string) { check(await supabase.rpc("rename_habit_today", { habit, new_name: name })); }
-export async function removeHabitToday(habit: string) { check(await supabase.rpc("remove_habit_today", { habit })); }
 export async function submitReview(items: unknown[]) { check(await supabase.rpc("submit_review", { items })); }
 export async function createGroup(name: string): Promise<string> { return check(await supabase.rpc("create_group", { group_name: name })) as string; }
 export async function joinGroup(code: string): Promise<string> { return check(await supabase.rpc("join_group", { code })) as string; }

@@ -840,3 +840,5 @@ button.sack-slot:focus-visible { outline: 2px solid var(--ink); outline-offset: 
 .habit-sheet-head .undo-task-title { padding-top: 6px; overflow-wrap: anywhere; }
 .habit-sheet .sub2 { margin: 0; }
 .habit-edit-form { gap: 14px; }
+.habit-week-rule { margin: 0; text-align: center; font: 12px var(--font); color: #a8740f; }
+:root[data-phase="night"] .habit-week-rule { color: var(--btn); }

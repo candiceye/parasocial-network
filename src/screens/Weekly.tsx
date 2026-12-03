@@ -5,7 +5,7 @@ import { SectionTabs } from "../ui/SectionTabs";
 import { Pixel, PixelText, headGrid, tileScene } from "../ui/Pixel";
 import { useFrame } from "../ui/useFrame";
 import { dayRow } from "../pixel/icons";
-import { activeOn, addHabitToday, removeHabitToday, renameHabitToday, submitReview, updateProfile, type Habit, type TownData } from "../lib/api";
+import { activeOn, addHabitToday, renameHabitToday, submitReview, updateProfile, type Habit, type TownData } from "../lib/api";
 import { addDays, prettyDay, weekStart } from "../../shared/time";
 import { healthOf } from "../../shared/health";
 import { statusChip } from "./TownView";
@@ -102,27 +102,20 @@ export function Review({ town, habits, logs, onSaved, onClose, modal = false }: 
   const kept = planCount(plan);
   const blocked = busy || !!failed;
   const editingAny = editing !== null || adding;
-  const [habitSheet, setHabitSheet] = useState<{ id: string; mode: "menu" | "edit" } | null>(null);
+  const [habitSheet, setHabitSheet] = useState<{ id: string; mode: "edit" } | null>(null);
   const [sheetBusy, setSheetBusy] = useState(false);
   const [sheetErr, setSheetErr] = useState("");
-  // A saved plan for next week exists when anything differs from "keep everything".
-  const hasPlan = (p: HabitPlan) => p.adds.length > 0 || Object.values(p.acts).some(a => a.a !== "keep");
-  async function changeNow(id: string, rename?: string) {
+  async function changeNow(id: string, rename: string) {
     if (sheetBusy || blocked) return;
     setSheetBusy(true); setSheetErr("");
     try {
-      if (rename !== undefined) await renameHabitToday(id, rename);
-      else await removeHabitToday(id);
+      await renameHabitToday(id, rename);
       const update = (p: HabitPlan): HabitPlan => {
         const acts = { ...p.acts };
-        if (rename === undefined) delete acts[id];
-        else if (acts[id]?.a !== "change") acts[id] = { a: acts[id]?.a ?? "keep", name: rename };
+        if (acts[id]?.a !== "change") acts[id] = { a: acts[id]?.a ?? "keep", name: rename };
         return { ...p, acts };
       };
-      const next = update(plan);
-      // Keep any saved plan for next week in step (a removed habit leaves it too).
-      if (rename === undefined && hasPlan(plan)) { confirmed.current = update(confirmed.current); await savePlan(next); }
-      else { setPlan(next); confirmed.current = update(confirmed.current); }
+      setPlan(update(plan)); confirmed.current = update(confirmed.current);
       sfx("check"); setHabitSheet(null); setEditName("");
       await onSaved?.();
     } catch (e) {
@@ -225,7 +218,7 @@ export function Review({ town, habits, logs, onSaved, onClose, modal = false }: 
         {current.map(h => {
           const v = acts[h.id] ?? { a: "keep" as const, name: h.name };
           return <div key={h.id} className="card habit-week">
-            <button type="button" className="habit-week-main" aria-haspopup="dialog" disabled={blocked || editingAny} onClick={() => { sfx("tap"); setHabitSheet({ id: h.id, mode: "menu" }); }}>
+            <button type="button" className="habit-week-main" aria-haspopup="dialog" disabled={blocked || editingAny} onClick={() => { sfx("tap"); setEditName(h.name); setSheetErr(""); setHabitSheet({ id: h.id, mode: "edit" }); }}>
               <span className="grow habit-week-name">{h.name}</span>
               <Pixel grid={dayRow(perHabit(h.id), 5, 2)} scale={2} label="this week" />
             </button>
@@ -245,6 +238,7 @@ export function Review({ town, habits, logs, onSaved, onClose, modal = false }: 
         ) : current.length < 5 && kept < 5 && <button className="btn ghost" disabled={blocked} onClick={() => { sfx("tap"); setAddingNow(true); }}>Add a habit</button>}
         {nowErr && <div className="err" role="alert">{nowErr}</div>}
         <button className="btn" onClick={() => setSection("Next week")}>Plan next week</button>
+        <p className="habit-week-rule">You can't delete habits mid-week.</p>
       </>}
       {section === "Next week" && <>
         <div className="habit-plan">
@@ -305,18 +299,9 @@ export function Review({ town, habits, logs, onSaved, onClose, modal = false }: 
     {habitSheet && (() => {
       const h = current.find(x => x.id === habitSheet.id);
       if (!h) return null;
-      const tooFew = current.length <= 2;
       const closeSheet = () => { if (!sheetBusy) { setHabitSheet(null); setEditName(""); setSheetErr(""); } };
-      return <HabitSheet root={root.current} label={habitSheet.mode === "edit" ? "Rename habit" : h.name} onClose={closeSheet}>
-        {habitSheet.mode === "menu" ? <>
-          <div className="habit-sheet-head"><h2 className="undo-task-title">{h.name}</h2><CloseButton disabled={sheetBusy} onClick={closeSheet} /></div>
-          {tooFew && <p className="sub2">You need at least 2 habits, so this one can't be deleted.</p>}
-          {sheetErr && <div className="err" role="alert">{sheetErr}</div>}
-          <div className="inventory-actions">
-            <button type="button" className="btn ghost" disabled={sheetBusy || tooFew} onClick={() => void changeNow(h.id)}>{sheetBusy ? "Deleting..." : "Delete"}</button>
-            <button type="button" className="btn" disabled={sheetBusy} onClick={() => { sfx("tap"); setEditName(h.name); setSheetErr(""); setHabitSheet({ id: h.id, mode: "edit" }); }}>Edit</button>
-          </div>
-        </> : <form className="habit-edit-form" onSubmit={e => {
+      return <HabitSheet root={root.current} label="Rename habit" onClose={closeSheet}>
+        <form className="habit-edit-form" onSubmit={e => {
           e.preventDefault();
           const name = editName.trim().slice(0, 40);
           if (!name) return;
@@ -330,7 +315,7 @@ export function Review({ town, habits, logs, onSaved, onClose, modal = false }: 
             <button type="button" className="btn ghost" disabled={sheetBusy} onClick={closeSheet}>Cancel</button>
             <button className="btn" disabled={sheetBusy || !editName.trim()}>{sheetBusy ? "Saving..." : "Save"}</button>
           </div>
-        </form>}
+        </form>
       </HabitSheet>;
     })()}
     </>
