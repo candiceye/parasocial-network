@@ -192,6 +192,13 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
     { kind: "marker", name: "Marker", art: HOME_ITEM_ART.marker, count: me.signs ?? 0 },
   ] as const).flatMap(item => Array.from({ length: item.count }, () => item));
   const sackFull = sackItems.length >= SACK_CAPACITY;
+  // Using an item from anywhere (character card, item row, sack) means you've seen
+  // what you have, so the sack's "new item" cue clears when the count drops or hits zero.
+  const lastSackCount = useRef(sackItems.length);
+  useEffect(() => {
+    if (sackItems.length < lastSackCount.current || sackItems.length === 0) setHudCues(cues => cues.sack ? { ...cues, sack: false } : cues);
+    lastSackCount.current = sackItems.length;
+  }, [sackItems.length]);
   // The original block grows when a visible resident reaches the fifth home slot.
   const expandedTown = town.members.some(m => m.look && (m.in_ring || m.ready) && m.slot >= 4);
   const target = overlay?.k === "throw" ? town.members.find(m => m.id === overlay.id) : null;
