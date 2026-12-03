@@ -17,6 +17,21 @@ const SHEET_SOFT: Record<Phase, string> = { sunrise: "#fbefec", day: "#fffaf0", 
 export function currentSheetSoft(): string {
   return SHEET_SOFT[(document.documentElement.dataset.phase as Phase | undefined) ?? "day"] ?? SHEET_SOFT.day;
 }
+/** Character-card pixel fills match the scoped member-sheet CSS palette. */
+const MEMBER_SHEET_FILLS: Record<Phase, { row: string; panel: string }> = {
+  sunrise: { row: "#fff3f0", panel: "#efd3d1" },
+  day: { row: "#f2f9fd", panel: "#cde3f0" },
+  afternoon: { row: "#fff7e7", panel: "#eddbb4" },
+  night: { row: "#324963", panel: "#354f70" },
+};
+export function currentMemberSheetFills() {
+  return MEMBER_SHEET_FILLS[(document.documentElement.dataset.phase as Phase | undefined) ?? "day"] ?? MEMBER_SHEET_FILLS.day;
+}
+/** A soft ground shadow on the sheet surface (one solid color, a bit darker than the sheet). */
+const SHEET_SHADOW: Record<Phase, string> = { sunrise: "#e6c9c6", day: "#e0d4ba", afternoon: "#e7d4ac", night: "#222753" };
+export function currentSheetShadow(): string {
+  return SHEET_SHADOW[(document.documentElement.dataset.phase as Phase | undefined) ?? "day"] ?? SHEET_SHADOW.day;
+}
 /** Pixel icon ink on sheets: dark on light surfaces, light on the night surface. */
 export function currentSheetInk(): string {
   return document.documentElement.dataset.phase === "night" ? "#ece9fa" : "#2b2540";
@@ -26,7 +41,13 @@ export function currentAvatarBg(): string {
 }
 
 /** Colors that glow and are never tinted (lit windows, lamps, stars, moon). */
-export const EMISSIVE = new Set(["#ffe9a3", "#fff3c4", "#fffbe6", "#ffd98a", "#d9b868", "#d8d8ee", "#e9e3c6"]);
+/** Car lights at night: never tinted so they glow. pool, poolCore and tailGlow are the night road
+    lit warm or red (the tinted night road is #3c3e58). */
+export const CAR_LIGHT = {
+  head: "#ffe9a3", tail: "#ff6b6b", brake: "#ff8e8e",
+  pool: "#80746a", poolCore: "#b19b76", tailGlow: "#774c5e",
+};
+export const EMISSIVE = new Set(["#ffe9a3", "#fff3c4", "#fffbe6", "#ffd98a", "#d9b868", "#d8d8ee", "#e9e3c6", ...Object.values(CAR_LIGHT)]);
 const cache: Partial<Record<Phase, { w: Map<string, string>; c: Map<string, string> }>> = {};
 
 export function applyPhase(g: Grid, phase: Phase): Grid {
@@ -43,4 +64,12 @@ export function applyPhase(g: Grid, phase: Phase): Grid {
     g.cells[y][x] = out;
   }
   return g;
+}
+
+/** The meadow's color in this light: what sits under the backdrop at the bottom edge of the screen
+    (and what Safari's bottom bar picks up). At night the backdrop dims the ground toward the sky.
+    index.html carries a copy of this table for the first paint; tests/ground.test.ts keeps them equal. */
+export function groundColor(phase: Phase): string {
+  const meadow = PHASES[phase].world("#90c880");
+  return phase === "night" ? mix(meadow, PHASES.night.sky, 0.22) : meadow;
 }

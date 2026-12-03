@@ -9,7 +9,7 @@ const date = "2026-11-23";
 const members: Member[] = ["Mira", "Jules", "Rowan"].map((name, slot) => ({
   name, slot, id: name, pronouns: null, look: DEFAULT_LOOK, leaving: false,
   ready: true, in_ring: true, ward_id: "Mira", caretaker_id: "Mira",
-  bars: slot, dollars: 3, tomatoed: false, days: Array.from({ length: 7 }, (_, i) => ({
+  clean: [3, 1, 0][slot], fed: [3, 2, 0][slot], dollars: 3, tomatoed: false, days: Array.from({ length: 7 }, (_, i) => ({
     day: `2026-11-${23 + i}`, done: i === 0 ? 2 : null, total: 3,
   })),
 }));
@@ -20,7 +20,7 @@ const town: TownData = {
   group: { id: "town", name: "Everybody", invite_code: "", creator_id: me.id, started_on: date, current_week: date, needs_rollover: false },
   members: [...members].reverse(), last_ring: [],
 };
-const scene = drawTown(members.map(m => ({ ...m, look: DEFAULT_LOOK, status: "in", highlight: false })), 0, "day");
+const scene = drawTown(members.map(m => ({ ...m, look: DEFAULT_LOOK, status: "in" as const, health: { clean: m.clean!, fed: m.fed!, splatted: false }, highlight: false })), 0, "day");
 export function point(id: string, home = false) {
   const world = document.querySelector(".world")!.getBoundingClientRect();
   const a = scene.anchors[id];

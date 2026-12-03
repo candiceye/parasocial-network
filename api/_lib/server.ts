@@ -6,8 +6,9 @@ const webpush: typeof import("web-push") = (webpushNs as any).default ?? webpush
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import WebSocket from "ws";
 import { gameDay, isoDow, wallClock, weekStart } from "../../shared/time.js";
-import { makeRing, type Pair } from "../../shared/ring.js";
-import { barForCaretaker, barForGroup, barForWard, nudgeText, revealText, REVIEW_TEXT, type Pronouns } from "../../shared/copy.js";
+import { makeRing, isSingleCycle, type Pair } from "../../shared/ring.js";
+import type { MeterAlert } from "../../shared/health.js";
+import { alertForCaretaker, groupDigest, alertForWard, nudgeText, revealText, REVIEW_TEXT, type Pronouns } from "../../shared/copy.js";
 
 export function env(name: string): string {
   const v = process.env[name];
@@ -48,6 +49,7 @@ export async function startWeek(groupId: string, ws: string, firstDay: string): 
     const ids = (input.members as string[]) || [];
     const last = ((input.last as Pair[]) || []);
     const pairs = makeRing(ids, last);
+    if (!isSingleCycle(ids, pairs)) throw new Error("Could not build one care cycle");
     const { data: applied, error: e2 } = await s.rpc("pn_apply_week", { gid: groupId, ws, first_day: firstDay, pairs });
     if (!e2) return { applied: !!applied, pairs };
     if (!String(e2.message).includes("does not match")) throw e2;
@@ -61,7 +63,10 @@ export async function rolloverAll(now = new Date()) {
   const { data: groups, error } = await db().from("groups").select("id,current_week").not("current_week", "is", null).lt("current_week", ws);
   if (error) throw error;
   const out: string[] = [];
-  for (const g of groups || []) { const r = await startWeek(g.id, ws, ws); if (r.applied) out.push(g.id); }
+  for (const g of groups || []) {
+    try { const r = await startWeek(g.id, ws, ws); if (r.applied) out.push(g.id); }
+    catch (e: any) { console.error(`rollover failed for ${g.id}: ${e?.message || e}`); }   // retried next run
+  }
   return out;
 }
 
@@ -83,7 +88,7 @@ export async function pushTo(userIds: string[], msg: PushMsg): Promise<number> {
   await Promise.all((subs || []).map(async sub => {
     try {
       await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-        JSON.stringify({ title: msg.title, body: msg.body, url: msg.url || "/", tag: msg.tag }), { TTL: 60 * 60 * 12, urgency: "normal" });
+        JSON.stringify({ title: msg.title, body: msg.body, url: msg.url || "/", tag: msg.tag }), { TTL: 60 * 60 * 12, urgency: "normal", timeout: 8000 });
       sent++;
     } catch (e: any) {
       if (e?.statusCode === 404 || e?.statusCode === 410) await s.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
@@ -110,24 +115,33 @@ export async function runNotifications(now = new Date()) {
   const byId = new Map((profiles || []).map(p => [p.id as string, p]));
   const { data: groups } = await s.from("groups").select("id,current_week").not("current_week", "is", null);
   const started = new Set((groups || []).map(g => g.id as string));
-  const membersOf = (gid: string) => (profiles || []).filter(p => p.group_id === gid).map(p => p.id as string);
+  // One account can live in several towns; memberships, not the selected town, decide who hears about a town.
+  const { data: memberships } = await s.from("town_memberships").select("user_id,group_id");
+  const membersOf = (gid: string) => (memberships || []).filter(m => m.group_id === gid).map(m => m.user_id as string);
+  const livesInStartedTown = (id: string) => (memberships || []).some(m => m.user_id === id && started.has(m.group_id as string));
 
-  // 1. Bars added at the 3am rollover, delivered from 8am
+  // 1. Clean or Fed reached 1 or 0 at the 3am drain, delivered from 8am. Once per transition.
   if (hour >= 8 && hour < 23) {
-    const { data: events, error } = await s.rpc("pn_bar_events", { d: today });
+    const { data: events, error } = await s.rpc("pn_meter_events", { d: today });
+    const news = new Map<string, { alert: MeterAlert; name: string }[]>();
     if (error) throw error;
     for (const ev of events || []) {
       if (!started.has(ev.group_id)) continue;
-      if (!(await claim(`bar:${ev.ward_id}:${today}`))) continue;
+      if (!(await claim(`meter:${ev.ward_id}:${today}:${ev.meter}`))) continue;
       const ward = byId.get(ev.ward_id); if (!ward) continue;
+      const alert: MeterAlert = { meter: ev.meter, level: ev.level };
       const name = ward.display_name as string, pr = (ward.pronouns ?? null) as Pronouns;
       const self = ev.ward_id === ev.caretaker_id;
-      await pushTo([ev.caretaker_id], { title: TITLE, body: barForCaretaker(ev.level, name, pr, self), tag: `bar-${ev.ward_id}` });
-      if (!self) await pushTo([ev.ward_id], { title: TITLE, body: barForWard(ev.level), tag: `bar-${ev.ward_id}` });
-      const rest = membersOf(ev.group_id).filter(id => id !== ev.ward_id && id !== ev.caretaker_id);
-      await pushTo(rest, { title: TITLE, body: barForGroup(ev.level, name), tag: `bar-${ev.ward_id}` });
-      log.push(`bar ${name} ${ev.level}`);
+      const tag = `meter-${ev.ward_id}-${ev.meter}`;
+      await pushTo([ev.caretaker_id], { title: TITLE, body: alertForCaretaker(alert, name, pr, self), tag });
+      if (!self) await pushTo([ev.ward_id], { title: TITLE, body: alertForWard(alert), tag });
+      // Everyone else hears about it once, in a single combined message (below).
+      for (const id of membersOf(ev.group_id)) if (id !== ev.ward_id && id !== ev.caretaker_id) {
+        const list = news.get(id) || []; list.push({ alert, name }); news.set(id, list);
+      }
+      log.push(`${ev.meter} ${name} ${ev.level}`);
     }
+    await Promise.all([...news].map(([id, items]) => pushTo([id], { title: TITLE, body: groupDigest(items), tag: "town-news" })));
   }
 
   // 2. Monday reveal, from 8am
@@ -156,7 +170,7 @@ export async function runNotifications(now = new Date()) {
   // 4. Sunday review reminder, from 6pm
   if (dow === 7 && hour >= 18 && hour < 23) {
     for (const p of profiles || []) {
-      if (!p.group_id || !started.has(p.group_id) || !p.look) continue;
+      if (!livesInStartedTown(p.id as string) || !p.look) continue;
       if (!(await claim(`review:${p.id}:${today}`))) continue;
       await pushTo([p.id], { title: TITLE, body: REVIEW_TEXT, url: "/?review=1", tag: "review" });
       log.push(`review ${p.id}`);

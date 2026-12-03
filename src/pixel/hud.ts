@@ -7,18 +7,19 @@ import type { Phase } from "../../shared/time";
 
 export interface HudTheme {
   ink: string; ink2: string;
+  block: string;
   cloud: string; cloudHi: string; cloudShade: string; cloudLine: string;
   platTop: string; platHi: string; platLip: string; platLipDark: string; platLine: string; grass: string; grass2: string;
 }
 
 export const HUD: Record<Phase, HudTheme> = {
-  day: { ink: "#2b2540", ink2: "#6c6580", cloud: "#ffffff", cloudHi: "#ffffff", cloudShade: "#d9e6f5", cloudLine: "#a9c1e2",
+  day: { block: "#fffaf0", ink: "#2b2540", ink2: "#58516a", cloud: "#ffffff", cloudHi: "#ffffff", cloudShade: "#d9e6f5", cloudLine: "#a9c1e2",
     platTop: "#efe6d6", platHi: "#fbf6ea", platLip: "#c19a72", platLipDark: "#a07c5c", platLine: "#6b4a30", grass: "#addb96", grass2: "#98cc84" },
-  sunrise: { ink: "#2b2540", ink2: "#6c6580", cloud: "#fff5f3", cloudHi: "#ffffff", cloudShade: "#f6d3dc", cloudLine: "#d99fb7",
+  sunrise: { block: "#f8e6e3", ink: "#2b2540", ink2: "#58516a", cloud: "#fff5f3", cloudHi: "#ffffff", cloudShade: "#f6d3dc", cloudLine: "#d99fb7",
     platTop: "#f3e1d8", platHi: "#fff1ea", platLip: "#c9967a", platLipDark: "#a67862", platLine: "#6b4a30", grass: "#b9d9a0", grass2: "#a4cb8c" },
-  afternoon: { ink: "#2b2540", ink2: "#6c6580", cloud: "#fff8e8", cloudHi: "#ffffff", cloudShade: "#f6dfb4", cloudLine: "#dfae6c",
+  afternoon: { block: "#f8ecd2", ink: "#2b2540", ink2: "#58516a", cloud: "#fff8e8", cloudHi: "#ffffff", cloudShade: "#f6dfb4", cloudLine: "#dfae6c",
     platTop: "#f1e3c6", platHi: "#fcf1d6", platLip: "#c4965a", platLipDark: "#a2793f", platLine: "#6b4a30", grass: "#b6d88e", grass2: "#a2c97a" },
-  night: { ink: "#ece9fa", ink2: "#aab0d8", cloud: "#555d9e", cloudHi: "#7079b8", cloudShade: "#444b88", cloudLine: "#2a3068",
+  night: { block: "#2c3262", ink: "#ece9fa", ink2: "#d2d5ef", cloud: "#555d9e", cloudHi: "#7079b8", cloudShade: "#444b88", cloudLine: "#2a3068",
     platTop: "#4c5391", platHi: "#6169a6", platLip: "#6a5575", platLipDark: "#4e3f5a", platLine: "#1a1740", grass: "#4a7d68", grass2: "#3f6e5c" },
 };
 
@@ -93,10 +94,25 @@ export function platformGrid(w: number, h: number, t: HudTheme): Grid {
 
 const ICON_GEAR = [".....oo.....", "..o..oo..o..", ".oooooooooo.", "..oooooooo..", "..ooo..ooo..", "oooo....oooo", "oooo....oooo", "..ooo..ooo..", "..oooooooo..", ".oooooooooo.", "..o..oo..o..", ".....oo....."];
 const ICON_REFRESH = ["....oooo....", "..ooooooo...", ".ooo...ooo..", ".oo....oo...", "oo.....o....", "oo........oo", "oo........oo", "oo........oo", ".oo......oo.", ".ooo....ooo.", "..oooooooo..", "....oooo...."];
-export const HUD_ICONS = { gear: ICON_GEAR, refresh: ICON_REFRESH } as const;
+/** A little speaker (12 x 12). On: two sound waves. Off: a cross where the waves were. */
+function speakerRows(on: boolean): string[] {
+  const g = Array.from({ length: 12 }, () => Array<string>(12).fill("."));
+  const put = (x: number, y: number) => { g[y][x] = "o"; };
+  for (let y = 4; y <= 7; y++) for (let x = 0; x <= 2; x++) put(x, y);        // body
+  for (let y = 3; y <= 8; y++) put(3, y);                                      // cone
+  for (let y = 2; y <= 9; y++) put(4, y);
+  for (let y = 1; y <= 10; y++) put(5, y);
+  if (on) {
+    for (const [x, y] of [[7, 4], [8, 5], [8, 6], [7, 7], [9, 2], [10, 3], [10, 4], [10, 5], [10, 6], [10, 7], [10, 8], [9, 9]]) put(x, y);
+  } else {
+    for (let i = 0; i < 4; i++) { put(7 + i, 4 + i); put(10 - i, 4 + i); }
+  }
+  return g.map(r => r.join(""));
+}
+export const HUD_ICONS = { gear: ICON_GEAR, refresh: ICON_REFRESH, soundOn: speakerRows(true), soundOff: speakerRows(false) } as const;
 
 /** A round 20 x 20 button with a soft bevel and a 12 x 12 icon in the middle. */
-export function roundButtonGrid(icon: keyof typeof HUD_ICONS, t: HudTheme): Grid {
+export function roundButtonGrid(icon: keyof typeof HUD_ICONS | Grid, t: HudTheme): Grid {
   const N = 20, g = blank(N, N, null);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const d = Math.hypot(x + 0.5 - N / 2, y + 0.5 - N / 2);
@@ -105,6 +121,7 @@ export function roundButtonGrid(icon: keyof typeof HUD_ICONS, t: HudTheme): Grid
     const shade = (x + y) > N + 3 && d > N / 2 - 3.2, hi = (x + y) < N - 7 && d > N / 2 - 3.2;
     g.cells[y][x] = shade ? t.cloudShade : hi ? t.cloudHi : t.cloud;
   }
-  stamp(g, fromRows(HUD_ICONS[icon].map(r => r), { o: t.ink }, `hud ${icon}`), 4, 4);
+  const art = typeof icon === "string" ? fromRows(HUD_ICONS[icon].map(r => r), { o: t.ink }, `hud ${icon}`) : icon;
+  stamp(g, art, Math.floor((N - art.w) / 2), Math.floor((N - art.h) / 2));
   return g;
 }

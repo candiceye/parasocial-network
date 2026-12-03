@@ -1,7 +1,12 @@
+import { CloseButton } from "../ui/CloseButton";
+import { TownSwitcher } from "./TownSwitcher";
+import { TownManagement } from "./TownManagement";
 import { useState } from "react";
 import { SectionTabs } from "../ui/SectionTabs";
-import { PixelText } from "../ui/Pixel";
+import { Pixel, PixelText } from "../ui/Pixel";
+import { CLOTHES_HANGER, checkbox } from "../pixel/icons";
 import { NotifySetup } from "./NotifySetup";
+import { DeleteAccount } from "./DeleteAccount";
 import { InviteCard } from "./GroupSetup";
 import { prefs } from "../lib/prefs";
 import { setMusicOn, setSoundOn, sfx } from "../lib/sound";
@@ -17,55 +22,69 @@ function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange:
   );
 }
 
-export function Settings({ town, onClose, onEditLook, onReview, onChanged }: { town: TownData; onClose: () => void; onEditLook: () => void; onReview: () => void; onChanged: () => void }) {
+export function Settings({ town, onClose, onEditLook, onReview, onChanged, initialSection = "Profile" }: { town: TownData; onClose: () => void; onEditLook: () => void; onReview: () => void; onChanged: () => void; initialSection?: "Profile" | "Device" | "Town" }) {
   const me = town.me!;
-  const [section, setSection] = useState<"Profile" | "Device" | "Town">("Profile");
+  const [section, setSection] = useState<"Profile" | "Device" | "Town">(initialSection);
   const [sound, setSound] = useState(prefs.sound);
   const [music, setMusic] = useState(prefs.music);
   const [name, setName] = useState(me.name);
   const [pr, setPr] = useState<Pronouns>(me.pronouns);
   const [saved, setSaved] = useState("");
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [confirmDisband, setConfirmDisband] = useState(false);
+  const [disbandActionTarget, setDisbandActionTarget] = useState<HTMLDivElement | null>(null);
+  const [leaveErr, setLeaveErr] = useState("");
+  async function changeLeaving(want: boolean) {
+    setLeaveErr("");
+    try { await setLeaving(want); setConfirmLeave(false); onChanged(); } catch (e: any) { setLeaveErr(e.message || "That didn't save. Try again."); }
+  }
   const started = !!town.group?.current_week;
-  const dirty = !!pr && (name.trim() !== me.name || pr !== me.pronouns);
+  const dirty = !!pr && !!name.trim() && (name.trim() !== me.name || pr !== me.pronouns);
   async function saveProfile() {
     await updateProfile(me.id, { display_name: name.trim().slice(0, 24) || me.name, pronouns: pr });
     setSaved("Saved."); sfx("check"); onChanged();
   }
   return (
     <div className="screen follow-time" style={{ zIndex: 8, background: "var(--town-sky, var(--sky))" }}>
-      <div className="row"><div className="step grow">{town.group?.name}</div><button className="x" onClick={onClose}>Close</button></div>
+      <div className="row"><div className="step grow">{town.group?.name}</div><CloseButton  onClick={onClose} /></div>
       <PixelText text="Settings" />
       <SectionTabs sections={["Profile", "Device", "Town"] as const} selected={section} onSelect={setSection} label="Settings sections" />
       {section === "Device" && <>
         <Toggle label="Sound effects" on={sound} onChange={v => { setSound(v); setSoundOn(v); if (v) sfx("tap"); }} />
         <Toggle label="Music" on={music} onChange={v => { setMusic(v); setMusicOn(v); }} />
         <NotifySetup compact />
+        <div className="settings-bottom-action"><DeleteAccount /></div>
       </>}
       {section === "Profile" && <>
         <div className="card pad" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div className="field"><label htmlFor="sn">Name</label><input id="sn" className="input" value={name} maxLength={24} onChange={e => setName(e.target.value)} /></div>
+          <div className="field"><label htmlFor="sn">Name</label><input id="sn" className="input" value={name} maxLength={24} onChange={e => { setName(e.target.value); setSaved(""); }} /></div>
           <div className="field"><label>Pronouns</label>
             <div className="choice">
-              {PRONOUN_OPTIONS.map(p => <button key={p.value} className={`pill ${pr === p.value ? "on" : ""}`} onClick={() => setPr(p.value)}>{p.label}</button>)}
+              {PRONOUN_OPTIONS.map(p => <button key={p.value} className={`pill ${pr === p.value ? "on" : ""}`} onClick={() => { setPr(p.value); setSaved(""); }}>{p.label}</button>)}
             </div>
           </div>
-          <div className="row"><button className={`btn small ${dirty ? "" : "ghost"}`} disabled={!dirty} onClick={saveProfile}>Save</button><span className="sub2">{!pr ? "Pick your pronouns." : saved}</span></div>
+          <>{dirty && <button className="btn small profile-save" onClick={saveProfile}>Save</button>}{(!pr || saved) && <span className="sub2" role="status">{!pr ? "Pick your pronouns." : saved}</span>}</>
         </div>
-        <button className="btn ghost" onClick={onEditLook}>Change my look</button>
-        {started && <button className="btn ghost" onClick={onReview}>Change habits for next week</button>}
+        <button className="btn ghost" aria-label="Change my look" onClick={onEditLook}><span aria-hidden="true"><Pixel grid={CLOTHES_HANGER} scale={2} /></span>Change my look</button>
+        {started && <button className="btn ghost" aria-label="Change habits" onClick={onReview}><span aria-hidden="true"><Pixel grid={checkbox(true)} scale={2} /></span>Change habits</button>}
+        <div className="settings-bottom-action"><button className="linkbtn" onClick={() => supabase.auth.signOut()}>Sign out</button></div>
       </>}
       {section === "Town" && <>
-        {town.group && <InviteCard code={town.group.invite_code} />}
-        <div className="card pad" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {town.group && !confirmDisband && <InviteCard code={town.group.invite_code} />}
+        <TownManagement town={town} onChanged={onChanged} onDisband={onClose} onConfirmingChange={setConfirmDisband} disbandActionTarget={disbandActionTarget} />
+        {!confirmDisband && <TownSwitcher town={town} onSwitched={() => { onChanged(); onClose(); }} />}
+        {!confirmDisband && <div className="settings-town-footer">
+        <div className="town-leave-action">
           {me.leaving ? (
-            <><div className="sub">You're leaving the town on Monday.</div><button className="btn small ghost" onClick={async () => { await setLeaving(false); onChanged(); }}>Stay after all</button></>
+            <><div className="sub">You're leaving the town on Monday.</div><button className="btn small ghost" onClick={() => void changeLeaving(false)}>Stay after all</button></>
           ) : confirmLeave ? (
-            <><div className="sub">{started ? "You'll leave when the new week starts on Monday." : "You'll leave the waiting room now."}</div>
-              <div className="row"><button className="btn small" onClick={async () => { await setLeaving(true); setConfirmLeave(false); onChanged(); }}>Leave the town</button><button className="linkbtn" onClick={() => setConfirmLeave(false)}>Cancel</button></div></>
-          ) : <button className="linkbtn" style={{ alignSelf: "flex-start" }} onClick={() => setConfirmLeave(true)}>Leave the town</button>}
+            <><div className="sub">Are you sure you want to leave the town?</div><div className="sub2">{started ? "You'll leave when the new week starts on Monday." : "You'll leave the waiting room now."}</div>
+              <div className="row"><button className="btn small ghost leave-town" onClick={() => void changeLeaving(true)}>Leave the town</button><button className="linkbtn" onClick={() => setConfirmLeave(false)}>Cancel</button></div></>
+          ) : <button className="linkbtn leave-town" style={{ alignSelf: "flex-start" }} onClick={() => setConfirmLeave(true)}>Leave the town</button>}
+          {leaveErr && <div className="err">{leaveErr}</div>}
         </div>
-        <button className="linkbtn" onClick={() => supabase.auth.signOut()}>Sign out</button>
+        <div className="town-disband-action" ref={setDisbandActionTarget} />
+        </div>}
       </>}
     </div>
   );

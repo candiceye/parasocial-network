@@ -11,13 +11,14 @@
       (function () { try {
         var h = new Date().getHours(), p = h >= 5 && h < 8 ? "sunrise" : h >= 8 && h < 15 ? "day" : h >= 15 && h < 19 ? "afternoon" : "night";
         var sky = { sunrise: "#f6c1c8", day: "#cfe8f4", afternoon: "#f6dba6", night: "#22284d" }[p], r = document.documentElement;
-        r.dataset.phase = p; r.style.setProperty("--town-sky", sky);
+        var ground = { sunrise: "#a4c189", day: "#90c880", afternoon: "#a2c579", night: "#35464b" };
+        r.dataset.phase = p; r.style.setProperty("--town-sky", sky); r.style.setProperty("--town-ground", ground[p]);
         var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", sky);
       } catch (e) {} })();
     </script>
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" type="image/png" href="/icons/favicon-32.png" />
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest?v=beanie3" />
+    <link rel="icon" type="image/png" href="/icons/favicon-32.png?v=beanie3" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=beanie3" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

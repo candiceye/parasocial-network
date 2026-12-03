@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useModalStack } from "../ui/useModalStack";
+import { CloseButton } from "../ui/CloseButton";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SectionTabs } from "../ui/SectionTabs";
-import { Pixel, PixelText, headGrid, moodFromBars, tileScene } from "../ui/Pixel";
+import { Pixel, PixelText, headGrid, tileScene } from "../ui/Pixel";
 import { useFrame } from "../ui/useFrame";
 import { dayRow } from "../pixel/icons";
-import { activeOn, submitReview, updateProfile, type Habit, type TownData } from "../lib/api";
+import { activeOn, addHabitToday, submitReview, updateProfile, type Habit, type TownData } from "../lib/api";
 import { addDays, prettyDay, weekStart } from "../../shared/time";
-import { simulate } from "../../shared/bars";
+import { healthOf } from "../../shared/health";
+import { statusChip } from "./TownView";
 import { sfx } from "../lib/sound";
-import { DOW_LONG } from "../../shared/time";
 
 export function Reveal({ town, onDone }: { town: TownData; onDone: () => void }) {
   const me = town.members.find(m => m.id === town.me!.id)!;
@@ -39,15 +41,15 @@ export function Reveal({ town, onDone }: { town: TownData; onDone: () => void })
       <div className="center"><PixelText text="This week you" /></div>
       <div className="center"><PixelText text={self ? "look after" : "look after"} /></div>
       <div className="center"><PixelText text={self ? "yourself" : ward.name} /></div>
-      {ward.look && <div className="center"><Pixel grid={tileScene(ward.look, { mood: moodFromBars(ward.bars), tomatoed: ward.tomatoed, frame, hearts: true, w: 64, h: 54 })} scale={3} label={ward.name} /></div>}
+      {ward.look && <div className="center"><Pixel grid={tileScene(ward.look, { health: healthOf(ward), frame, w: 64, h: 54 })} scale={3} label={ward.name} /></div>}
       {order.length > 1 && (
         <div className="card pad" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <span className="k">This week's ring</span>
           <div className="row" style={{ flexWrap: "wrap", gap: 4 }}>
             {order.map(m => (
               <span key={m.id} className="row" style={{ gap: 4 }}>
-                {m.look && <Pixel grid={headGrid(m.look, m)} scale={2} label={m.name} />}
-                <span style={{ font: "800 13px var(--font)", color: "var(--ink2)" }}>→</span>
+                {m.look && <Pixel grid={headGrid(m.look, healthOf(m))} scale={2} label={m.name} />}
+                <span style={{ font: "800 12px var(--font)", color: "var(--ink2)" }}>→</span>
               </span>
             ))}
             <span style={{ font: "800 12px var(--font)", color: "var(--ink2)" }}>you</span>
@@ -65,99 +67,204 @@ export function Reveal({ town, onDone }: { town: TownData; onDone: () => void })
 }
 
 type Action = "keep" | "change" | "drop";
+type HabitPlan = { acts: Record<string, { a: Action; name: string }>; adds: string[] };
+const planCount = (plan: HabitPlan) => Object.values(plan.acts).filter(a => a.a !== "drop").length + plan.adds.length;
 
-export function Review({ town, habits, logs, onDone, onClose }: {
-  town: TownData; habits: Habit[]; logs: { habit_id: string; day: string }[]; onDone: () => void; onClose: () => void;
+export function Review({ town, habits, logs, onSaved, onClose, modal = false }: {
+  town: TownData; habits: Habit[]; logs: { habit_id: string; day: string }[]; onSaved?: () => void | Promise<void>; onClose: () => void; modal?: boolean;
 }) {
+  const root = useRef<HTMLDivElement>(null);
+  useModalStack(root, modal);
+  useEffect(() => {
+    if (!modal) return;
+    const previous = document.activeElement as HTMLElement | null;
+    root.current?.querySelector<HTMLButtonElement>(".review-close")?.focus({ preventScroll: true });
+    return () => { if (previous?.isConnected) previous.focus({ preventScroll: true }); };
+  }, [modal]);
   const today = town.today, ws = weekStart(today), nextMonday = addDays(ws, 7);
   const current = activeOn(habits, today);
   const [section, setSection] = useState<"This week" | "Next week">("This week");
-  const [selected, setSelected] = useState(current[0]?.id);
-  const alreadyPlanned = habits.some(h => h.starts_on === nextMonday) || habits.some(h => h.ends_on === nextMonday);
-  const [acts, setActs] = useState<Record<string, { a: Action; name: string }>>(() => Object.fromEntries(current.map(h => [h.id, {
-    a: (h.ends_on === nextMonday ? "drop" : "keep") as Action, name: h.name,
-  }])));
-  const [adds, setAdds] = useState<string[]>(() => habits.filter(h => h.starts_on === nextMonday).map(h => h.name).filter(n => !current.some(c => c.name === n)));
+  const [plan, setPlan] = useState<HabitPlan>(() => ({
+    acts: Object.fromEntries(current.map(h => [h.id, { a: h.ends_on === nextMonday ? "drop" : "keep", name: h.name }])),
+    adds: habits.filter(h => h.starts_on === nextMonday).map(h => h.name),
+  }));
+  const confirmed = useRef(plan);
+  const pending = useRef(false);
+  const [failed, setFailed] = useState<HabitPlan | null>(null);
   const [newName, setNewName] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const kept = Object.values(acts).filter(a => a.a !== "drop").length + adds.length;
+  const [saved, setSaved] = useState(false);
+  const { acts, adds } = plan;
+  const kept = planCount(plan);
+  const blocked = busy || !!failed;
+  const editingAny = editing !== null || adding;
+  const [addingNow, setAddingNow] = useState(false);
+  const [nowName, setNowName] = useState("");
+  const [nowBusy, setNowBusy] = useState(false);
+  const [nowErr, setNowErr] = useState("");
+  async function addNow() {
+    const name = nowName.trim().slice(0, 40);
+    if (!name || nowBusy || blocked) return;
+    setNowBusy(true); setNowErr("");
+    try {
+      const id = await addHabitToday(name);
+      // The new habit carries into next week, so the plan keeps it too.
+      const withNew = (p: HabitPlan): HabitPlan => ({ ...p, acts: { ...p.acts, [id]: { a: "keep", name } } });
+      setPlan(withNew); confirmed.current = withNew(confirmed.current);
+      setAddingNow(false); setNowName(""); sfx("check");
+      await onSaved?.();
+    } catch (e) {
+      setNowErr(e instanceof Error ? e.message : "Could not add this habit. Try again.");
+    } finally { setNowBusy(false); }
+  }
+
+  async function savePlan(next: HabitPlan) {
+    if (pending.current || planCount(next) < 2 || planCount(next) > 5) return;
+    pending.current = true;
+    setPlan(next); setBusy(true); setErr(""); setFailed(null); setSaved(false);
+    setEditing(null); setAdding(false); setNewName("");
+    try {
+      await submitReview([
+        ...Object.entries(next.acts).map(([id, v]) => ({ id, action: v.a, name: v.a === "change" ? v.name : undefined })),
+        ...next.adds.map(name => ({ action: "add", name })),
+      ]);
+      confirmed.current = next;
+      setSaved(true); sfx("check");
+      // Refresh the surrounding town without closing this editor. A refresh failure
+      // does not turn a confirmed database save into a failed edit.
+      try { await onSaved?.(); } catch { /* the next normal refresh will catch up */ }
+    } catch {
+      setFailed(next); setErr("Couldn't save that change. Try again.");
+    } finally { pending.current = false; setBusy(false); }
+  }
+  function beginEdit(id: string, name: string) { sfx("tap"); setEditing(id); setEditName(name); }
+  function finishEdit(id: string, original?: string) {
+    const name = editName.trim().slice(0, 40);
+    if (!name || blocked) return;
+    const next = id.startsWith("new")
+      ? { ...plan, adds: adds.map((value, i) => id === `new${i}` ? name : value) }
+      : { ...plan, acts: { ...acts, [id]: { a: name === original ? "keep" as const : "change" as const, name } } };
+    if (JSON.stringify(next) === JSON.stringify(plan)) { setEditing(null); return; }
+    void savePlan(next);
+  }
+  function close() {
+    if (pending.current || failed || editing !== null || (adding && !!newName.trim())) return;
+    onClose();
+  }
 
   const me = town.members.find(m => m.id === town.me!.id);
   const ward = me?.ward_id ? town.members.find(m => m.id === me.ward_id) : null;
   const myDays = me?.days || [];
   const startIdx = Math.max(0, myDays.findIndex(d => d.day >= (town.group?.started_on || ws)));
   const counted = myDays.slice(startIdx).filter(d => d.day <= today);
-  const fed = counted.filter(d => (d.done || 0) > 0).length;
-  // which days did the ward get a new bar? (simulate from my counts)
-  const counts = counted.map(d => d.done || 0);
-  // days that started with at least one bar on the ward
-  const stinkyDays = counted.filter((_, i) => i > 0 && simulate(counts.slice(0, i), i).bars > 0).map(d => d.day);
-  const perHabit = (id: string) => myDays.map(d => d.day > today ? "." : logs.some(l => l.habit_id === id && l.day === d.day) ? "f" : d.day === today ? "t" : "x").join("");
+  const loggedDays = counted.filter(d => (d.done || 0) > 0).length;
+  // Days before a habit started stay blank rather than counting as missed.
+  const perHabit = (id: string) => myDays.map(d => d.day > today || d.day < (habits.find(h => h.id === id)?.starts_on ?? "") ? "." : logs.some(l => l.habit_id === id && l.day === d.day) ? "f" : d.day === today ? "t" : "x").join("");
 
-  async function save() {
-    setBusy(true); setErr("");
-    try {
-      const items = [
-        ...Object.entries(acts).map(([id, v]) => ({ id, action: v.a, name: v.a === "change" ? v.name : undefined })),
-        ...adds.map(name => ({ action: "add", name })),
-      ];
-      await submitReview(items); sfx("check"); onDone();
-    } catch (e: any) { setErr(e.message); setBusy(false); }
-  }
-  const dayName = (d: string) => DOW_LONG[(new Date(d + "T12:00:00Z").getUTCDay() + 6) % 7];
   return (
-    <div className="screen" style={{ background: "#f6dba6", zIndex: 8 }}>
-      <div className="row"><div className="step grow">Week of {prettyDay(ws)}</div><button className="x" onClick={onClose}>Close</button></div>
+    <>
+    {modal && <div className="scrim" onClick={close} />}
+    <div ref={root} className={modal ? "sheet card review-modal" : "screen"}
+      style={modal ? undefined : { background: "#f6dba6", zIndex: 8 }}
+      role={modal ? "dialog" : undefined} aria-modal={modal || undefined} aria-label={modal ? "Week in review" : undefined}
+      onKeyDown={e => {
+        if (!modal) return;
+        if (e.key === "Escape") { e.stopPropagation(); close(); }
+        if (e.key === "Tab") {
+          const controls = [...e.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled)")].filter(el => el.offsetParent !== null);
+          const first = controls[0], last = controls[controls.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+        }
+      }}>
+      <div className="row"><div className="step grow">Week of {prettyDay(ws)}</div><CloseButton className="review-close" disabled={blocked || editing !== null || (adding && !!newName.trim())} onClick={close} /></div>
       <PixelText text="Week in review" />
       <SectionTabs sections={["This week", "Next week"] as const} selected={section} onSelect={setSection} label="Weekly review sections" />
       {section === "This week" && <>
         {ward && (
           <div className="card row" style={{ padding: "8px 10px", gap: 10, alignItems: "flex-start" }}>
-            {ward.look && <Pixel grid={headGrid(ward.look, ward)} scale={3} label={ward.name} />}
+            {ward.look && <Pixel grid={headGrid(ward.look, healthOf(ward))} scale={3} label={ward.name} />}
             <div className="grow">
               <div style={{ font: "800 14px var(--font)" }}>You looked after {ward.id === me?.id ? "yourself" : ward.name}</div>
-              <div className="sub2">Fed {fed} of {counted.length} day{counted.length === 1 ? "" : "s"}.{stinkyDays.length ? ` Stinky on ${stinkyDays.map(dayName).join(", ")}.` : " Never stinky."}</div>
+              <div className="sub2">You logged habits on {loggedDays} of {counted.length} day{counted.length === 1 ? "" : "s"}. {ward.id === me?.id ? "You are" : `${ward.name} is`} {statusChip(ward, true).text.toLowerCase()} right now.</div>
               <div style={{ marginTop: 6 }}><Pixel grid={dayRow(counted.map(d => (d.done || 0) > 0 ? "f" : d.day === today ? "t" : "x").join(""), 6, 2)} scale={2} label="days fed" /></div>
             </div>
           </div>
         )}
         {current.map(h => <div className="card pad row" key={h.id}><strong className="grow">{h.name}</strong><Pixel grid={dayRow(perHabit(h.id), 5, 2)} scale={2} label="this week" /></div>)}
+        {addingNow ? (
+          <form className="card habit-add-now" onSubmit={e => { e.preventDefault(); void addNow(); }}>
+            <input className="input" aria-label="New habit" placeholder="New habit" value={nowName} maxLength={40} autoFocus disabled={nowBusy} onChange={e => setNowName(e.target.value)} />
+            <div className="row">
+              <button className="btn small dark" disabled={nowBusy || !nowName.trim()}>{nowBusy ? "Adding..." : "Add"}</button>
+              <button type="button" className="linkbtn" disabled={nowBusy} onClick={() => { setAddingNow(false); setNowName(""); setNowErr(""); }}>Cancel</button>
+            </div>
+            <div className="sub2">It starts today and stays on next week.</div>
+          </form>
+        ) : current.length < 5 && kept < 5 && <button className="btn ghost" disabled={blocked} onClick={() => { sfx("tap"); setAddingNow(true); }}>Add a habit</button>}
+        {nowErr && <div className="err" role="alert">{nowErr}</div>}
         <button className="btn" onClick={() => setSection("Next week")}>Plan next week</button>
       </>}
       {section === "Next week" && <>
-        {current.length > 0 && <div className="field"><label htmlFor="review-habit">Edit a current habit</label>
-          <select className="input" id="review-habit" value={selected} onChange={e => setSelected(e.target.value)}>
-            {current.map(h => <option key={h.id} value={h.id}>{h.name} ({acts[h.id].a})</option>)}
-          </select>
-        </div>}
-        {alreadyPlanned && <div className="sub2">You already locked in. Saving again replaces it.</div>}
-        {current.filter(h => h.id === selected).map(h => {
-          const v = acts[h.id];
-          return (
-            <div key={h.id} className="card" style={{ padding: "8px 10px", display: "flex", flexDirection: "column", gap: 7 }}>
-              <div className="seg">{(["keep", "change", "drop"] as Action[]).map(a => (
-                <button key={a} className={v.a === a ? "on" : ""} onClick={() => { sfx("tap"); setActs({ ...acts, [h.id]: { ...v, a } }); }}>{a}</button>
-              ))}</div>
-              {v.a === "change" && <input className="input" value={v.name} maxLength={40} onChange={e => setActs({ ...acts, [h.id]: { ...v, name: e.target.value } })} />}
+        <div className="habit-plan">
+          {current.filter(h => acts[h.id].a !== "drop").map(h => {
+            const v = acts[h.id], open = editing === h.id;
+            return (
+              <div key={h.id} className="card habit-plan-row">
+                {open ? (
+                  <form className="row grow" style={{ gap: 6 }} onSubmit={e => { e.preventDefault(); finishEdit(h.id, h.name); }}>
+                    <input className="input grow" aria-label={`New name for ${h.name}`} value={editName} maxLength={40} autoFocus disabled={blocked}
+                      onChange={e => setEditName(e.target.value)} />
+                    <button className="btn small dark" disabled={blocked || !editName.trim()}>Done</button>
+                    <button type="button" className="linkbtn" disabled={blocked} onClick={() => setEditing(null)}>Cancel</button>
+                  </form>
+                ) : <>
+                  <span className="grow habit-plan-name">{v.name}</span>
+                      <button className="linkbtn" disabled={blocked || editingAny || kept < 2} onClick={() => beginEdit(h.id, v.name)}>Edit</button>
+                      <button className="linkbtn leave-town" disabled={blocked || editingAny || kept <= 2} onClick={() => { void savePlan({ ...plan, acts: { ...acts, [h.id]: { a: "drop", name: h.name } } }); }}>Delete</button>
+                </>}
+              </div>
+            );
+          })}
+          {adds.map((n, i) => (
+            <div key={i} className="card habit-plan-row">
+              {editing === `new${i}` ? (
+                <form className="row grow" style={{ gap: 6 }} onSubmit={e => { e.preventDefault(); finishEdit(`new${i}`); }}>
+                  <input className="input grow" aria-label={`New name for ${n}`} value={editName} maxLength={40} autoFocus disabled={blocked} onChange={e => setEditName(e.target.value)} />
+                  <button className="btn small dark" disabled={blocked || !editName.trim()}>Done</button>
+                  <button type="button" className="linkbtn" disabled={blocked} onClick={() => setEditing(null)}>Cancel</button>
+                </form>
+              ) : <>
+                <span className="grow habit-plan-name">{n}</span>
+                <button className="linkbtn" disabled={blocked || editingAny || kept < 2} onClick={() => beginEdit(`new${i}`, n)}>Edit</button>
+                <button className="linkbtn leave-town" disabled={blocked || editingAny || kept <= 2} onClick={() => { void savePlan({ ...plan, adds: adds.filter((_, k) => k !== i) }); }}>Delete</button>
+              </>}
             </div>
-          );
-        })}
-        {adds.map((n, i) => (
-          <div key={n + i} className="card row" style={{ padding: "8px 10px" }}><span className="grow" style={{ font: "700 13.5px var(--font)" }}>{n}</span><span className="tag">New</span>
-            <button className="linkbtn" onClick={() => setAdds(adds.filter((_, k) => k !== i))}>Remove</button></div>
-        ))}
-        {kept < 3 && (
-          <form className="card row" style={{ padding: "6px 8px" }} onSubmit={e => { e.preventDefault(); const n = newName.trim(); if (n) { setAdds([...adds, n.slice(0, 40)]); setNewName(""); sfx("tap"); } }}>
-            <input className="input grow" style={{ border: "none", padding: "8px 4px" }} placeholder="Add a habit" value={newName} maxLength={40} onChange={e => setNewName(e.target.value)} />
-            <button className="btn small dark" disabled={!newName.trim()}>Add</button>
+          ))}
+        </div>
+        {adding ? (
+          <form className="card row habit-plan-row" onSubmit={e => { e.preventDefault(); const name = newName.trim().slice(0, 40); if (name && !blocked) void savePlan({ ...plan, adds: [...adds, name] }); }}>
+            <input className="input grow" aria-label="New habit" placeholder="New habit" value={newName} maxLength={40} autoFocus disabled={blocked} onChange={e => setNewName(e.target.value)} />
+            <button className="btn small dark" disabled={blocked || !newName.trim()}>Add</button>
+            <button type="button" className="linkbtn" disabled={blocked} onClick={() => { setAdding(false); setNewName(""); }}>Cancel</button>
           </form>
-        )}
-        <div className="sub2">{kept} of 3 for next week. Changes start Monday.</div>
-        {err && <div className="err">{err}</div>}
-        <button className="btn" disabled={busy || kept < 1 || kept > 3} onClick={save}>Lock in for next week</button>
+        ) : kept < 5 && <button className="btn ghost" disabled={blocked || editingAny} onClick={() => { sfx("tap"); setAdding(true); }}>Add a habit</button>}
+        <div className="sub2">{kept} habits for next week (2 to 5). Changes save automatically and start Monday.</div>
       </>}
-      <button className="linkbtn" onClick={onClose}>Keep everything as is</button>
+      {busy && <div className="sub2" role="status">Saving...</div>}
+      {saved && !busy && !failed && !editingAny && <div className="sub2" role="status">Saved for next week.</div>}
+      {err && failed && <div className="err" role="alert">
+        {err}
+        <div className="row">
+          <button type="button" className="linkbtn" onClick={() => void savePlan(failed)}>Retry</button>
+          <button type="button" className="linkbtn" disabled={planCount(confirmed.current) < 2} onClick={() => void savePlan(confirmed.current)}>Undo change</button>
+        </div>
+      </div>}
     </div>
+    </>
   );
 }

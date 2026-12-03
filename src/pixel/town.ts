@@ -1,15 +1,22 @@
 /* Isometric pixel town (tile = 48 x 24 cells). Homes line the top row and the
    left column like the approved mockup; the map grows to fit up to 12 homes.
    Everything is stamped into one grid, then tinted for the time of day. */
+import { billboardGrid, WALL_SIGN_OWNER } from "./billboard";
 import { blank, fillPoly, put, stamp, type Grid, type Pt } from "./grid";
 import { mul, mix } from "./color";
-import { character, type Look, type CharMood } from "./character";
-import { applyPhase, PHASES } from "./phase";
-import { ANGER, CONE, FLY_A, FLY_B, GROWL, LAMP, POOP, SHELTER, SIGN, STINK, TREE, BUSH, FLOWERS, SPARK_S } from "./props";
+import { character, type Look } from "./character";
+import { applyPhase, PHASES, CAR_LIGHT } from "./phase";
+import { CONE, LAMP, POOP, SHELTER, SIGN, TALL_TREE, SHRUB, BUSH, FLOWERS } from "./props";
+import { bodyEffects } from "./health-art";
+import { drawLady, LADIES, LADY_HEIGHTS } from "./painted-lady";
+import { drawShelter, moveInSign } from "./bus-stop";
+import { appearance, type Health } from "../../shared/health";
 import { fromRows } from "./grid";
 import type { Phase } from "../../shared/time";
 
 export const HW = 24, HH = 12;
+// Half of the unused first tile, safely behind the first home at i = 2.
+export const APEX_CUT = HH;
 export const ARROW = [
   fromRows(["yyyyy", ".yyy.", "..y.."], { y: "#f6c25b" }, "arrow a"),
 ];
@@ -19,8 +26,7 @@ export interface TownMember {
   look: Look;
   slot: number;
   status: "in" | "bus";
-  bars: number;
-  tomatoed?: boolean;
+  health: Health | null;   // null at the bus stop: no meters
   highlight?: boolean;   // your ward this week
 }
 
@@ -36,6 +42,7 @@ export function slotPos(k: number): SlotPos {
 
 export function mapSize(slotsUsed: number): number {
   const top = Math.ceil(slotsUsed / 2), col = Math.floor(slotsUsed / 2);
+  // Preserve the established small-block footprint as the town grows.
   return Math.max(7, 2 * top + 2, 2 * col + 3);
 }
 
@@ -43,7 +50,7 @@ export interface TownLayout { N: number; W: number; H: number; OX: number; OY: n
 export function layout(members: TownMember[]): TownLayout {
   const maxSlot = members.reduce((m, x) => Math.max(m, x.slot), 0);
   const N = mapSize(maxSlot + 1);
-  return { N, W: N * 48 + 16, H: 78 + N * 24 + 22, OX: N * 24 + 8, OY: 78 };
+  return { N, W: N * 48 + 16, H: 110 + N * 24 + 22, OX: N * 24 + 8, OY: 110 };
 }
 
 const WALLS: [string, string, string][] = [
@@ -59,9 +66,128 @@ const GROUND: Record<string, [string, string]> = {
 
 function hash(a: number, b: number) { let h = (a * 374761393 + b * 668265263) ^ 0x5bd1e995; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 
-export interface TownScene { grid: Grid; L: TownLayout; anchors: Record<string, { x: number; y: number }> }
+/** The approved car follows the L road: -i from the right, then +j to the left.
+    Positions are whole 1/12-tile units (2 horizontal cells, 1 vertical cell). */
+export type CarHeading = "+i" | "-i" | "+j" | "-j";
+export interface CarPose { a: number; b: number; heading: CarHeading; lift: number; brake: boolean; visible: boolean }
+export const CAR_L = 12, CAR_W = 6;
+export const CAR_GAP = 15;
+// The car starts and ends just past the land edge, hidden by the clip in drawCar,
+// so it seems to drive out of (and back into) the edge of the platform.
+const CAR_MARGIN = CAR_L / 2 + 12, CAR_LANE = 30;   // + headlight reach, so the glow enters first too
+export const carCycle = (N: number) => 2 * (N * 12 + CAR_MARGIN - CAR_LANE) + CAR_GAP;
 
-export function drawTown(members: TownMember[], frame: number, phase: Phase): TownScene {
+export function carPose(frame: number, N: number): CarPose {
+  const end = N * 12 + CAR_MARGIN, leg = end - CAR_LANE, cycle = carCycle(N);
+  const f = ((Math.floor(frame) % cycle) + cycle) % cycle;
+  const incoming = f < leg;
+  return {
+    a: incoming ? end - f : CAR_LANE,
+    b: incoming ? CAR_LANE : CAR_LANE + Math.min(f - leg, leg),
+    heading: incoming ? "-i" : "+j",
+    lift: f < 2 * leg && f % 4 === 0 ? 1 : 0,
+    brake: incoming && f >= leg - 3,
+    visible: f < 2 * leg,
+  };
+}
+
+const CAR = {
+  body: ["#f9a493", "#e8806f", "#fcc3b6"],      // +j face, +i face, top (soft coral)
+  cabin: ["#fbb0a1", "#ec8a79", "#fdcfc4"],
+  glass: ["#cfe8f5", "#b4d6ea"],                  // side glass, slanted end glass
+  tire: "#59537a", trim: "#6a6488", bumper: "#efe9f6", plate: "#ffffff",
+  headDay: "#fff2a8", tailDay: "#ec5a68", brakeDay: "#ff7480",
+};
+const WHEEL = fromRows([".tt.", "tttt", "tttt", ".tt."], { t: CAR.tire }, "wheel");
+
+export interface RoadBounds { aLo: number; aHi: number; bLo: number; bHi: number }
+
+/** Draw the car into the town grid. (ox, oy) is the town origin, same as P(i, j) uses. */
+export function drawCar(g: Grid, ox: number, oy: number, pose: CarPose, night: boolean, road: RoadBounds, layer: "all" | "light" | "body" = "all") {
+  if (!pose.visible) return;
+  const along = pose.heading[1] === "i", fwd = pose.heading[0] === "+", lift = pose.lift;
+  // car space: l along the length (0 rear .. CAR_L front), w across (the camera sees w = CAR_W), z up
+  const world = (l: number, w: number): [number, number] => {
+    const lo = (fwd ? l : CAR_L - l) - CAR_L / 2, wo = w - CAR_W / 2;
+    return along ? [pose.a + lo, pose.b + wo] : [pose.a + wo, pose.b + lo];
+  };
+  const scr = (l: number, w: number, z: number, lf = lift): Pt => { const [a, b] = world(l, w); return [ox + 2 * (a - b), oy + a + b - z - lf]; };
+  type V = [number, number, number];
+  // Clip every face at the land edge (a, b < road.aHi, road.bHi) so the car appears at the platform edge.
+  type W = [number, number, number];
+  const clip = (pts: W[], k: 0 | 1, max: number): W[] => {
+    const out: W[] = [];
+    for (let n = 0; n < pts.length; n++) {
+      const p = pts[n], q = pts[(n + 1) % pts.length], pin = p[k] <= max, qin = q[k] <= max;
+      if (pin) out.push(p);
+      if (pin !== qin) { const t = (max - p[k]) / (q[k] - p[k]); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]); }
+    }
+    return out;
+  };
+  const quad = (c: string, ...v: V[]) => {
+    let w: W[] = v.map(([l, cw, z]) => { const [a, b] = world(l, cw); return [a, b, z + lift]; });
+    w = clip(clip(w, 0, road.aHi), 1, road.bHi);
+    if (w.length >= 3) fillPoly(g, w.map(([a, b, z]): Pt => [ox + 2 * (a - b), oy + a + b - z]), c, null);
+  };
+  const sideCol = (cols: string[]) => (along ? cols[0] : cols[1]);   // the +j face is the left one on screen
+  const endCol = (cols: string[]) => (along ? cols[1] : cols[0]);
+  const endL = fwd ? CAR_L : 0;                                       // the end the camera sees
+
+  // Both road legs use the same approved light pools, rotated with the car.
+  // Light reaches the grass too; the ground pass runs before solid scenery.
+  if (night && layer !== "body") {
+    const light = blank(g.w, g.h);
+    const flat = (color: string, pts: [number, number][]) => fillPoly(light,
+      pts.map(([l, w]) => scr(l, w, 0, 0)), color, null);
+    flat(CAR_LIGHT.pool, [[12, 0], [23, -2], [23, 8], [12, 6]]);
+    flat(CAR_LIGHT.poolCore, [[12, 1], [18, 0], [18, 6], [12, 5]]);
+    flat(CAR_LIGHT.tailGlow, [[0, 1], [-4, 0], [-4, 6], [0, 5]]);
+    for (let y = Math.max(0, Math.floor(oy + pose.a + pose.b - 32)); y < Math.min(g.h, oy + pose.a + pose.b + 32); y++) {
+      for (let x = Math.max(0, Math.floor(ox + 2 * (pose.a - pose.b) - 64)); x < Math.min(g.w, ox + 2 * (pose.a - pose.b) + 64); x++) {
+        const color = light.cells[y][x];
+        if (!color) continue;
+        const a = ((x + 0.5 - ox) / 2 + y + 0.5 - oy) / 2;
+        const b = (y + 0.5 - oy - (x + 0.5 - ox) / 2) / 2;
+        // Clip only at the outer land edge, never at the grass beside the lane.
+        if (a >= 0 && a < road.aHi && b >= 0 && b < road.bHi) put(g, x, y, color, null);
+      }
+    }
+  }
+
+  if (layer === "light") return;
+
+  const box = (l0: number, l1: number, w0: number, w1: number, z0: number, z1: number, cols: string[]) => {
+    quad(sideCol(cols), [l0, w1, z0], [l1, w1, z0], [l1, w1, z1], [l0, w1, z1]);
+    const le = fwd ? l1 : l0;
+    quad(endCol(cols), [le, w0, z0], [le, w1, z0], [le, w1, z1], [le, w0, z1]);
+    quad(cols[2], [l0, w0, z1], [l1, w0, z1], [l1, w1, z1], [l0, w1, z1]);
+  };
+
+  // wheels sit under the body and do not bounce with it
+  box(0, CAR_L, 0, CAR_W, 1, 7, CAR.body);
+  for (const l of [3, 9]) { const [wa, wb] = world(l, CAR_W); if (wa > road.aHi - 1 || wb > road.bHi - 1) continue; const [x, y] = scr(l, CAR_W, 1.5, 0); stamp(g, WHEEL, Math.round(x) - 2, Math.round(y) - 2, null); }
+
+  // lights and bumper on the end the camera sees
+  const front = fwd;
+  const lamp = front ? (night ? CAR_LIGHT.head : CAR.headDay) : night ? (pose.brake ? CAR_LIGHT.brake : CAR_LIGHT.tail) : pose.brake ? CAR.brakeDay : CAR.tailDay;
+  quad(CAR.bumper, [endL, 0, 1], [endL, CAR_W, 1], [endL, CAR_W, 2.4], [endL, 0, 2.4]);
+  quad(CAR.trim, [endL, 0.3, 2.4], [endL, CAR_W - 0.3, 2.4], [endL, CAR_W - 0.3, 6.6], [endL, 0.3, 6.6]);   // dark panel so the lights pop
+  quad(CAR.plate, [endL, 2.7, 2.8], [endL, 3.3, 2.8], [endL, 3.3, 4.2], [endL, 2.7, 4.2]);
+  for (const [w0, w1] of [[0.5, 2.4], [3.6, 5.5]]) quad(lamp, [endL, w0, 3.2], [endL, w1, 3.2], [endL, w1, 6], [endL, w0, 6]);
+  // cabin: slanted ends, windows on the side and on the end
+  const cb = 0.5, cw = 5.5, lb = front ? 9 : 3, lt = front ? 8 : 4;
+  quad(sideCol(CAR.cabin), [3, cw, 7], [9, cw, 7], [8, cw, 12], [4, cw, 12]);
+  quad(endCol(CAR.cabin), [lb, cb, 7], [lb, cw, 7], [lt, cw, 12], [lt, cb, 12]);
+  quad(CAR.cabin[2], [4, cb, 12], [8, cb, 12], [8, cw, 12], [4, cw, 12]);
+  quad(CAR.glass[0], [3.8, cw, 8], [5.7, cw, 8], [5.7, cw, 11], [4.3, cw, 11]);
+  quad(CAR.glass[0], [6.3, cw, 8], [8.2, cw, 8], [7.7, cw, 11], [6.3, cw, 11]);
+  const t = (k: number): [number, number] => [lb + (lt - lb) * k, 7 + 5 * k];
+  quad(CAR.glass[1], [t(0.22)[0], 1, t(0.22)[1]], [t(0.22)[0], 5, t(0.22)[1]], [t(0.8)[0], 5, t(0.8)[1]], [t(0.8)[0], 1, t(0.8)[1]]);
+}
+
+export interface TownScene { grid: Grid; L: TownLayout; anchors: Record<string, { x: number; y: number }>; car: { x: number; y: number; pose: CarPose }; sign: { x: number; y: number; w: number; h: number; board: Grid; hostId: string } | null }
+
+export function drawTown(members: TownMember[], frame: number, phase: Phase, billboard: string | null = "YOUR TOWN YOUR WORDS", style: "tower" | "lady" = "lady", extras: { busStop?: "v1" | "v2" } = { busStop: "v2" }): TownScene {
   const L = layout(members);
   const { N, W, H, OX, OY } = L;
   const P = (i: number, j: number): Pt => [OX + (i - j) * HW, OY + (i + j) * HH];
@@ -70,19 +196,21 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase): To
   const center = (i: number, j: number) => P(i + 0.5, j + 0.5).map(Math.round) as Pt;
   const g = blank(W, H, null, true);
   const night = phase === "night";
+  const v2 = (extras.busStop ?? "v2") === "v2";
 
   // which tiles are homes / lots / reserved
   const bySlot = new Map(members.map(m => [m.slot, m]));
   const homeTiles = new Map<string, TownMember>();
   for (const m of members) { const s = slotPos(m.slot); homeTiles.set(`${s.i},${s.j}`, m); }
-  const fountain = Math.floor((N + 3) / 2);
+  const fountain = Math.max(5, Math.floor((N + 1) / 2));
+  const fountainI = fountain, fountainJ = fountain;
   const busI = N - 2, busJ = 3;
   const tile = (i: number, j: number) => {
     const home = homeTiles.get(`${i},${j}`);
     if (home && home.status === "bus") return "d";
     if ((j === 1 && i >= 1) || (i === 1 && j >= 1)) return "s";
     if ((j === 2 && i >= 2) || (i === 2 && j >= 2)) return "r";
-    if (Math.abs(i - fountain) + Math.abs(j - fountain) <= 1 && i > 2 && j > 2) return "p";
+    if (Math.max(Math.abs(i - fountainI), Math.abs(j - fountainJ)) <= 1 && i > 2 && j > 2) return "p";
     return "g";
   };
 
@@ -95,6 +223,9 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase): To
     const k = tile(i, j);
     fillPoly(g, [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)], GROUND[k][(i + j) % 2]);
   }
+  // Trim only ground, before homes and residents are drawn.
+  for (let y = OY; y < OY + APEX_CUT; y++) g.cells[y].fill(null);
+
   // lane dashes
   for (let i = 3; i < N; i++) { const c = center(i, 2); fillPoly(g, [add(c, -6, -3), add(c, -2, -3), add(c, 6, 1), add(c, 2, 1)], "#f3ecdc"); }
   for (let j = 3; j < N; j++) { const c = center(2, j); fillPoly(g, [add(c, -6, 1), add(c, 2, -3), add(c, 6, -3), add(c, -2, 1)], "#f3ecdc"); }
@@ -106,19 +237,37 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase): To
   if (night) for (const [i, j] of lamps) { const c = center(i, j); fillPoly(g, [add(c, 10, -4), add(c, 22, 2), add(c, 10, 8), add(c, -2, 2)], "#ffd98a"); }
 
   // construction lots for bus-stop people
+  const moveIns: { d: number; draw: () => void }[] = [];
   for (const m of members) if (m.status === "bus") {
     const s = slotPos(m.slot), c = center(s.i, s.j);
-    for (const [dx, dy] of [[-10, -4], [8, -2], [-2, 4]]) stamp(g, CONE, c[0] + dx, c[1] + dy, m.id);
+    if (v2) {
+      for (const [dx, dy] of [[-14, 2], [12, 4]]) stamp(g, CONE, c[0] + dx, c[1] + dy, m.id);
+      const sign = moveInSign(s.face);
+      moveIns.push({ d: s.i + s.j + 0.5, draw: () => stamp(g, sign, c[0] - Math.floor(sign.w / 2), c[1] - sign.h + 4, m.id) });
+    } else for (const [dx, dy] of [[-10, -4], [8, -2], [-2, 4]]) stamp(g, CONE, c[0] + dx, c[1] + dy, m.id);
   }
-  // poop on the ground next to anyone at 3 bars
-  for (const m of members) if (m.status === "in" && m.bars >= 3) {
+  // poop on the ground next to anyone at Clean 0
+  for (const m of members) if (m.status === "in" && appearance(m.health).dirt === "poop") {
     const [si, sj] = slotPos(m.slot).stand, c = center(si, sj);
     for (const [dx, dy] of [[-18, 2], [12, 5], [-6, 8]]) stamp(g, POOP, c[0] + dx, c[1] + dy - 4, m.id);
   }
 
   type Thing = { d: number; k: number; draw: () => void };
-  const things: Thing[] = [];
+  const things: Thing[] = moveIns.map(t => ({ ...t, k: 1 }));
   const litChance = PHASES[phase].lit;
+
+  // Expanded towns get the park billboard on the strip of grass between the
+  // left road and the fountain plaza, so the plaza itself stays clear.
+  const signHost = members.filter(m => m.status === "in").sort((a, b) => a.slot - b.slot)[0];
+  let wallSign: { x: number; y: number; board: Grid } | null = null;
+  if (billboard !== null && N > mapSize(4) && signHost) {
+    // Along the left road: the right-hand strip is where the bus stop sits.
+    const board = billboardGrid(billboard, "j");
+    const foot = P(fountainI - 1.5, fountainJ + 0.5);
+    wallSign = { x: Math.round(foot[0] - board.w / 2), y: Math.round(foot[1] - board.h + 1 + board.w / 4), board };
+    const sign = wallSign;
+    things.push({ d: fountainI + fountainJ - 1.5, k: 1, draw: () => stamp(g, sign.board, sign.x, sign.y, WALL_SIGN_OWNER) });
+  }
 
   // buildings
   for (const m of members) {
@@ -129,6 +278,10 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase): To
   function building(m: TownMember, s: SlotPos) {
     const a = 1 / 12, h = HEIGHTS[m.slot % HEIGHTS.length], walls = WALLS[m.slot % WALLS.length], who = m.id;
     const T = P(s.i + a, s.j + a), Rr = P(s.i + 1 - a, s.j + a), B = P(s.i + 1 - a, s.j + 1 - a), Lp = P(s.i + a, s.j + 1 - a);
+    if (style === "lady") {
+      drawLady({ g, T, Rr, B, Lp, face: s.face, h: LADY_HEIGHTS[m.slot % LADY_HEIGHTS.length], pal: LADIES[m.slot % LADIES.length], who, lit: n => hash(m.slot * 31 + n, 7) < litChance });
+      return;
+    }
     fillPoly(g, [Lp, B, up(B, h), up(Lp, h)], walls[0], who);
     fillPoly(g, [B, Rr, up(Rr, h), up(B, h)], walls[1], who);
     fillPoly(g, [up(T, h), up(Rr, h), up(B, h), up(Lp, h)], walls[2], who);
@@ -161,78 +314,158 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase): To
   }
 
   // trees, bushes, flowers on free grass
-  const reserved = new Set<string>();
+  const reserved = new Set<string>(["0,0", "0,1", "1,0", "1,1"]);
   for (let k = 0; k < 12; k++) { const s = slotPos(k); if (bySlot.has(k)) reserved.add(`${s.i},${s.j}`); }
   reserved.add(`${busI},${busJ}`); reserved.add(`${busI - 1},${busJ}`); reserved.add(`${busI - 2},${busJ}`);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    if (tile(i, j) !== "g" || reserved.has(`${i},${j}`)) continue;
-    const edge = j === 0 || i === 0;
+    if (i + j === 0 || tile(i, j) !== "g" || reserved.has(`${i},${j}`)) continue;
+    const edge = j === 0 || i === 0, front = i === N - 1 || j === N - 1;
     const r = hash(i, j);
     const c = center(i, j);
-    if (edge ? r < 0.85 : r < 0.22) things.push({ d: i + j, k: 1, draw: () => stamp(g, TREE, c[0] - 7, c[1] - 11) });
+    // Keep the park billboard visible behind nearby foliage.
+    const clear = (up: number, half: number) => !(wallSign && c[0] + half >= wallSign.x && c[0] - half < wallSign.x + wallSign.board.w &&
+        c[1] + 8 >= wallSign.y && c[1] - up < wallSign.y + wallSign.board.h);
+    if (!clear(18, 10)) continue;
+    // Tall trees frame the front edges and dot the park; small ones became bushes.
+    const tall = front ? r < 0.55 : !edge && r < 0.07;
+    if (tall && clear(28, 10)) things.push({ d: i + j, k: 1, draw: () => stamp(g, TALL_TREE, c[0] - 9, c[1] - 27) });
+    else if (edge ? r < 0.85 : r < 0.24) things.push({ d: i + j, k: 1, draw: () => stamp(g, SHRUB, c[0] - 6, c[1] - 5) });
     else if (r < (edge ? 0.95 : 0.4)) things.push({ d: i + j, k: 1, draw: () => stamp(g, BUSH, c[0] - 3, c[1] - 2) });
     else if (r < 0.55) stamp(g, FLOWERS, c[0] - 2, c[1] - 1);
   }
   for (const [i, j] of lamps) things.push({ d: i + j + 0.3, k: 1, draw: () => { const c = center(i, j); stamp(g, LAMP, c[0] + 9, c[1] - 14); } });
 
-  // fountain
-  things.push({ d: fountain * 2, k: 1, draw: () => {
-    const c = center(fountain, fountain);
-    fillPoly(g, [add(c, 0, -8), add(c, 16, 0), add(c, 0, 8), add(c, -16, 0)], "#ddd6c8");
-    fillPoly(g, [add(c, 0, -5), add(c, 10, 0), add(c, 0, 5), add(c, -10, 0)], "#93cde6");
-    const jet = frame % 2 ? [[0, -2], [0, -3], [0, -4], [0, -5], [-1, -6], [1, -6], [-2, -4], [2, -4]] : [[0, -2], [0, -3], [0, -4], [0, -5], [0, -6], [-1, -7], [1, -7], [-2, -5], [2, -5]];
-    jet.forEach(([dx, dy]) => put(g, c[0] + dx, c[1] + dy, "#e6f5fb"));
+  // Raised stone basin and a smaller spilling bowl, all on the existing plaza.
+  things.push({ d: fountainI + fountainJ, k: 1, draw: () => {
+    const c = center(fountainI, fountainJ);
+    const diamond = (rx: number, ry: number, z: number, color: string) =>
+      fillPoly(g, [add(c, 0, -ry - z), add(c, rx, -z), add(c, 0, ry - z), add(c, -rx, -z)], color);
+    const basin = (rx: number, ry: number, bottom: number, top: number) => {
+      fillPoly(g, [add(c, -rx, -top), add(c, 0, ry - top), add(c, 0, ry - bottom), add(c, -rx, -bottom)], "#c4b8cb");
+      fillPoly(g, [add(c, 0, ry - top), add(c, rx, -top), add(c, rx, -bottom), add(c, 0, ry - bottom)], "#a99bb8");
+      diamond(rx, ry, top, "#f2e5df");
+    };
+    basin(18, 9, 0, 6);
+    diamond(14, 7, 6, "#78b9d0");
+    diamond(11, 5, 6, "#a9deea");
+    // Solid little ripples, with alternating sparkle cells.
+    for (const [dx, dy] of [[-8, -5], [-7, -5], [6, -4], [7, -4], [-2, -2], [-1, -2]])
+      put(g, c[0] + dx, c[1] + dy, "#d9f2f2");
+    fillPoly(g, [add(c, -3, -6), add(c, 0, -4), add(c, 0, -14), add(c, -3, -16)], "#ddd0dc");
+    fillPoly(g, [add(c, 0, -4), add(c, 3, -6), add(c, 3, -16), add(c, 0, -14)], "#b8abc5");
+    basin(8, 4, 13, 16);
+    diamond(6, 3, 16, "#8acbdc");
+    // Water falls down the two visible faces of the upper bowl.
+    for (const [dx, dy, len] of [[-5, -14, 6], [4, -14, 5]])
+      for (let y = 0; y < len; y++) put(g, c[0] + dx, c[1] + dy + y, y % 3 === frame % 3 ? "#e2f5f5" : "#9edbe8");
+    const jet = frame % 2
+      ? [[0, -17], [0, -18], [0, -19], [0, -20], [-1, -21], [1, -21], [-3, -19], [3, -19]]
+      : [[0, -17], [0, -18], [0, -19], [0, -20], [0, -21], [-1, -22], [1, -22], [-3, -20], [3, -20]];
+    jet.forEach(([dx, dy]) => put(g, c[0] + dx, c[1] + dy, "#e2f5f5"));
   } });
 
-  // bus stop by the road
-  const busC = center(busI, busJ);
-  things.push({ d: busI + busJ - 0.2, k: 1, draw: () => { stamp(g, SHELTER, busC[0] - 10, busC[1] - 16); stamp(g, SIGN, busC[0] + 14, busC[1] - 12); } });
+  // Two small inward-facing benches on the square plaza's front tiles.
+  // Bench space follows the 2:1 town axes; mirrored sides face the water.
+  for (const [side, back] of [[-1, 0], [1, 0]] as const) things.push({ d: fountainI + fountainJ + (back ? -1 : 1), k: 1, draw: () => {
+    const c = back ? center(fountainI - (side === -1 ? 1 : 0), fountainJ - (side === 1 ? 1 : 0)) : center(fountainI + (side === 1 ? 1 : 0), fountainJ + (side === -1 ? 1 : 0));
+    const point = (l: number, w: number, z: number): Pt => [c[0] + side * 2 * (w - l), c[1] + l + w - z];
+    const box = (l0: number, l1: number, w0: number, w1: number, z0: number, z1: number, colors: string[]) => {
+      fillPoly(g, [point(l0, w1, z0), point(l1, w1, z0), point(l1, w1, z1), point(l0, w1, z1)], colors[0]);
+      fillPoly(g, [point(l1, w0, z0), point(l1, w1, z0), point(l1, w1, z1), point(l1, w0, z1)], colors[1]);
+      fillPoly(g, [point(l0, w0, z1), point(l1, w0, z1), point(l1, w1, z1), point(l0, w1, z1)], colors[2]);
+    };
+    const red = ["#ce6876", "#b65369", "#f29498"];
+    const legs = ["#9b7d96", "#816b89", "#b697ac"];
+    for (const l of [-3, 2]) for (const w of [-1, 1]) box(l, l + 1, w, w + 1, 0, 4, legs);
+    box(-4, 4, -2, 2, 4, 5, red);
+    // A narrow highlight separates seat boards without a dark outline.
+    // Back-arm benches mirror the backrest to their far side, so every bench faces the fountain.
+    const rb = back ? -2 : 1, hl = back ? -1 : 0;
+    fillPoly(g, [point(-4, hl, 5), point(4, hl, 5), point(4, hl + 1, 5), point(-4, hl + 1, 5)], "#e67e89");
+    for (const l of [-3, 2]) box(l, l + 1, rb, rb + 1, 5, 10, legs);
+    box(-4, 4, rb, rb + 1, 6, 8, red);
+    box(-4, 4, rb, rb + 1, 9, 11, red);
+  } });
 
-  // a little car driving along the top road
-  const span = (N - 2.5) * 12, t = frame % Math.round(span), ci = N - 0.4 - t / 12;
-  things.push({ d: ci + 2.5, k: 2, draw: () => {
-    const a = P(ci - 0.3, 2.3), b = P(ci + 0.3, 2.3), cc = P(ci + 0.3, 2.7), d = P(ci - 0.3, 2.7), hgt = 6;
-    fillPoly(g, [d, cc, up(cc, hgt), up(d, hgt)], "#7fa8d8");
-    fillPoly(g, [cc, b, up(b, hgt), up(cc, hgt)], "#6a90c0");
-    fillPoly(g, [up(a, hgt), up(b, hgt), up(cc, hgt), up(d, hgt)], "#9cc0ea");
-    const c = P(ci, 2.5); fillPoly(g, [add(c, -8, -10), add(c, 0, -14), add(c, 8, -10), add(c, 0, -6)], night ? "#ffe9a3" : "#d4ebf7");
+  // The shelter sits on the near grass, in front of both road legs. Keep its
+  // opaque cells as a car occluder: a single depth point for the whole roof
+  // otherwise lets an incoming car overwrite its near end.
+  const busC = center(busI, busJ);
+  const busX = busC[0] - 32, busY = busC[1] - 40;
+  const busArt = blank(80, 60);
+  if (v2) {
+    const A = busI * 12, B = busJ * 12;
+    drawShelter(busArt, OX - busX, OY - busY, A - 2, B + 1);
+    const pole = P((A + 15) / 12, (B + 2) / 12);
+    stamp(busArt, SIGN, Math.round(pole[0]) - 2 - busX, Math.round(pole[1]) - 10 - busY);
+  } else {
+    stamp(busArt, SHELTER, busC[0] + 3 - busX, busC[1] - 16 - busY);
+    stamp(busArt, SIGN, busC[0] + 27 - busX, busC[1] - 12 - busY);
+  }
+  const busCells: Pt[] = [];
+  for (let y = 0; y < busArt.h; y++) for (let x = 0; x < busArt.w; x++) {
+    if (busArt.cells[y][x]) busCells.push([busX + x, busY + y]);
+  }
+  things.push({ d: busI + busJ - 0.2, k: 1, draw: () => stamp(g, busArt, busX, busY, null) });
+
+  // a little car entering right, turning at the L, then leaving left
+  const pose = carPose(frame, N);
+  const carAt = P(pose.a / 12, pose.b / 12);
+  const road = { aLo: 24, aHi: N * 12, bLo: 24, bHi: N * 12 };
+  drawCar(g, OX, OY, pose, night, road, "light");
+  if (pose.visible) things.push({ d: (pose.a + pose.b) / 12 + 0.05, k: 2, draw: () => {
+    // Preserve foreground cells and tap targets, including waiting residents.
+    const covered = busCells.map(([x, y]) => ({ x, y, color: g.cells[y][x], owner: g.own![y][x], layer: g.lay![y][x] }));
+    drawCar(g, OX, OY, pose, night, road, "body");
+    for (const { x, y, color, owner, layer } of covered) {
+      g.cells[y][x] = color; g.own![y][x] = owner; g.lay![y][x] = layer;
+    }
   } });
 
   // characters
   const anchors: TownScene["anchors"] = {};
+  const overSign: (() => void)[] = [];
   const waiting = members.filter(m => m.status === "bus").sort((a, b) => a.slot - b.slot);
   for (const m of members) {
     let ci: number, cj: number, d: number;
     if (m.status === "bus") {
       const q = waiting.indexOf(m);
-      ci = busI - (q % 6) * 0.55; cj = busJ + 0.15 + Math.floor(q / 6) * 0.6; d = ci + cj + 0.2;
+      if (v2) { ci = busI - 0.05 - (q % 6) * 0.85; cj = busJ + 0.3 + Math.floor(q / 6) * 0.75; }
+      else { ci = busI - (q % 6) * 0.55; cj = busJ + 0.15 + Math.floor(q / 6) * 0.6; }
+      d = ci + cj + 0.2;
     } else {
       [ci, cj] = slotPos(m.slot).stand; d = ci + cj + 0.1;
     }
     const c = m.status === "bus" ? P(ci + 0.5, cj + 0.5).map(Math.round) as Pt : center(ci, cj);
-    const mood: CharMood = m.status !== "in" || m.bars <= 0 ? "fresh" : m.bars === 1 ? "stinky" : m.bars === 2 ? "hungry" : "pooped";
+    const app = appearance(m.status === "in" ? m.health : null);
     const ph = m.slot * 5;
-    let dx = 0, dy = 0;
-    if (mood === "pooped") { dx = [0, 1, 0, -1][frame % 4]; dy = frame % 2 ? -1 : 0; }
-    else if (mood === "fresh" && (frame + ph) % 14 < 2) dy = -1;
+    const content = (app.dirt === "none" || app.dirt === "sparkle") && app.face !== "flat" && app.face !== "frown";
+    const dy = content && (frame + ph) % 14 < 2 ? -1 : 0;
     const blink = (frame + m.slot * 7) % 19 === 0;
     anchors[m.id] = { x: c[0], y: c[1] - 30 };
-    things.push({ d, k: 3, draw: () => {
-      const ch = character(m.look, { tomatoed: m.tomatoed, mood, frame, blink });
-      stamp(g, ch, c[0] - 8 + dx, c[1] - 22 + dy, m.id, "c");
+    const drawResident = () => {
+      const ch = character(m.look, { tomatoed: app.splat, face: app.face, muddy: app.dirt === "stink" || app.dirt === "poop", blink });
+      stamp(g, ch, c[0] - 8, c[1] - 22 + dy, m.id, "c");
       if (m.highlight) stamp(g, ARROW[0], c[0] - 2, c[1] - 30 + (frame % 6 < 3 ? 0 : -1), m.id, "c");
-      if (!m.tomatoed && mood === "fresh" && m.status === "in" && (frame + ph) % 24 < 3) stamp(g, SPARK_S, c[0] + 9, c[1] - 24, m.id, "c");
-      if (mood !== "fresh") {
-        const orbit = [[13, 0], [9, -6], [0, -8], [-9, -6], [-13, 0], [-9, 5], [0, 6], [9, 5]];
-        const flies = mood === "stinky" ? [0, 4] : [0, 3, 5];
-        flies.forEach((off, n) => { const [ox, oy] = orbit[(frame + off) % 8]; stamp(g, (frame + n) % 2 ? FLY_A : FLY_B, c[0] - 1 + ox, c[1] - 18 + oy, m.id, "c"); });
-        [[-14, 0], [13, 3]].forEach(([sx, p2]) => { const rise = (frame + p2) % 6; stamp(g, STINK[(frame + p2) % 2], c[0] + sx, c[1] - 12 - rise, m.id, "c"); });
-      }
-      if (m.tomatoed || mood === "hungry" || mood === "pooped") stamp(g, GROWL[frame % 2], c[0] + 9, c[1] - 7, m.id, "c");
-      if (mood === "pooped" && frame % 4 < 2) stamp(g, ANGER, c[0] + 8 + dx, c[1] - 28 + dy, m.id, "c");
-    } });
+      bodyEffects((sprite, x, y) => stamp(g, sprite, x, y, m.id, "c"), app, c[0], c[1], frame, ph);
+    };
+    things.push({ d, k: 3, draw: drawResident });
+    // A long message makes a tall billboard; residents behind it stay visible on top.
+    if (wallSign && c[0] + 10 >= wallSign.x && c[0] - 10 < wallSign.x + wallSign.board.w && c[1] + 4 >= wallSign.y && c[1] - 32 < wallSign.y + wallSign.board.h)
+      overSign.push(drawResident);
   }
 
   things.sort((a, b) => a.d - b.d || a.k - b.k).forEach(t => t.draw());
-  return { grid: applyPhase(g, phase), L, anchors };
+  overSign.forEach(draw => draw());
+  // Preserve only still-visible sign cells, so night lighting never paints over
+  // a resident, the bus shelter, the fountain, or a passing car.
+  const signLight: [number, number, string][] = [];
+  if (night && wallSign) for (let y = 0; y < wallSign.board.h; y++) for (let x = 0; x < wallSign.board.w; x++) {
+    const color = wallSign.board.cells[y][x];
+    if (color && g.own?.[wallSign.y + y]?.[wallSign.x + x] === WALL_SIGN_OWNER)
+      signLight.push([wallSign.x + x, wallSign.y + y, PHASES.night.chars(color)]);
+  }
+  const tinted = applyPhase(g, phase);
+  for (const [x, y, color] of signLight) put(tinted, x, y, color);
+  return { grid: tinted, L, anchors, car: { x: carAt[0], y: carAt[1], pose }, sign: wallSign ? { x: wallSign.x, y: wallSign.y, w: wallSign.board.w, h: wallSign.board.h, board: wallSign.board, hostId: "" } : null };
 }

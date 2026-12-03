@@ -48,7 +48,7 @@ const path = require("node:path");
     await atPerson("Mira", async () => {
       await page.mouse.down();
       await parts.nth(2).waitFor();
-      assert.equal(await page.locator(".label").filter({ hasText: "Mira" }).locator(".st").innerText(), "FRESH");
+      assert.equal(await page.locator(".label").filter({ hasText: "Mira" }).locator(".st").innerText(), "SHINY");
       assert.ok(await parts.getByRole("img", { name: "Happy heart" }).count() >= 3);
       await shot("character-hold-hearts");
       await page.mouse.up();
@@ -118,15 +118,15 @@ const path = require("node:path");
     await page.setViewportSize({ width: 390, height: 300 });
     await page.goto(fixture + "?single");
     await page.locator(".label").waitFor();
-    await page.getByRole("button", { name: /Yourself/ }).click();
-    await page.waitForFunction(() => { const el = document.querySelector(".sheet"); return el.scrollHeight > el.clientHeight; });
-    await dialog.evaluate(el => { el.scrollTop = 0; });
+    await page.getByRole("button", { name: /Your ward/ }).click();
+    await page.waitForFunction(() => { const el = document.querySelector(".member-scroll"); return el.scrollHeight > el.clientHeight; });
+    await dialog.locator(".member-scroll").evaluate(el => { el.scrollTop = 0; });
     const short = await dialog.boundingBox();
     await cdp.send("Input.synthesizeScrollGesture", {
       x: Math.round(short.x + short.width / 2), y: Math.round(short.y + short.height - 30),
       yDistance: -120, gestureSourceType: "touch",
     });
-    await page.waitForFunction(() => document.querySelector(".sheet").scrollTop > 0);
+    await page.waitForFunction(() => document.querySelector(".member-scroll").scrollTop > 0);
     assert.deepEqual(errors, []);
     console.log("Character interaction checks passed");
   } finally {

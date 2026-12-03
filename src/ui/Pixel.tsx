@@ -1,11 +1,15 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { paint, unregister } from "../pixel/canvas";
 import type { Grid } from "../pixel/grid";
 import { textGrid } from "../pixel/font";
-import { blank, stamp, fillPoly } from "../pixel/grid";
-import { character, type Look, type CharMood } from "../pixel/character";
-import { TOMATO, HEART, SPARK, FLY_A, FLY_B, STINK, POOP, ANGER, GROWL } from "../pixel/props";
-import { icon, INK } from "../pixel/icons";
+import { blank, stamp, fillPoly, rect, put } from "../pixel/grid";
+import { character, type Look } from "../pixel/character";
+import { TOMATO, POOP } from "../pixel/props";
+import { bodyEffects } from "../pixel/health-art";
+import { appearance, type Health } from "../../shared/health";
+import { icon } from "../pixel/icons";
+import { currentSheetInk, PHASES } from "../pixel/phase";
+import type { Phase } from "../../shared/time";
 
 export function Pixel({ grid, scale, label, className, style }: { grid: Grid; scale: number; label?: string; className?: string; style?: React.CSSProperties }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -14,9 +18,17 @@ export function Pixel({ grid, scale, label, className, style }: { grid: Grid; sc
   return <canvas ref={ref} className={`px ${className || ""}`} role="img" aria-label={label || "pixel art"} style={style} />;
 }
 
-/** Pixel heading drawn on the art grid. Picks the biggest whole-number scale that fits. */
-export function PixelText({ text, max = 340, color = "#ffffff", shadow = INK, scales = [3, 2] }: { text: string; max?: number; color?: string; shadow?: string; scales?: number[] }) {
-  const g = useMemo(() => textGrid(text, color, shadow), [text, color, shadow]);
+function subscribeHeadingInk(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-phase"] });
+  return () => observer.disconnect();
+}
+
+/** Pixel headings use readable theme ink unless a scene provides its own palette. */
+export function PixelText({ text, max = 340, color, shadow = "", scales = [3, 2] }: { text: string; max?: number; color?: string; shadow?: string; scales?: number[] }) {
+  const themeInk = useSyncExternalStore(subscribeHeadingInk, currentSheetInk, () => "#2b2540");
+  const ink = color ?? themeInk;
+  const g = useMemo(() => textGrid(text, ink, shadow), [text, ink, shadow]);
   const scale = scales.find(s => g.w * s <= max) ?? 1;
   return <Pixel grid={g} scale={scale} label={text} />;
 }
@@ -26,38 +38,72 @@ export function Icon({ name, scale = 2, color }: { name: string; scale?: number;
   return <Pixel grid={g} scale={scale} label={name} />;
 }
 
-export { headGrid, moodFromBars } from "../pixel/portrait";
+export { headGrid } from "../pixel/portrait";
 
-/** A character standing on a little grass tile, with mood effects. Animated by `frame`. */
-export function tileScene(look: Look, opts: { tomatoed?: boolean; throwFrame?: number; mood?: CharMood; frame?: number; w?: number; h?: number; hearts?: boolean; blink?: boolean } = {}): Grid {
-  const { mood = "fresh", frame = 0, w = 56, h = 50, hearts = false, blink = false } = opts;
+/** A character standing on a little grass tile, with their health effects. Animated by `frame`.
+    `health` is null for someone without meters (waiting at the bus stop). */
+export function tileScene(look: Look, opts: { health?: Health | null; throwFrame?: number; frame?: number; w?: number; h?: number; blink?: boolean; phase?: Phase } = {}): Grid {
+  const { health = null, frame = 0, w = 56, h = 50, blink = false } = opts;
+  const app = appearance(health);
   const g = blank(w, h);
   const cx = Math.floor(w / 2), feetY = h - 16;
-  fillPoly(g, [[cx, feetY - 9], [cx + 22, feetY + 2], [cx, feetY + 13], [cx - 22, feetY + 2]], "#addb96");
-  fillPoly(g, [[cx - 22, feetY + 2], [cx, feetY + 13], [cx, feetY + 16], [cx - 22, feetY + 5]], "#c19a72");
-  fillPoly(g, [[cx, feetY + 13], [cx + 22, feetY + 2], [cx + 22, feetY + 5], [cx, feetY + 16]], "#a07c5c");
-  let dx = 0, dy = 0;
-  if (mood === "pooped") { dx = [0, 1, 0, -1][frame % 4]; dy = frame % 2 ? -1 : 0; }
-  else if (mood === "fresh" && frame % 10 < 2) dy = -1;
-  if (mood === "pooped") for (const [px, py] of [[cx - 20, feetY + 1], [cx + 12, feetY + 4]]) stamp(g, POOP, px, py);
-  stamp(g, character(look, { tomatoed: opts.tomatoed, mood, frame, blink: blink || frame % 17 === 5 }), cx - 8 + dx, feetY - 22 + dy);
-  if (!opts.tomatoed && mood === "fresh" && hearts) {
-    stamp(g, HEART, 3, 6 + (frame % 4 < 2 ? 0 : -1)); stamp(g, HEART, w - 9, 2 + (frame % 4 < 2 ? -1 : 0));
-    stamp(g, SPARK, w - 11, 18); stamp(g, SPARK, 6, 20);
-  }
+  const ground = PHASES[opts.phase ?? "day"].world;
+  fillPoly(g, [[cx, feetY - 9], [cx + 22, feetY + 2], [cx, feetY + 13], [cx - 22, feetY + 2]], ground("#addb96"));
+  fillPoly(g, [[cx - 22, feetY + 2], [cx, feetY + 13], [cx, feetY + 16], [cx - 22, feetY + 5]], ground("#c19a72"));
+  fillPoly(g, [[cx, feetY + 13], [cx + 22, feetY + 2], [cx + 22, feetY + 5], [cx, feetY + 16]], ground("#a07c5c"));
+  const content = (app.dirt === "none" || app.dirt === "sparkle") && app.face !== "flat" && app.face !== "frown";
+  const dy = content && frame % 10 < 2 ? -1 : 0;
+  if (app.dirt === "poop") for (const [px, py] of [[cx - 20, feetY + 1], [cx + 12, feetY + 4]]) stamp(g, POOP, px, py);
+  const sprite = character(look, { tomatoed: app.splat, face: app.face, muddy: app.dirt === "stink" || app.dirt === "poop", blink: blink || frame % 17 === 5 });
+  stamp(g, sprite, cx - 8, feetY - 22 + dy);
+  bodyEffects((sprite, x, y) => stamp(g, sprite, x, Math.max(0, y)), app, cx, feetY, frame);
   if (opts.throwFrame !== undefined && opts.throwFrame >= 0 && opts.throwFrame < 3) {
     const path = [[0, 3], [7, -1], [15, 2]];
     const [x, y] = path[opts.throwFrame];
     stamp(g, TOMATO, x, feetY - 23 + y);
   }
-  if (opts.tomatoed && mood === "fresh") stamp(g, GROWL[frame % 2], cx + 9, feetY - 7);
-  if (mood !== "fresh") {
-    const orbit = [[13, 0], [9, -6], [0, -8], [-9, -6], [-13, 0], [-9, 5], [0, 6], [9, 5]];
-    [0, 3, 5].slice(0, mood === "stinky" ? 2 : 3).forEach((off, n) => { const [ox, oy] = orbit[(frame + off) % 8]; stamp(g, (frame + n) % 2 ? FLY_A : FLY_B, cx - 1 + ox, feetY - 18 + oy); });
-    [[-14, 0], [13, 3]].forEach(([sx, p2]) => stamp(g, STINK[(frame + p2) % 2], cx + sx, Math.max(0, feetY - 12 - ((frame + p2) % 6))));
-    if (mood !== "stinky") stamp(g, GROWL[frame % 2], cx + 9, feetY - 7);
-    if (mood === "pooped" && frame % 4 < 2) stamp(g, ANGER, cx + 8 + dx, Math.max(0, feetY - 28 + dy));
-  }
   return g;
 }
 
+/** A character with a soft shadow under the feet and no ground tile, for the detail sheet. Animated by `frame`.
+    The sprite stands at column `cx`; `shadow` is one solid color. */
+export function characterScene(look: Look, opts: { health?: Health | null; frame?: number; w?: number; h?: number; cx?: number; shadow: string; blink?: boolean; garden?: boolean; night?: boolean }): Grid {
+  const { health = null, frame = 0, w = 34, h = 34, cx = 14, shadow, blink = false } = opts;
+  const app = appearance(health);
+  const g = blank(w, h);
+  const feetY = h - 6;
+  if (opts.garden) {
+    // A quiet little garden, composed behind the character on the same pixel grid.
+    const leaf = opts.night ? "#547b83" : "#a4c8ba";
+    const petal = opts.night ? "#b5a6cd" : "#d9b9d8";
+    const ground = opts.night ? "#344e63" : "#d3e7df";
+    fillPoly(g, [[cx - 23, feetY], [cx - 15, feetY - 4], [cx + 16, feetY - 4], [cx + 24, feetY + 1], [cx + 15, feetY + 5], [cx - 17, feetY + 5]], ground);
+    for (const [x, y] of [[cx - 20, feetY - 2], [cx + 18, feetY - 1]]) {
+      rect(g, x, y - 3, 1, 5, leaf);
+      rect(g, x - 2, y, 2, 1, leaf);
+      rect(g, x + 1, y - 1, 2, 1, leaf);
+      rect(g, x - 1, y - 5, 3, 3, petal);
+      put(g, x, y - 4, opts.night ? "#ddcba0" : "#fff1c6");
+    }
+    const skyDetail = opts.night ? "#7a91b1" : "#c4ddea";
+    for (const [x, y] of [[7, 9], [46, 5]]) {
+      if (opts.night) {
+        rect(g, x, y - 1, 1, 3, skyDetail); rect(g, x - 1, y, 3, 1, skyDetail);
+      } else {
+        rect(g, x, y, 7, 2, skyDetail); rect(g, x + 2, y - 2, 3, 2, skyDetail);
+      }
+    }
+  }
+  // shadow: an ellipse tested at each cell center
+  for (let y = feetY - 2; y <= feetY + 5; y++) for (let x = cx - 12; x <= cx + 12; x++) {
+    if (x < 0 || x >= w || y < 0 || y >= h) continue;
+    if (((x + 0.5 - cx) / 10) ** 2 + ((y + 0.5 - (feetY + 1.5)) / 2.6) ** 2 <= 1) g.cells[y][x] = shadow;
+  }
+  const content = (app.dirt === "none" || app.dirt === "sparkle") && app.face !== "flat" && app.face !== "frown";
+  const dy = content && frame % 10 < 2 ? -1 : 0;
+  if (app.dirt === "poop") for (const [px, py] of [[cx - 13, feetY - 1], [cx + 7, feetY + 2]]) stamp(g, POOP, px, py);
+  const sprite = character(look, { tomatoed: app.splat, face: app.face, muddy: app.dirt === "stink" || app.dirt === "poop", blink: blink || frame % 17 === 5 });
+  stamp(g, sprite, cx - 8, feetY - 22 + dy);
+  bodyEffects((sp, x, y) => stamp(g, sp, x, Math.max(0, y)), app, cx, feetY, frame);
+  return g;
+}

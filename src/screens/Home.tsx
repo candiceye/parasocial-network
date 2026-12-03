@@ -1,31 +1,130 @@
+import { CloseButton } from "../ui/CloseButton";
+import { CARE, CareAction, careKey, careFullMessage } from "./Care";
+import { SignShop, SignEditor, SignView, MARKER_ITEM, signRequestKey, welcomeMessage } from "./Billboard";
 import { History } from "./History";
-import { DOLLAR_BILL, HISTORY_BOOK, HUD_BUX, HUD_SHOP, INVENTORY_SACK } from "../pixel/icons";
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { DOLLAR_BILL, HISTORY_SCROLL, HUD_SHOP, INVENTORY_SACK, shopWithSparkles } from "../pixel/icons";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TOMATO } from "../pixel/props";
-import { TomatoAction, tomatoRequestKey } from "./Tomatoes";
-import { TownView, statusChip } from "./TownView";
-import { BusStopSheet, LogSheet, MemberSheet, Sheet } from "./Sheets";
+import { TomatoAction, tomatoBlock, tomatoRequestKey } from "./Tomatoes";
+import { TownView } from "./TownView";
+import { BusStopSheet, MemberSheet, Sheet } from "./Sheets";
 import { Reveal, Review } from "./Weekly";
 import { Settings } from "./Settings";
 import { Customizer } from "./Customizer";
-import { Icon, Pixel, PixelText, headGrid } from "../ui/Pixel";
+import { Icon, Pixel, PixelText, headGrid, characterScene } from "../ui/Pixel";
+import { healthOf } from "../../shared/health";
 import { useFrame } from "../ui/useFrame";
-import { activeOn, myLogs, updateProfile, type Habit, type TownData } from "../lib/api";
+import { myLogs, updateProfile, type Habit, type TownData } from "../lib/api";
 import { isoDow, phaseForHour, weekStart, type Phase } from "../../shared/time";
-import { PHASES, currentAvatarBg } from "../pixel/phase";
-import type { Grid } from "../pixel/grid";
+import { PHASES, groundColor, currentAvatarBg, currentSheetInk } from "../pixel/phase";
+import { blank, stamp, type Grid } from "../pixel/grid";
 import { PixelPanel } from "../ui/PixelPanel";
 import { HUD, roundButtonGrid } from "../pixel/hud";
-import { setMusicPhase, sfx } from "../lib/sound";
+import { setMusicOn, setMusicPhase, setSoundOn, sfx } from "../lib/sound";
+import { prefs } from "../lib/prefs";
+import { DailyCheckInNotice } from "../ui/DailyCheckInNotice";
+import { ItemToast } from "../ui/ItemToast";
+import { Sack, type SackItem } from "./Sack";
+import { SACK_CAPACITY } from "../../shared/inventory";
 
-type Overlay = null | { k: "history" } | { k: "shop" } | { k: "balance" } | { k: "inventory" } | { k: "aim" } | { k: "throw"; id: string } | { k: "log" } | { k: "member"; id: string } | { k: "bus" } | { k: "settings" } | { k: "look" } | { k: "review" };
+type TrayItem = "food" | "soap" | "tomato" | "marker";
+type Overlay = null | { k: "use-item"; item: TrayItem } | { k: "care"; item: "food" | "soap" } | { k: "sign" } | { k: "signview" } | { k: "history" } | { k: "shop" } | { k: "balance" } | { k: "inventory" } | { k: "aim" } | { k: "throw"; id: string } | { k: "log" } | { k: "member"; id: string } | { k: "bus" } | { k: "settings"; section?: "Town" } | { k: "review" };
+type HudCues = { balance: number; shop: boolean; sack: boolean };
+/** Align each item on the same grid; the tray adds a soft CSS shadow. */
+function homeItemArt(art: Grid): Grid {
+  const g = blank(14, 14);
+  let bottom = art.h - 1;
+  while (bottom > 0 && !art.cells[bottom].some(Boolean)) bottom--;
+  stamp(g, art, Math.floor((g.w - art.w) / 2), 10 - bottom);
+  return g;
+}
+const HOME_ITEM_ART = {
+  food: homeItemArt(CARE.food.art), soap: homeItemArt(CARE.soap.art),
+  tomato: homeItemArt(TOMATO), marker: homeItemArt(MARKER_ITEM),
+};
+function UseItemSheet({ item, hint, count, disabled, onUse, onClose }: {
+  item: TrayItem; hint: string; count?: number; disabled: boolean; onUse: () => void; onClose: () => void;
+}) {
+  const cancel = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const trigger = document.activeElement;
+    cancel.current?.focus({ preventScroll: true });
+    return () => { if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true }); };
+  }, []);
+  const name = item === "food" || item === "soap" ? CARE[item].name : item;
+  return <Sheet label={`Use 1 ${name}?`} className="sheet card sheet-mid use-item-sheet" aria-modal="true" onClose={onClose}
+    onKeyDown={event => {
+      if (event.key === "Escape") onClose();
+      if (event.key !== "Tab") return;
+      const nodes = event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+      const first = nodes[0], last = nodes[nodes.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }}>
+    <CloseButton className="modal-close-corner" onClick={onClose} />
+    <div className="center"><Pixel grid={HOME_ITEM_ART[item]} scale={4} label={item} /></div>
+    <strong className="use-item-title">Use 1 {name}?</strong>
+    {count !== undefined && <p className="sub2">You have {count} {name} in your sack.</p>}
+    {hint && <p className="sub2">{hint}</p>}
+    <div className="inventory-actions">
+      <button ref={cancel} type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+      <button type="button" className="btn" disabled={disabled} onClick={onUse}>Use</button>
+    </div>
+  </Sheet>;
+}
 
-export function Home({ town, habits, refresh, refreshTomatoes = refresh }: { town: TownData; habits: Habit[]; refresh: () => Promise<void>; refreshTomatoes?: () => Promise<void> }) {
+/** Keep the character card visible but inert underneath an item confirmation/action. */
+function WardCareLayer({ children, onClose, stage }: { children: React.ReactNode; onClose: () => void; stage: string }) {
+  const layer = useRef<HTMLDivElement>(null);
+  useEffect(() => { layer.current?.querySelector<HTMLElement>('button:not(:disabled), [role="dialog"]')?.focus({ preventScroll: true }); }, [stage]);
+  return <div className="ward-care-layer" ref={layer} onKeyDown={e => {
+    if (e.key === "Escape") { e.stopPropagation(); onClose(); }
+    if (e.key !== "Tab") return;
+    const buttons = [...(layer.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])];
+    if (!buttons.length) { e.preventDefault(); return; }
+    const first = buttons[0], last = buttons[buttons.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (document.activeElement === last || !buttons.includes(document.activeElement as HTMLButtonElement))) { e.preventDefault(); first.focus(); }
+  }}>{children}</div>;
+}
+function readHudCues(owner: string, balance: number): HudCues {
+  try {
+    const saved = JSON.parse(localStorage.getItem(`pn-hud-cues:${owner}`) || "null");
+    if (saved && typeof saved.balance === "number") return { balance: saved.balance, shop: !!saved.shop || balance > saved.balance, sack: !!saved.sack };
+  } catch { /* Storage may be unavailable. */ }
+  return { balance, shop: balance > 0, sack: false };
+}
+
+export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkInNotice = false, onDismissCheckIn }: { town: TownData; habits: Habit[]; refresh: () => Promise<void>; refreshTomatoes?: () => Promise<void>; checkInNotice?: boolean; onDismissCheckIn?: () => void }) {
   const me = town.me!;
+  const walletTownId = town.economy_version === 2 ? town.group?.id : undefined;
+  const dollars = town.members.find(m => m.id === me.id)?.dollars ?? 0;
+  const [hudCues, setHudCues] = useState<HudCues>(() => readHudCues(me.id, dollars));
+  useEffect(() => {
+    setHudCues(cues => cues.balance === dollars ? cues : { ...cues, balance: dollars, shop: cues.shop || dollars > cues.balance });
+  }, [dollars]);
+  useEffect(() => { try { localStorage.setItem(`pn-hud-cues:${me.id}`, JSON.stringify(hudCues)); } catch { /* Storage may be unavailable. */ } }, [me.id, hudCues]);
+  type Bought = "food" | "soap" | "tomatoes" | "signs";
+  const [toast, setToast] = useState<{ item: Bought; n: number } | null>(null);
+  const boughtItem = (item: Bought) => { setHudCues(cues => ({ ...cues, sack: true })); setToast(t => ({ item, n: (t?.n ?? 0) + 1 })); };
+  const dismissToast = useCallback(() => setToast(null), []);
+  const openHud = (k: "inventory" | "history" | "shop" | "balance") => {
+    if (k === "inventory") setHudCues(cues => ({ ...cues, sack: false }));
+    if (k === "shop") setHudCues(cues => ({ ...cues, shop: false }));
+    sfx("tap"); setOverlay({ k });
+  };
   const mine = town.members.find(m => m.id === me.id)!;
   const ward = mine?.ward_id ? town.members.find(m => m.id === mine.ward_id) : null;
   const inRing = !!mine?.in_ring;
   const [overlay, setOverlay] = useState<Overlay>(() => new URLSearchParams(location.search).has("review") ? { k: "review" } : null);
+  const [wardCare, setWardCare] = useState<{ item: "food" | "soap" | "tomato"; stage: "confirm" | "use"; target: string; week: string } | null>(null);
+  const careTrigger = useRef<HTMLElement | null>(null);
+  const closeWardCare = () => {
+    setWardCare(null);
+    requestAnimationFrame(() => careTrigger.current?.isConnected && careTrigger.current.focus({ preventScroll: true }));
+  };
+  const [editingLook, setEditingLook] = useState(false);
+  const [reviewingHabits, setReviewingHabits] = useState(false);
   const [flight, setFlight] = useState<{ target: string; step: number } | null>(null);
   const activeThrow = flight?.target;
   useEffect(() => {
@@ -39,8 +138,6 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh }: { tow
   const [busSeen, setBusSeen] = useState(false);
   const frame = useFrame(5, overlay === null || overlay.k === "aim" || overlay.k === "member" || overlay.k === "log" || overlay.k === "bus");
   const today = town.today;
-  const todays = useMemo(() => activeOn(habits, today), [habits, today]);
-  const doneToday = useMemo(() => new Set(logs.filter(l => l.day === today).map(l => l.habit_id)), [logs, today]);
   const showReveal = inRing && town.group?.current_week && me.reveal_seen_week !== town.group.current_week;
 
   useEffect(() => { myLogs(weekStart(today), today).then(setLogs).catch(() => {}); }, [today, town]);
@@ -56,43 +153,58 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh }: { tow
     const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     const previousTheme = theme?.content;
     root.style.setProperty("--town-sky", sky);
+    // The meadow's color in this light, for the strip below the backdrop and Safari's bottom bar.
+    root.style.setProperty("--town-ground", groundColor(phase));
     root.dataset.phase = phase;
     if (theme) theme.content = sky;
     return () => {
       root.style.removeProperty("--town-sky");
+      root.style.removeProperty("--town-ground");
       delete root.dataset.phase;
       if (theme && previousTheme !== undefined) theme.content = previousTheme;
     };
   }, [phase, showReveal]);
   useEffect(() => { if (!inRing && !busSeen && !showReveal) { setOverlay({ k: "bus" }); setBusSeen(true); } }, [inRing, busSeen, showReveal]);
   // a little buzz when your ward is in trouble and you open the app
-  useEffect(() => { if (ward && ward.bars > 0) { const t = setTimeout(() => sfx("stinky"), 400); return () => clearTimeout(t); } }, [ward?.id]);
+  useEffect(() => { const h = ward && healthOf(ward); if (h && Math.min(h.clean, h.fed) <= 1) { const t = setTimeout(() => sfx("stinky"), 400); return () => clearTimeout(t); } }, [ward?.id]);
 
-  const close = () => setOverlay(null);
-  const roundBtns = useMemo(() => ({ refresh: roundButtonGrid("refresh", HUD[phase]), gear: roundButtonGrid("gear", HUD[phase]) }), [phase]);
+  const close = () => { setWardCare(null); setOverlay(null); };
+  const [, setSoundTick] = useState(0);
+  const soundIsOn = prefs.sound || prefs.music;   // read each render, so the Settings toggles stay in sync
+  const roundBtns = useMemo(() => ({ refresh: roundButtonGrid("refresh", HUD[phase]), gear: roundButtonGrid("gear", HUD[phase]), soundOn: roundButtonGrid("soundOn", HUD[phase]), soundOff: roundButtonGrid("soundOff", HUD[phase]) }), [phase]);
+  const shopArt = useMemo(() => shopWithSparkles(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : frame), [frame]);
   const hudTool = (k: "inventory" | "history" | "shop" | "balance", label: string, accessibleName: string, art: Grid, scale: number) => (
-    <button key={k} type="button" className="hud-action hud-tool" aria-label={accessibleName} aria-haspopup="dialog"
-      onClick={() => { sfx("tap"); setOverlay({ k }); }}>
-      <span className="hud-tool-art"><Pixel grid={art} scale={scale} /></span>
+    <button key={k} type="button" className={`hud-action hud-tool${k === "balance" ? " hud-tool-balance" : ""}${k === "shop" && hudCues.shop ? " hud-cue-shop" : ""}${k === "inventory" && hudCues.sack ? " hud-cue-sack" : ""}`} aria-label={`${accessibleName}${k === "inventory" && hudCues.sack ? ", new item" : ""}`} aria-haspopup="dialog"
+      onClick={() => openHud(k)}>
+      <span className="hud-tool-art"><Pixel grid={k === "shop" && hudCues.shop ? shopArt : art} scale={scale} /></span>
       <span className="k">{label}</span>
+      {k === "inventory" && hudCues.sack && <span className="hud-cue-badge" aria-hidden="true">!</span>}
     </button>
   );
   const sunday = isoDow(today) === 7;
   const night = phase === "night";
-  const dollars = mine?.dollars ?? 0;
-  const loggedToday = doneToday.size;
 
   const count = me.tomatoes ?? 0;
+  const sackItems: SackItem[] = ([
+    { kind: "food", name: "Food", art: HOME_ITEM_ART.food, count: me.food ?? 0 },
+    { kind: "soap", name: "Soap", art: HOME_ITEM_ART.soap, count: me.soap ?? 0 },
+    { kind: "tomato", name: "Tomato", art: HOME_ITEM_ART.tomato, count },
+    { kind: "marker", name: "Marker", art: HOME_ITEM_ART.marker, count: me.signs ?? 0 },
+  ] as const).flatMap(item => Array.from({ length: item.count }, () => item));
+  const sackFull = sackItems.length >= SACK_CAPACITY;
+  // The original block grows when a visible resident reaches the fifth home slot.
+  const expandedTown = town.members.some(m => m.look && (m.in_ring || m.ready) && m.slot >= 4);
   const target = overlay?.k === "throw" ? town.members.find(m => m.id === overlay.id) : null;
-  const canThrow = town.members.some(m => m.id !== me.id && !m.tomatoed &&
-    (count > 0 || sessionStorage.getItem(tomatoRequestKey(me.id, m.id))));
+  const canThrow = town.members.some(m => !tomatoBlock(m, ward?.id) &&
+    (count > 0 || sessionStorage.getItem(tomatoRequestKey(me.id, m.id, walletTownId))));
   function tapResident(id: string) {
     sfx("tap");
     if (overlay?.k !== "aim") { setOverlay({ k: "member", id }); return; }
     const resident = town.members.find(m => m.id === id);
-    if (!resident || id === me.id) { setAimHint("Choose someone besides yourself."); return; }
-    if (resident.tomatoed) { setAimHint(`${resident.name} is already tomatoed.`); return; }
-    if (!count && !sessionStorage.getItem(tomatoRequestKey(me.id, id))) { setAimHint("Choose the resident from your last throw to retry."); return; }
+    if (!resident) return;
+    const blocked = tomatoBlock(resident, ward?.id);
+    if (blocked) { setAimHint(resident.tomatoed ? blocked : `${resident.name}: ${blocked}`); return; }
+    if (!count && !sessionStorage.getItem(tomatoRequestKey(me.id, id, walletTownId))) { setAimHint("Choose the resident from your last throw to retry."); return; }
     setOverlay({ k: "throw", id });
   }
 
@@ -100,88 +212,204 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh }: { tow
 
   return (
     <>
+      <div className="home-layers" inert={editingLook || reviewingHabits} aria-hidden={editingLook || reviewingHabits || undefined}>
+      {checkInNotice && overlay === null && onDismissCheckIn && <DailyCheckInNotice onDismiss={onDismissCheckIn} />}
+      {toast && (() => {
+        const t = toast.item, art = t === "tomatoes" ? TOMATO : t === "signs" ? MARKER_ITEM : CARE[t].art;
+        const name = t === "tomatoes" ? "Tomato" : t === "signs" ? "Marker" : CARE[t].name;
+        return <ItemToast key={toast.n} art={art} name={name} count={me[t] ?? 0} onDismiss={dismissToast} />;
+      })()}
+      {/* Safari tints its top and bottom bars from what touches those page edges: sky above, grass below. */}
+      <div className="edge-tint top" aria-hidden="true" /><div className="edge-tint bottom" aria-hidden="true" />
       <TownView members={town.members} wardId={ward?.id || null} meId={me.id} phase={phase} frame={frame} started
-        flight={flight} focusId={ward?.id || me.id} onTap={tapResident} />
+        billboard={town.group?.billboard || welcomeMessage(town.group?.name || "your town")} flight={flight} focusId={ward?.id || me.id} onTap={tapResident} onSignTap={() => { sfx("tap"); setOverlay({ k: "signview" }); }} />
       {overlay?.k !== "aim" && <div className="ov top">
         <div className="titlebar">
-          <PixelText text={town.group?.name || "Parasocial Network"} max={194} scales={[2]} color={night ? "#ffffff" : "#ffffff"} />
+          {(town.towns?.length ?? 0) > 1
+            ? <button type="button" className="town-title-btn" aria-label={`${town.group?.name}. Switch towns`} onClick={() => { sfx("tap"); setOverlay({ k: "settings", section: "Town" }); }}>
+                <PixelText text={town.group?.name || "Parasocial Network"} max={194} scales={[2]} color={HUD[phase].ink} shadow={night ? "#11143a" : "#ffffff"} />
+              </button>
+            : <PixelText text={town.group?.name || "Parasocial Network"} max={194} scales={[2]} color={HUD[phase].ink} shadow={night ? "#11143a" : "#ffffff"} />}
           <div className="row">
             <button type="button" className="pixbtn" aria-label="Refresh page" title="Refresh page" onClick={() => location.reload()}><Pixel grid={roundBtns.refresh} scale={2} /></button>
+            <button type="button" className="pixbtn" aria-label={soundIsOn ? "Turn sound off" : "Turn sound on"} aria-pressed={soundIsOn} title={soundIsOn ? "Sound on" : "Sound off"} onClick={() => { const next = !soundIsOn; setSoundOn(next); setMusicOn(next); setSoundTick(t => t + 1); if (next) sfx("tap"); }}><Pixel grid={soundIsOn ? roundBtns.soundOn : roundBtns.soundOff} scale={2} /></button>
             <button type="button" className="pixbtn" aria-label="Settings" onClick={() => { sfx("tap"); setOverlay({ k: "settings" }); }}><Pixel grid={roundBtns.gear} scale={2} /></button>
           </div>
         </div>
         <div className="hud" style={{ color: HUD[phase].ink }}>
-          <PixelPanel kind="cloud" phase={phase} className="hud-badge">
-            <button type="button" className="hud-action home-profile" aria-label={`Edit avatar for ${me.name}`} onClick={() => { sfx("tap"); setOverlay({ k: "look" }); }}>
-              {me.look && <span className="avatar-tile"><Pixel grid={headGrid(me.look, mine, null, frame)} scale={2} /></span>}
-              <span className="home-profile-copy"><span className="v">{me.name}</span>
-                {mine && <span className="k">{statusChip(mine, true).text}</span>}</span>
+          <div className="hud-personal-tools">
+            <button type="button" className="hud-action hud-tool home-profile" aria-label="Open your character card" onClick={() => { sfx("tap"); setOverlay({ k: "member", id: me.id }); }}>
+              {me.look && <span className="hud-tool-art hud-profile-art"><Pixel grid={headGrid(me.look, healthOf(mine), null, frame)} scale={2} /></span>}
+              <span className="k">You</span>
             </button>
-            {hudTool("inventory", "Sack", "Open inventory", INVENTORY_SACK, 3)}
-            {hudTool("balance", `${dollars} BUX`, `Open balance, ${dollars} BUX`, HUD_BUX, 2)}
-          </PixelPanel>
-          {hudTool("history", "History", "Open History", HISTORY_BOOK, 3)}
-          {hudTool("shop", "Shop", "Open shop", HUD_SHOP, 3)}
+            {hudTool("inventory", "Sack", "Open inventory", INVENTORY_SACK, 2)}
+            {hudTool("balance", `${dollars} BUX`, `Open balance, ${dollars} BUX`, DOLLAR_BILL, 2)}
+          </div>
+          <div className="hud-town-tools">
+            {hudTool("history", "History", "Open History", HISTORY_SCROLL, 2)}
+            {hudTool("shop", "Shop", "Open shop", HUD_SHOP, 2)}
+          </div>
         </div>
       </div>}
       {overlay?.k === "aim" ? <div className="ov bottom">
         <div className="card inventory-aim">
           <Pixel grid={TOMATO} scale={3} />
           <strong role="status" className="grow">{aimHint || "Tap a resident or their home."}</strong>
-          <button className="x" onClick={close}>Cancel</button>
+          <CloseButton aria-label={aimHint ? "Choose another person" : "Close tomato targeting"} onClick={() => { if (aimHint) setAimHint(""); else close(); }} />
         </div>
       </div> : <div className="ov bottom">
         {sunday && inRing && <button className="banner" onClick={() => setOverlay({ k: "review" })}><Icon name="pen" />Review your habits for next week.</button>}
-        <span className={night ? "hint night" : "hint"}>{loggedToday ? `${loggedToday} of ${todays.length} done today. ` : ""}Tap a person or home for details. Hold a person to react.</span>
         <div className="home-bottom-actions">
-          {ward ? <PixelPanel as="button" kind="platform" phase={phase} className="home-ward" onClick={() => tapResident(ward.id)}>
-            {ward.look && <span className="avatar-tile"><Pixel grid={headGrid(ward.look, ward, null, frame)} scale={3} /></span>}
-            <span className="home-profile-copy"><span className="k">Your ward</span><strong>{ward.name}</strong>
-              <span className="sub2">{statusChip(ward, true).text}</span></span>
-          </PixelPanel> : <PixelPanel as="button" kind="platform" phase={phase} className="home-ward" onClick={() => setOverlay({ k: "bus" })}>Bus stop</PixelPanel>}
-        <button className="btn" onClick={() => { sfx("tap"); setOverlay({ k: "log" }); }}><Icon name="check" />{mine?.tomatoed ? "Log a habit to wash up" : inRing ? "Log a habit" : "Practice today"}</button>
+          {!ward && <PixelPanel as="button" kind="block" phase={phase} className="home-ward" onClick={() => setOverlay({ k: "bus" })}>Bus stop</PixelPanel>}
+        <div className="home-inventory-row">
+          {ward?.look && <button type="button" className="home-ward-avatar" aria-label={`Open ${ward.name}'s character card`} aria-haspopup="dialog"
+            onClick={() => { sfx("tap"); setOverlay({ k: "member", id: ward.id }); }}>
+            <Pixel grid={characterScene(ward.look, { health: healthOf(ward), frame, w: 36, h: 34, cx: 17, shadow: groundColor(phase) })} scale={3} label={ward.name} />
+          </button>}
+        {(() => {
+          // One icon per item you own. Tapping confirms use of that individual item.
+          const kinds = [
+            { k: "food", n: me.food ?? 0, art: HOME_ITEM_ART.food, name: "Food" },
+            { k: "soap", n: me.soap ?? 0, art: HOME_ITEM_ART.soap, name: "Soap" },
+            { k: "tomato", n: count, art: HOME_ITEM_ART.tomato, name: "Tomato" },
+            { k: "marker", n: me.signs ?? 0, art: HOME_ITEM_ART.marker, name: "Marker" },
+          ] as const;
+          const all = kinds.flatMap(t => Array.from({ length: t.n }, (_, i) => ({ ...t, i })));
+          if (!all.length) return null;
+          return <div className="home-items" role="group" aria-label="Your items">
+            {all.map(t => <button type="button" key={`${t.k}${t.i}`} className="home-item" aria-label={`Use one ${t.name.toLowerCase()}`} aria-haspopup="dialog" onClick={() => { sfx("tap"); setOverlay({ k: "use-item", item: t.k }); }}><Pixel grid={t.art} scale={3} /></button>)}
+          </div>;
+        })()}
+        </div>
+        <button className="btn home-log" onClick={() => { sfx("tap"); setOverlay({ k: "log" }); }}>Check off a task</button>
         </div>
       </div>}
 
-      {overlay?.k === "inventory" && <Sheet label="Inventory" onClose={close}>
-        <div className="row"><div className="grow"><PixelText text="Inventory" /></div><button className="iconbtn" aria-label="Close inventory" onClick={close}><Icon name="x" /></button></div>
-        <button className="card inventory-item" disabled={!canThrow} onClick={() => { setAimHint(""); setOverlay({ k: "aim" }); }}>
-          <Pixel grid={TOMATO} scale={4} /><span className="grow"><b>Tomatoes</b><small>{canThrow ? "Choose someone to throw at" : count ? "No one to throw at right now" : "Get tomatoes in the shop"}</small></span><strong>×{count}</strong>
-        </button>
+      {overlay?.k === "use-item" && (() => {
+        const item = overlay.item;
+        const care = item === "food" || item === "soap";
+        const health = ward ? healthOf(ward) : null;
+        const info = care ? CARE[item] : null;
+        const available = item === "tomato" ? count : item === "marker" ? me.signs ?? 0 : me[item] ?? 0;
+        const retryCare = care && !!localStorage.getItem(careKey(me.id, item, true, walletTownId));
+        const blocked = retryCare ? "" : available < 1 ? "This item is no longer in your sack."
+          : care ? !health ? "You need a ward in the current week to use this."
+            : health[info!.meter] >= 3 ? careFullMessage(item, ward?.name || "Your ward") : ""
+          : item === "tomato" && !canThrow ? "No one to throw at right now." : "";
+        const hint = blocked || (retryCare ? "Retry the previous unconfirmed use." : care ? ""
+          : item === "tomato" ? "Choose someone in town to throw it at." : "Write a message on your town sign.");
+        return <UseItemSheet item={item} hint={hint} disabled={!!blocked} onClose={close} onUse={() => {
+          if (blocked) return;
+          if (item === "food" || item === "soap") setOverlay({ k: "care", item });
+          else if (item === "tomato") { setAimHint(""); setOverlay({ k: "aim" }); }
+          else setOverlay({ k: "sign" });
+        }} />;
+      })()}
+      {overlay?.k === "inventory" && <Sack items={sackItems} onClose={close} onShop={() => { sfx("tap"); setOverlay({ k: "shop" }); }} onUse={item => { sfx("tap"); setOverlay({ k: "use-item", item }); }}>
+        {(["food", "soap"] as const).map(item => !(me[item] ?? 0) && localStorage.getItem(careKey(me.id, item, true, walletTownId))
+          ? <button key={item} className="linkbtn" onClick={() => setOverlay({ k: "care", item })}>Retry previous {item} use</button> : null)}
+        {town.group && !(me.signs ?? 0) && localStorage.getItem(signRequestKey(me.id, town.group.id)) && <button className="linkbtn" onClick={() => setOverlay({ k: "sign" })}>Retry previous marker use</button>}
+      </Sack>}
+      {overlay?.k === "care" && <Sheet label={`Use ${CARE[overlay.item].name}`} className="sheet card sheet-mid" onClose={close}>
+        <CareAction townId={walletTownId} owner={me.id} item={overlay.item} count={me[overlay.item] ?? 0} dollars={dollars} ward={ward} week={town.week_start} using autoStart refresh={refreshTomatoes} onClose={close} />
+      </Sheet>}
+      {overlay?.k === "signview" && town.group && <Sheet label="Town sign" onClose={close}>
+        <SignView owner={me.id} townId={town.group.id} message={town.group.billboard || welcomeMessage(town.group.name)} author={town.group.billboard ? town.group.billboard_by : null} count={me.signs ?? 0}
+          onChange={() => setOverlay({ k: "sign" })} onClose={close} />
+      </Sheet>}
+      {overlay?.k === "sign" && town.group && <Sheet label="Use a marker" className="sheet card sheet-mid" onClose={close}>
+        <SignEditor owner={me.id} townId={town.group.id} townName={town.group.name} count={me.signs ?? 0} refresh={refreshTomatoes} onClose={close} />
       </Sheet>}
       {overlay?.k === "throw" && <Sheet label="Throw a tomato" onClose={close}>
         {target ? <>
-          <div className="card ward">{target.look && <Pixel grid={headGrid(target.look, target, currentAvatarBg())} scale={3} />}<strong>Throw a tomato at {target.name}?</strong></div>
-          <TomatoAction key={target.id} owner={me.id} count={count} dollars={dollars} target={target.id} dirty={target.tomatoed} refresh={refreshTomatoes} onCancel={close} onThrown={id => {
+          <div className="card ward">{target.look && <Pixel grid={headGrid(target.look, healthOf(target), currentAvatarBg())} scale={3} />}<strong>Throw a tomato at {target.name}?</strong></div>
+          <TomatoAction townId={walletTownId} key={target.id} owner={me.id} count={count} dollars={dollars} target={target.id} dirty={!!target.tomatoed} blocked={tomatoBlock(target, ward?.id)} refresh={refreshTomatoes} onCancel={close} onThrown={id => {
             close();
             setFlight({ target: id, step: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 12 : 0 });
           }} />
-        </> : <><div>This resident has left town.</div><button className="x" onClick={close}>Close</button></>}
+        </> : <><div>This resident has left town.</div><CloseButton  onClick={close} /></>}
       </Sheet>}
       {overlay?.k === "history" && <History members={town.members} phase={phase} key={town.group?.id} onClose={close} />}
       {overlay?.k === "balance" && <Sheet label="BUX balance" className="sheet card sheet-mid" onClose={close}>
-        <div className="row"><Pixel grid={DOLLAR_BILL} scale={2} /><strong className="grow">You have {dollars} BUX.</strong>
-          <button className="iconbtn" aria-label="Close balance" onClick={close}><Icon name="x" /></button></div>
+        <div className="row"><Pixel grid={DOLLAR_BILL} scale={2} /><strong className="grow modal-inline-label">You have {dollars} BUX.</strong>
+          <CloseButton  aria-label="Close balance" onClick={close} /></div>
+        <p className="sub2">Earn more by doing your habits.</p>
+        <button type="button" className="btn" onClick={close}>Got it</button>
       </Sheet>}
       {overlay?.k === "shop" && (
         <Sheet label="Shop" onClose={close}>
           <div className="row">
-            <PixelText text="Shop" />
-            <button className="x" onClick={close}>Close</button>
+            <PixelText text="Shop" color={currentSheetInk()} shadow="" />
+            <CloseButton  onClick={close} />
           </div>
-          <TomatoAction owner={me.id} count={me.tomatoes ?? 0} dollars={dollars} refresh={refreshTomatoes} />
+          <div className="sub2">You have {dollars} BUX. Purchases stay in your sack until used.</div>
+          {sackFull && <p className="sub2" role="status">Your sack is full. Use an item to make room.</p>}
+          {(["food", "soap"] as const).map(item => <CareAction townId={walletTownId} key={item} owner={me.id} item={item} count={me[item] ?? 0} dollars={dollars} sackFull={sackFull} week={town.week_start} refresh={refreshTomatoes} onBought={() => boughtItem(item)} />)}
+          <TomatoAction townId={walletTownId} owner={me.id} count={me.tomatoes ?? 0} dollars={dollars} sackFull={sackFull} refresh={refreshTomatoes} onBought={() => boughtItem("tomatoes")} />
+          {town.group && expandedTown && <SignShop townWallets={!!walletTownId} owner={me.id} townId={town.group.id} dollars={dollars} sackFull={sackFull} refresh={refreshTomatoes} onUse={() => setOverlay({ k: "sign" })} onBought={() => boughtItem("signs")} />}
+          {town.group && !expandedTown && <p className="sub2">More items unlock when your town expands.</p>}
         </Sheet>
       )}
-      {overlay?.k === "log" && <LogSheet town={town} habits={todays} done={doneToday} onToggled={() => { refresh(); myLogs(weekStart(today), today).then(setLogs); }} onClose={close} />}
-      {overlay?.k === "member" && (() => { const m = town.members.find(x => x.id === overlay.id); return m ? <MemberSheet town={town} member={m} onLog={() => setOverlay({ k: "log" })} onMemberChange={id => setOverlay({ k: "member", id })} onClose={close} /> : null; })()}
+      {(overlay?.k === "member" || overlay?.k === "log") && (() => {
+        const m = overlay.k === "log" ? (ward || mine) : town.members.find(x => x.id === overlay.id);
+        const openItem = (item: "food" | "soap" | "tomato") => {
+          if (!m) return;
+          careTrigger.current = document.activeElement as HTMLElement;
+          setWardCare({ item, stage: "confirm", target: m.id, week: town.week_start });
+        };
+        return m ? <MemberSheet town={town} member={m} habits={habits} covered={!!wardCare} onCare={openItem} onTomato={() => openItem("tomato")}
+          onEditLook={() => setEditingLook(true)} onChecked={() => { void refresh().catch(() => {}); void myLogs(weekStart(today), today).then(setLogs).catch(() => {}); }}
+          onLog={() => setOverlay({ k: "log" })} onMemberChange={id => { setWardCare(null); setOverlay({ k: "member", id }); }} onClose={close} /> : null;
+      })()}
       {overlay?.k === "bus" && <BusStopSheet town={town} onClose={close} onPractice={() => setOverlay({ k: "log" })} />}
-      {overlay?.k === "settings" && <Settings town={town} onClose={close} onEditLook={() => setOverlay({ k: "look" })} onReview={() => setOverlay({ k: "review" })} onChanged={refresh} />}
-      {overlay?.k === "look" && (
-        <div className="screen follow-time" style={{ zIndex: 8, padding: 0, background: "var(--town-sky, var(--sky))" }}>
-          <Customizer status={mine} initial={me.look} saveLabel="Save my look" onCancel={close} onSave={async l => { await updateProfile(me.id, { look: l }); await refresh(); close(); }} />
-        </div>
-      )}
-      {overlay?.k === "review" && <Review town={town} habits={habits} logs={logs} onClose={() => { history.replaceState(null, "", "/"); close(); }} onDone={async () => { history.replaceState(null, "", "/"); await refresh(); close(); }} />}
+      {overlay?.k === "settings" && <Settings town={town} initialSection={overlay.section} onClose={close} onEditLook={() => setEditingLook(true)} onReview={() => setReviewingHabits(true)} onChanged={refresh} />}
+      {overlay?.k === "review" && <Review town={town} habits={habits} logs={logs} onClose={() => { history.replaceState(null, "", "/"); close(); }} onSaved={refresh} />}
+      </div>
+      {wardCare && (() => {
+        const member = town.members.find(m => m.id === wardCare.target);
+        if (wardCare.item === "tomato") {
+          const blocked = !member ? "This resident has left town." : member.tomatoed ? `${member.name} is already tomatoed!`
+            : count < 1 ? "You have no tomatoes! Buy one from the shop." : tomatoBlock(member, ward?.id);
+          return <WardCareLayer stage="tomato" onClose={closeWardCare}>
+            <Sheet label={blocked ? "Tomato" : `Throw a tomato at ${member!.name}?`} className="sheet card sheet-mid use-item-sheet" tabIndex={-1} aria-modal="true" onClose={closeWardCare}>
+              <CloseButton className="modal-close-corner" onClick={closeWardCare} />
+              <div className="center"><Pixel grid={TOMATO} scale={4} /></div>
+              {blocked ? <><p className="sub">{blocked}</p><button className="btn" onClick={closeWardCare}>Got it</button></> : <>
+                <strong className="use-item-title">Throw a tomato at {member!.name}?</strong>
+                <TomatoAction townId={walletTownId} key={member!.id} owner={me.id} target={member!.id} count={count} dollars={dollars} dirty={member!.tomatoed}
+                  blocked={tomatoBlock(member!, ward?.id)} refresh={refreshTomatoes} onCancel={closeWardCare} onThrown={closeWardCare} />
+              </>}
+            </Sheet>
+          </WardCareLayer>;
+        }
+        const item = wardCare.item, available = me[item] ?? 0;
+        const health = member ? healthOf(member) : null;
+        const retry = !!localStorage.getItem(careKey(me.id, item, true, walletTownId));
+        const blocked = !member || member.id !== ward?.id || wardCare.week !== town.week_start ? "Your ward has changed. Close this and try again."
+          : retry ? "" : available < 1 ? "This item is no longer in your sack."
+          : !health ? "You need a ward in the current week to use this."
+          : health[CARE[item].meter] >= 3 ? careFullMessage(item, member.name) : "";
+        return <WardCareLayer stage={wardCare.stage} onClose={closeWardCare}>
+          {wardCare.stage === "confirm" ? <UseItemSheet item={item} count={available} hint={blocked || (retry ? "Retry the previous unconfirmed use." : "")} disabled={!!blocked}
+            onClose={closeWardCare} onUse={() => { if (!blocked) setWardCare({ ...wardCare, stage: "use" }); }} /> :
+            <Sheet label={`Use ${CARE[item].name}`} className="sheet card sheet-mid" tabIndex={-1} aria-modal="true" onClose={closeWardCare}>
+              <CareAction townId={walletTownId} owner={me.id} item={item} count={available} dollars={dollars} ward={member} week={wardCare.week} using autoStart refresh={refreshTomatoes} onClose={closeWardCare} />
+            </Sheet>}
+        </WardCareLayer>;
+      })()}
+      {reviewingHabits && <div className="look-modal-layer">
+        <Review modal town={town} habits={habits} logs={logs} onClose={() => setReviewingHabits(false)} onSaved={refresh} />
+      </div>}
+      {editingLook && <div className="look-modal-layer">
+        <Sheet label="Your look" aria-modal="true" className="sheet card look-modal" onClose={() => setEditingLook(false)}>
+          <Customizer modal health={healthOf(mine)} initial={me.look} saveLabel="Save my look" onCancel={() => setEditingLook(false)} onSave={async l => {
+            await updateProfile(me.id, { look: l });
+            await refresh();
+            setEditingLook(false);
+          }} />
+        </Sheet>
+      </div>}
+
     </>
   );
 }

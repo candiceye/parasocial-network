@@ -1,13 +1,15 @@
 # Parasocial Network: v1 spec
 
 A habit app for a circle of friends who already share a group chat. Each week
-you look after one friend's pixel character. Doing your own daily habits keeps
-that friend's character clean and fed. It's easier to let yourself down than a
+you look after one friend's pixel character. Doing your own daily habits earns BUX to buy Food and Soap for
+that friend's character. It's easier to let yourself down than a
 friend. Motto: don't leave a zero on the board.
 
 ## Stack and accounts
 
 - Vite + React + TypeScript PWA, installed to the phone home screen.
+- Mobile-first layout. The town fills tablet and desktop windows with whole-pixel
+  scaling; forms and dialogs retain a compact reading width.
 - Hosting: Vercel, personal account `candiceye23-4938`, team `candice-s-team`
   (Hobby). Project name `parasocial-network` (aim for
   `parasocial-network.vercel.app`). Vercel CLI is logged in on this Mac.
@@ -28,70 +30,249 @@ friend. Motto: don't leave a zero on the board.
 - Sign up / log in with **email + password**. Turn off email confirmation.
   (Supabase's built-in mailer only reaches project team members, so email
   codes would not reach friends. Email codes can come later with custom SMTP.)
-- Invite-only: signing up requires a valid group invite link, except creator
-  emails listed in env `CREATOR_EMAILS` (Candice: candiceye23@gmail.com).
-- Profile: display name, optional pronouns (he/him/his, she/her/hers,
-  they/them/theirs, or skip), character look.
-- One group per person. Up to 12 members.
+- Anyone can make an account with email and password. Town membership uses a
+  six-character code, or the person can create a new town.
+- Profile: display name, pronouns (he/him, she/her, or
+  they/them), character look.
+- One account may belong to several towns, with one shared profile and habit list. Up to 12 members (people who are leaving still count until Monday).
+  The limit is enforced in the database under a lock, so simultaneous signups cannot pass 12.
 
 ## Flows
 
-1. **Create a group (creator):** sign up, pick 1 to 3 daily habits, make a
-   character, name the group, get an invite link to paste in the group chat.
-   Then a waiting room shows who has joined. Creator taps **Start** to begin
+1. **Create a group (creator):** sign up with email and password, add name and
+   pronouns, pick 2 to 5 daily habits, make a character, see the optional
+   Home Screen and notification prompts, then name the town and share its code.
+   The host sees the invite code on Members, directly below the start instructions, without a separate Invite tab.
+   Town setup uses Back to return through previous join/create screens before returning to the existing town.
+   Then a waiting room shows who has joined. Only the creator holds **Hold to start the town** for one second to begin
    the first (short) week immediately; it runs until Sunday.
-2. **Join from a link:** sign up, pick habits, make a character. Before the
+2. **Join with a code:** finish the same setup, then enter a town code. Before the
    group has started they are in the waiting room. After it has started,
    mid-week joiners wait at the **bus stop** until Monday and their building
-   lot shows traffic cones. They can practice logging meanwhile (no effect on
-   anyone).
-3. **Install + notifications:** after saving the first character, show its face
-   on yellow and offer Add to Home Screen. Use that saved look for both the
+   lot shows traffic cones. They can earn BUX by checking habits meanwhile, without changing anyone's meters.
+3. **Install + notifications:** show the shared green-beanie character portrait
+   and offer Add to Home Screen. Use this artwork for both the
    Apple touch icon and the Android manifest icons. The phone controls icon
    refresh after installation. Settings also offers installation from a browser.
-   On iOS, open the installed app to enable notifications.
-4. **Daily:** open to the town, your ward this week highlighted. Tap **Log a
-   habit**, hold a habit for about 0.7 seconds to check it off. Once checked it cannot be undone in the app.
-5. **Tap any building:** that person's character status (bars), who looks
-   after them this week, their habit COUNT per day this week (e.g. Mon 3/3),
-   their active habit names and BUX. Onboarding explains who can see habit names. Tapping a person also opens their details.
-   Swipe horizontally to the previous or next resident. Hold a character in
-   town or tap their avatar in details for hearts when clean or growls when
-   dirty. Repeated reactions can overlap and leave the status badge visible.
+   On iOS, open the installed app to enable notifications. The install button stays clickable
+   and becomes secondary after its first use or detected installation, remembering first use on this browser.
+   Send a test notification sits in its own block below notification settings.
+4. **Daily:** open to the town, your ward this week highlighted. Tap **Check off a task**, then hold a habit to complete it. Its row fills during the hold and shows **HOLD** on the right; releasing early cancels. Supported phones give gentle vibration feedback. Task rows show the habit icon and left-aligned name, without checkboxes, including on other people's cards. Once checked, a habit can be undone from the three dots menu on its row, for 1 BUX (see Health). Each new check earns 1 BUX, regardless of ward health or whether you have a ward. There is no care choice while logging.
+   Opening the signed-in app also earns **1 BUX once per game day**, starting with
+   the first profile load during signup. A new player starts with exactly 1 BUX
+   from that first daily check-in, with no separate starting grant. Starting a
+   town, joining the ring, refreshing or returning that same day grants nothing extra.
+   Waiting-room, bus-stop and solo players qualify. Returning to the foreground
+   checks the server's day again. The reset is 3am Pacific, not local midnight.
+   A successful award refreshes the viewer's balance. Its non-modal, dismissible
+   **Daily check-in · +1 BUX** status waits until the town home scene is visible,
+   then shows for eight seconds. It stays pending through onboarding reloads on
+   the same game day. An ordinary
+   refresh does not repeat the notice. Failures never block app entry.
+   Account-scoped, private receipts and town wallets enforce one atomic award
+   per day. Uncertain requests keep their original account, day and request ID
+   across reloads; an old request can recover its receipt but cannot claim a new
+   day. No retroactive awards, public History entries or unauthenticated rewards.
+5. **Tap any building:** a taller character card starts just below the You/Sack/BUX
+   row. Its heading says Your Ward (including solo self-care) or the caretaker's
+   name plus Ward. No separate Looked after by bar. Clean and Fed each show
+   three separate segments, followed by the caretaker's tasks. Today's tasks can be checked or undone when they belong to the viewer,
+   including solo self-care. Other people's tasks and past days are read-only.
+   The M/T/W/T/F/S/S row is always visible with today selected by default.
+   Tap a day to show its habits. There is no Day/Week toggle.
+   Future days are disabled. Character cards do not display a BUX total.
+   Card surfaces, controls and habit rows share a matching palette for sunrise,
+   day, afternoon and night.
+   Check off a task opens the ward's card, or your own card for solo/unassigned
+   practice. The yellow Done button closes the card. This does not alter the server's solo ring.
+   Your Ward's card has stacked square Food and Soap buttons in its top-left corner,
+   below the closet button when present. Tomato uses the same square-button stack.
+   Empty stock dims and disables the shortcut. An owned item opens a confirmation
+   showing its sack count before use, then returns to the ward card with refreshed
+   stock and health. Other people's wards do not show these shortcuts.
+   Wards cared for by someone else show a Tomato shortcut instead, including
+   the viewer's own character when another person cares for them. Empty stock
+   and an existing tomato splat dim the icon but keep it tappable to explain why
+   it cannot be used. Available tomatoes require confirmation before throwing.
+   Swipe horizontally between residents. Avatar taps show hearts or growls.
+   Current town members may read each other's task details for this game week.
 6. **Sunday review:** on Sunday, keep / change / drop each habit, add new ones
-   (1 to 3 total). Changes apply Monday. Skipping keeps current habits.
+   (2 to 5 total). Completed edits save automatically and apply Monday.
+   No separate lock-in button. Making no changes keeps current habits.
 7. **Monday rollover:** new ring (random single cycle; avoid last week's pairs
    when possible; 2 people look after each other; 1 person looks after
-   themself), bus-stop people move in, everyone resets to 0 bars. On first
+   themself), bus-stop people move in, everyone resets to Clean 3 and Fed 3 with no splat. On first
    open Monday show the reveal: "This week you look after Ana."
+   Both the server and database reject disconnected loops: every active person
+   must belong to the same cycle, including practice residents.
 
-## Health bars (core rule)
+## Town management
 
-Each character has 0 to 3 bars of trouble, caused by its caretaker:
-- At the end of a game day where the caretaker logged **zero** habits, add 1
-  bar (max 3). Any habit that day prevents the new bar.
-- 1 bar = **stinky** (stink lines, flies). 2 = stinky + **hungry** (upset,
-  stomach growl). 3 = + **poop on the ground** (stomping mad, shaking fists).
-- Each habit logged clears 1 bar, newest first.
-- A habit logged while the ward already has 0 bars earns the caretaker **1 BUX**.
-- Each habit counts once per game day. Bars reset to 0 every Monday.
-- BUX persist across weeks and are visible to the whole group. Open the shop
-  from the balance. One tomato costs 2 BUX. Choose one from the inventory sack and pick another resident to
-  cover them in tomato splatter. The splatter replaces stink lines and counts
-  as dirty for reactions. One new habit by the tomatoed resident washes it
-  off while also applying that habit’s usual effect on their ward.
-- Waiting-room/bus-stop people have no ward and earn nothing.
+Only the creator, while still a resident of that exact town, can rename or
+permanently disband it in Settings. Names are trimmed and must contain 1 to 40
+characters. Each changed name adds a town History item naming the host and the new name. Repeating the same name adds no duplicate.
 
-Compute deterministically from logs where possible; make habit logging a
-server-side RPC so bars and BUX update atomically. The app no longer offers undo (hold to check, no unchecking); the RPC can still reverse a log if called directly.
+Settings shows only the current town. A bottom **Switch towns** button opens a modal listing all towns with **GO**, plus separate join and start actions. Beneath it, Leave the town sits at the left and the host-only Disband town sits at the right. Sign out is at the bottom of Profile. Delete my account is at the bottom of Device.
+
+Disband requires typing the current town name exactly; a renamed
+town or a stale dialog for a different town cannot be disbanded accidentally.
+
+Disband removes the town, its invite, History, weekly assignments, meters,
+billboard message and its local wallets. Other towns' wallets stay unchanged.
+Accounts, profiles, habits and shared logs remain. Residents fall back to another
+town they belong to, or return to town setup. Private receipts still make retries
+of the original successful disband harmless, including after creating a new town.
+
+A town outlives its creator. If the creator moves out (leaving takes effect at the
+Monday rollover, or right away before Start) or deletes their account, the town
+passes to the resident in the lowest slot, preferring people who are staying. If the
+creator moves out and nobody is left, the empty town and its invite link are removed.
+Before Start, anyone other than the creator can leave the waiting room.
+
+## Town wallets
+
+Habit completion is shared across towns. Each new check adds 1 BUX independently
+to every town the account currently belongs to. Undo reverses that reward in those
+same town wallets, even if the reward has already been spent and the balance goes
+negative. Towns joined after the check do not gain retroactive earnings or receive
+an undo debit for it. Rechecking earns again in the then-current towns.
+
+Daily check-in is still once per account per game day, and independently adds
+1 BUX to each current town wallet. A first signup reward earned before joining any
+town transfers once to the first town. Joining additional towns does not grant
+extra or retroactive BUX. Spending, Food, Soap, Tomatoes, Markers and the 30-item
+Sack capacity are all local to a town. Using an item only changes that town.
+
+Balances persist across weeks and when leaving/rejoining the same town. Disbanding
+a town removes its wallet. Private operation receipts recover committed requests
+without spending twice; new clients bind uncertain purchases and uses to the
+original town so switching towns cannot spend another wallet.
+
+The town-wallet migration snapshots the existing account-wide balance and stock,
+assigns them once to the currently selected town (or an explicitly chosen migration
+destination), and starts other town wallets empty. It never duplicates assets.
+Pre-migration logs undone that day debit only the backfilled wallet. Legacy tables
+remain for audit; `town_wallets` and `town_wallet_events` are authoritative afterward.
+
+## Deleting an account
+
+Settings (Device), the waiting room (Device) and the join screen offer **Delete my
+account**, confirmed by typing "delete". `/api/delete-account` deletes the auth user;
+the database cascades the profile, habits, logs, BUX, inventory and receipts. Their
+home leaves the town right away. Their caretaker and ward have nobody assigned until
+the next Monday ring, and past History entries keep the name they were written with.
+
+## Health: Clean and Fed (core rule)
+
+Each character in the ring has two meters, **Clean** and **Fed**, each 0 to 3.
+More is better on both. Characters at the bus stop (or in the waiting room) have no
+meters. The caretaker's habits look after the ward (in a solo ring, themself).
+
+- **Start:** a new game's first ring starts at Clean 2 and Fed 2. Existing games keep
+  their stored levels. Monday resets still start both meters at 3. The first drain
+  is the first 3am boundary after the ring exists.
+- **Daily drain:** at every 3am boundary each meter drops by 1 (minimum 0).
+  Monday's boundary is the reset, not a drain.
+- **Every new habit check earns 1 BUX**, including waiting room and bus stop checks.
+  It never raises a meter automatically. Historical logs keep their original effects.
+- **Food and Soap each cost 1 BUX** and stay in the buyer's private sack until used.
+  Food restores exactly 1 Fed; Soap restores exactly 1 Clean and washes off a splat.
+  Use is only for the current ward (including a solo player's own character), with a
+  preview and Cancel. A full meter or changed ward/week cannot consume an item.
+  Purchases and uses are atomic with durable actor-scoped receipts. Uncertain requests
+  retain their exact payload across reloads; retries cannot consume or debit twice.
+- **Tomato:** thrown at a character it lowers **Clean** by 1 (minimum 0) and leaves a
+  splat. The splat stays until that character's Clean next goes up (Soap used by the caretaker) or the Monday reset. Feeding does not remove
+  it. A tomato cannot be thrown at someone with Clean 0, someone already splatted, or
+  someone at the bus stop, or your own current ward. Self-targeting is allowed unless
+  you are your own ward in a solo town. One tomato costs 2 BUX (choose it from the inventory sack,
+  then pick a resident).
+- **Undo costs 1 BUX:** each checked habit has a three dots menu on the right. Undo asks
+  "Undo this habit?" ("It costs 1 BUX. Your balance can go below zero.") with "Undo it (-1 BUX)"
+  and "Keep it". One undo, atomically (`undo_habit`): deletes today's log, takes back the
+  meter point that log gave (minimum 0), subtracts exactly
+  1 BUX in total. Deleting the log removes its recorded earnings; a compensating
+  ledger entry makes the net balance change exactly -1, without an extra fee on
+  top. A check followed by an undo returns the balance to where it started. **The BUX balance may go negative** (HUD and balance
+  show "-1 BUX"), but buying a tomato still needs a balance of at least its cost.
+  An undo never brings a splat back and never creates one: if the point was a Clean point
+  that washed off a tomato, the tomato stays washed off and Clean simply drops by 1.
+  Only today's own habits can be undone, a second undo does nothing and charges nothing,
+  the habit can be checked again, and the same total cost applies to practice checks too. Existing balances and
+  historical undo receipts stay unchanged; only new undos use the net -1 rule.
+  Undo requests retain a request ID across retries and identify the exact check timestamp,
+  so a delayed retry cannot undo a newer check or charge twice. Logs can be
+  deleted only through `undo_habit` (or by deleting the account). `log_habit` still rejects
+  `done = false` from old apps. Each log records the meter it raised (or that it earned a
+  BUX), and History shows "Mira undid a habit (-1 BUX)" next to the original check.
+- BUX persist across weeks. Exact balances are private: only your own balance is
+  returned by the server and shown in the app. Other residents' balances are null.
+  History still shows earnings, undo events and tomato throws. Each earned BUX is
+  stamped on the habit log that earned it.
+
+How health looks (every surface: town, portraits, tile scenes, History, member sheet,
+ward platform, Log sheet, install icon):
+- **Face (Fed):** 3 happy smile, 2 light smile, 1 flat mouth, 0 frown (plus a growl).
+- **Dirt (Clean):** 3 sparkles, 2 nothing, 1 stink lines and flies, 0 poop on the
+  ground plus flies and stink lines. Portraits cannot show the ground, so flies stand in.
+- **Shiny:** both meters 3 and no splat. Sparkles and the original small pink mouth.
+  A splatted character is never shiny.
+- **Splat:** the existing tomato splatter on the character.
+- **Status text** (town labels, ward platform, member sheet): Shiny, otherwise Tomatoed
+  when splatted, otherwise the lower meter's problem (Clean wins a tie): Clean 0
+  Pooped, Clean 1 Stinky, Fed 0 Starving, Fed 1 Hungry, else Fine. The home ward summary shows the animated full-body character, name, Clean and Fed meters, without a redundant status label. The top profile badge shows no status text.
+- **Meters:** two small pixel meters of 3 segments, a bowl for Fed and a bubble for
+  Clean, recolored per time of day.
+
+State is stored: one `ward_state` row per ward per week
+(`clean`, `fed`, `splatted`, `drained_through`), changed only by security definer RPCs
+(`use_care`, `undo_habit`, `throw_tomato`, the drain, the Monday ring). Drains are applied lazily and
+idempotently by whoever touches a row first (cron, a habit, a tomato), and reads compute
+the same result without writing. The pure rules live in `shared/health.ts` and are
+mirrored by SQL functions; `tests/health_local.py` proves they agree.
+
+History events never name a habit: "Mira fed Derek", "Mira cleaned Derek up" (or
+"Mira ate" and "Mira cleaned up" when looking after themself), "Mira earned 1 BUX",
+"Derek is hungry", "Derek is starving", "Derek got stinky", "Derek pooped", "Mira undid a habit (-1 BUX)", and tomato throws.
+
+The **Sack** shows 30 dim square slots in a 6-column, 5-row grid, one item per slot, including empty slots. New purchases across Food, Soap, Tomatoes and Markers share a server-enforced 30-item capacity. Successful purchase retries remain safe at capacity. Existing stock above 30 stays accessible on additional pages and can still be used.
+
+Bottom inventory icons open a centered **Use x1 [item]?** confirmation. Cancelling keeps the item. Tomatoes proceed to target selection; markers proceed to the message editor. Food is shown as a burger. Using it shows a larger animated ward eating, followed by their confirmed Fed state; no sack-count text. The success animation starts only after the use succeeds, respects reduced motion, and closes after a brief result view. A larger ward icon sits to the left of the bottom inventory row and opens their character card.
+
+## Billboard
+
+The town sign is hidden on the original small block and appears after expansion. New markers unlock once the town expands beyond its original block, when a visible resident occupies home slot 5 or later (normally 5 people). This is enforced by the server. Already-owned markers remain usable if the town gets smaller.
+
+The sign is a compact plaque mounted on a house's upper front wall, keeping the streets and residents clear. Tapping it opens the full message close-up.
+
+A marker costs 3 BUX in the shop and goes into the buyer's private sack. After
+buying, choose Use now or Later. Later and cancelling the message editor keep
+the marker. Using a marker consumes one, replaces the town's current message
+regardless of its author, and costs no extra BUX. Messages are plain text,
+1 to 60 characters. Until a custom message exists, show "Welcome to [town name]"
+in full (town names allow 40 characters, so the welcome fits the 60-character limit).
+
+Purchases and uses share the account lock used by habits and tomatoes. Durable
+actor-scoped receipts make retries safe, including after newer messages replace
+the original. Inventory is server-owned and private, returned only in `me.signs`.
+The client persists uncertain request IDs and exact payloads across reloads.
+Migration08 preserves messages, balances, and original receipts without granting
+inventory for already-used purchases. Older deployed clients retain their paid
+3 BUX atomic buy-and-use RPC; retries still return their original receipt.
 
 ## Notifications (Web Push)
 
-- When a bar is added (at day rollover, 3am Pacific, but deliver at a humane
-  hour, e.g. 8am):
-  - Whole group: "Derek is stinky." / "Derek is hungry." / "Derek pooped."
-  - Caretaker: "Derek is stinky. Please clean him up." / "Derek is hungry.
-    Please feed him." Use pronouns; if none, repeat the name.
+- When a drain takes a meter to 1 or to 0 (at the 3am boundary, delivered from 8am),
+  once per transition:
+  - Whole group: "Derek is hungry." (Fed 1), "Derek is starving." (Fed 0), "Derek is
+    stinky." (Clean 1), "Derek pooped." (Clean 0). The ward gets "You're hungry." and so on.
+    Everyone else gets at most one combined message per morning: a single alert reads as
+    above, several read "Derek, Ana and Mira need some care." (four or more: "Derek, Ana and
+    3 others need some care.").
+  - Caretaker: "Derek is hungry. Please feed him." / "Derek is starving. Please feed
+    him." / "Derek is stinky. Please clean him up." / "Derek pooped. Please clean him
+    up." Use pronouns; if none, repeat the name.
+  - A meter that stays at 0 does not ping again. Tomatoes send no push.
 - Evening nudge (about 7pm) to anyone who hasn't logged today.
 - Monday morning reveal: "New week! You're looking after Ana."
 - Sunday evening: "Review your habits for next week."
@@ -108,12 +289,19 @@ server-side RPC so bars and BUX update atomically. The app no longer offers undo
   as above. Calm animation: about 5 fps, whole-cell motion.
 - Time of day follows the viewer's clock: sunrise (5 to 8am), day (8am to
   3pm), afternoon (3 to 7pm), night (7pm to 5am; lit windows, lamps, stars).
-- Customizer: hairstyle (15: short, long, long side part, bob, wolf cut, bun,
-  long curls, spiky, curly top, curly, afro, locs, braids, slick, bald),
+- Customizer: hairstyle (short, long, long side part, bob, wolf cut, bun,
+  long curls, spiky, curly top, curly, afro, locs, braids, slick, bald, mohawk, short emo, short curls),
   facial hair (none, scruff, beard, mustache), hat (none, cap, beanie, cowboy,
-  santa, football helmet, cat ears, party hat), hair color, skin tone, outfit
-  (jacket, tee, vertical stripe, horizontal stripe, hoodie, tank, dress), top
-  color, backpack on/off. Option lists in `src/pixel/character.ts` are append
+  santa, football helmet, cat ears, hair bow, bear ears), hair color, skin tone, outfit
+  (jacket, vertical stripe, horizontal stripe, hoodie, gym tank,
+  basketball jersey, football jersey, crop top, bikini top, polka dot shirt). Bald, Clean shaven, and No hat lead their respective menus. Skin color comes first, hair color follows facial hair,
+  and hat color follows hats. Top color and bottom color are independent. Bottoms are
+  pants, shorts, a flared short skirt, a long skirt covering the feet, or tighty whities.
+  Tighty whities stay white; selecting another bottom color opens the message
+  "Tighty whities can only be white." Shoes are optional and have their own color.
+  Hat, top, bottom, and shoe controls share the same ordered color palette. Changing a top preserves
+  the chosen hat and bottoms. Existing saved looks retain their legacy defaults.
+  Tapping the selected hat removes it. Backpacks are removed, including on previously saved looks. Option lists in `src/pixel/character.ts` are append
   only: their order is the saved-look encoding in install icon URLs. Mood and
   stink are not customizable.
 
@@ -121,7 +309,7 @@ server-side RPC so bars and BUX update atomically. The app no longer offers undo
 
 - Original chiptune made with the Web Audio API (no audio files from other
   games). Gentle background loop that changes with time of day; sound effects
-  for tap, habit check (rising arpeggio), 1 BUX reward, bar cleared (sparkle),
+  for tap, habit check (rising arpeggio), 1 BUX reward, meter raised (sparkle),
   stinky (low buzz), Monday reveal (short fanfare).
 - Starts only after the first tap (iOS rule). Music and sounds toggles in
   settings, remembered per device. Keep volume low and calm.
@@ -129,7 +317,9 @@ server-side RPC so bars and BUX update atomically. The app no longer offers undo
 ## v1 scope
 
 In: auth, profile + pronouns, habits, customizer, groups + invite + start,
-waiting room + bus stop, weekly ring, logging, bars + BUX, town, building
+waiting room + bus stop, weekly ring, logging, Clean and Fed meters + BUX, town, building
 detail sheet, Monday reveal, Sunday review, push notifications, install guide,
 sound + music, time of day, tomato shop. Out (later): outfit purchases, rest days, multiple groups,
 leaving/removal flows beyond a simple "leave group" (takes effect Monday).
+
+The shared app icon is the green-beanie character with a green striped shirt, cropped to the head and upper body on cream, for everyone. Installation does not encode a player’s look or health; legacy personalized icon URLs redirect to the shared assets.

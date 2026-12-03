@@ -34,6 +34,22 @@ def bootstrap(env):
     return sql
 
 
+def migrate(sql, upto=None, after=None):
+    """Apply migrations in order. The cron schedule needs Supabase's pg_cron, so it is skipped.
+    `after` skips files up to and including that suffix (core and grants come from bootstrap)."""
+    started = after is None
+    for path in sorted(MIGRATIONS.glob("*.sql")):
+        name = path.name
+        if not started:
+            started = name.endswith(after)
+            continue
+        if name.endswith(("core.sql", "grants.sql", "cron.sql")):
+            continue
+        sql(path.read_text())
+        if upto and name.endswith(upto):
+            break
+
+
 def run_local(exercise):
     # Ignore inherited connection settings, and disable TCP and external services.
     with tempfile.TemporaryDirectory(prefix="pn-tests-", dir="/tmp") as folder:

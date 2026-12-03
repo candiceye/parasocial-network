@@ -4,7 +4,7 @@ import { describe, expect, it, beforeAll } from "vitest";
 import { readFileSync } from "node:fs";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import WebSocket from "ws";
-import { simulate } from "../shared/bars";
+import { applyHabit, drain, habitEffect, throwTomato, canThrowTomato, type Health } from "../shared/health";
 
 const live = process.env.LIVE === "1";
 const env: Record<string, string> = {};
@@ -64,16 +64,27 @@ describe.skipIf(!live)("live: privacy and rules", () => {
     expect(other.error).not.toBeNull();
   });
 
-  it("SQL bar rules match the TypeScript rules", async () => {
-    let seed = 42; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-    for (let t = 0; t < 40; t++) {
-      const n = 1 + Math.floor(rnd() * 7);
-      const counts = Array.from({ length: n }, () => (rnd() < 0.45 ? 0 : Math.floor(rnd() * 4)));
-      const completed = Math.floor(rnd() * (n + 1));
-      const { data, error } = await a.rpc("pn_sim", { counts, completed });
-      expect(error).toBeNull();
-      const row = Array.isArray(data) ? data[0] : data;
-      expect({ bars: row.bars, dollars: row.dollars }, JSON.stringify({ counts, completed })).toEqual(simulate(counts, completed));
+  it("SQL meter rules match the TypeScript rules", async () => {
+    for (let clean = 0; clean <= 3; clean++) for (let fed = 0; fed <= 3; fed++) for (const splatted of [false, true]) {
+      if (splatted && clean === 3) continue;
+      const h: Health = { clean, fed, splatted };
+      const effect = habitEffect(h);
+      const ctx = JSON.stringify(h);
+      expect((await a.rpc("pn_habit_effect", { clean, fed })).data, ctx).toBe(effect.kind === "meter" ? effect.meter : effect.kind);
+      expect((await a.rpc("pn_can_throw", { clean, splatted })).data, ctx).toBe(canThrowTomato(h));
+      for (const meter of ["clean", "fed"] as const) {
+        const r = await a.rpc("pn_after_habit", { clean, fed, splatted, meter });
+        if (h[meter] >= 3) { expect(r.error, ctx).not.toBeNull(); continue; }
+        const row = Array.isArray(r.data) ? r.data[0] : r.data, want = applyHabit(h, meter);
+        expect({ clean: row.new_clean, fed: row.new_fed, splatted: row.new_splatted }, ctx).toEqual(want);
+      }
+      const d = (await a.rpc("pn_after_drain", { clean, fed, splatted, days: 2 })).data;
+      const row = Array.isArray(d) ? d[0] : d;
+      expect({ clean: row.new_clean, fed: row.new_fed, splatted: row.new_splatted }, ctx).toEqual(drain(h, 2));
+      if (canThrowTomato(h)) {
+        const t = (await a.rpc("pn_after_throw", { clean, fed, splatted })).data, tr = Array.isArray(t) ? t[0] : t;
+        expect({ clean: tr.new_clean, fed: tr.new_fed, splatted: tr.new_splatted }, ctx).toEqual(throwTomato(h));
+      }
     }
   });
 

@@ -40,3 +40,24 @@ describe("weekly ring", () => {
     ])).toBe(false);
   });
 });
+
+
+describe("single-cycle validation and rollover", () => {
+  it("stays one cycle through every weekly shuffle for 1 to 12 people", () => {
+    for (let n = 1; n <= 12; n++) {
+      let last = cyclePairs(ids(n));
+      for (let week = 0; week < 15; week++) {
+        const ring = makeRing(ids(n), last, seeded(n * 100 + week));
+        expect(isSingleCycle(ids(n), ring)).toBe(true);
+        if (n > 2) expect(ring.some(p => ring.some(q => p.caretaker === q.ward && p.ward === q.caretaker))).toBe(false);
+        last = ring;
+      }
+    }
+  });
+  it("rejects foreign people, duplicates, self loops and disconnected pairs", () => {
+    expect(isSingleCycle(ids(5), [...cyclePairs(ids(1)), ...cyclePairs(ids(5).slice(1,3)), ...cyclePairs(ids(5).slice(3))])).toBe(false);
+    expect(isSingleCycle(["a", "b"], cyclePairs(["a", "outside"]))).toBe(false);
+    expect(isSingleCycle(["a", "a"], cyclePairs(["a", "a"]))).toBe(false);
+    expect(isSingleCycle([], [])).toBe(true);
+  });
+});

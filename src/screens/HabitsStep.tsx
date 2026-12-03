@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Icon, PixelText } from "../ui/Pixel";
 import { setInitialHabits } from "../lib/api";
 import { sfx } from "../lib/sound";
+import { EntrySkyline } from "../ui/EntrySkyline";
 
 export const SUGGESTIONS: [string, string][] = [
   ["walk", "Move 20 min"], ["run", "Walk outside"], ["yoga", "Stretch 10 min"], ["lift", "Lift"],
@@ -16,11 +17,11 @@ export function HabitsStep({ initial, onDone }: { initial: string[]; onDone: () 
   const [err, setErr] = useState("");
   const toggle = (n: string) => {
     sfx("tap");
-    setPicked(p => p.includes(n) ? p.filter(x => x !== n) : p.length >= 3 ? p : [...p, n]);
+    setPicked(p => p.includes(n) ? p.filter(x => x !== n) : p.length >= 5 ? p : [...p, n]);
   };
   const add = () => {
     const n = own.trim().slice(0, 40);
-    if (!n || picked.includes(n) || picked.length >= 3) return;
+    if (!n || picked.includes(n) || picked.length >= 5) return;
     sfx("tap"); setPicked([...picked, n]); setOwn("");
   };
   async function save() {
@@ -29,10 +30,11 @@ export function HabitsStep({ initial, onDone }: { initial: string[]; onDone: () 
     catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   }
   return (
-    <div className="screen follow-time">
+    <div className="screen follow-time entry-screen">
+      <EntrySkyline />
       <div className="step">Step 2 of 3</div>
       <PixelText text="Daily habits" />
-      <p className="sub">Pick 1 to 3 things you'll do every day. Doing any one of them keeps your friend clean and fed. Everyone in your town can see your habit names and daily progress.</p>
+      <p className="sub">Pick 2 to 5 daily habits. Write your own. Change them every week.</p>
       <div className="chips">
         {SUGGESTIONS.map(([ic, t]) => (
           <button key={t} className={`chip2 ${picked.includes(t) ? "on" : ""}`} onClick={() => toggle(t)}><Icon name={ic} />{t}</button>
@@ -41,15 +43,15 @@ export function HabitsStep({ initial, onDone }: { initial: string[]; onDone: () 
       <form className="card row" style={{ padding: "6px 8px" }} onSubmit={e => { e.preventDefault(); add(); }}>
         <Icon name="plus" />
         <input className="input grow" style={{ border: "none", padding: "8px 4px" }} placeholder="Write your own" value={own} maxLength={40} onChange={e => setOwn(e.target.value)} />
-        <button className="btn small dark" disabled={!own.trim() || picked.length >= 3}>Add</button>
+        <button className="btn small dark" disabled={!own.trim() || picked.length >= 5}>Add</button>
       </form>
-      <div className="k">Your habits · {picked.length} of 3</div>
+      <div className="k">Your habits</div>
       <div className="choice">
         {picked.length === 0 && <span className="sub2">Nothing yet.</span>}
         {picked.map(p => <button key={p} className="tag" onClick={() => toggle(p)} aria-label={`Remove ${p}`}>{p} ×</button>)}
       </div>
       {err && <div className="err">{err}</div>}
-      <button className="btn" style={{ marginTop: "auto" }} disabled={busy || picked.length === 0} onClick={save}>Next: make your character</button>
+      <button className="btn" style={{ marginTop: "auto" }} disabled={busy || picked.length < 2} onClick={save}>Next: make your character</button>
     </div>
   );
 }

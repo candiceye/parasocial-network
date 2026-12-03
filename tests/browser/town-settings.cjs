@@ -1,0 +1,43 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+(async()=>{const browser=await chromium.launch({channel:'chrome',headless:true});try{
+for(const [width,height,phase] of [[390,844,'day'],[320,640,'night']]){
+ const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(`http://127.0.0.1:5206/tests/browser/town-settings.html?phase=${phase}`);
+ await page.getByRole('button',{name:'Town',exact:true}).click();
+ const rename=page.getByRole('button',{name:'Rename town',exact:true});
+ assert.equal(await rename.count(),0);
+ await page.getByLabel('Town name',{exact:true}).fill('   ');assert.equal(await rename.count(),0);
+ await page.getByLabel('Town name',{exact:true}).fill('New town');await rename.click();
+ await page.getByText('Town renamed.',{exact:true}).waitFor();
+ assert.equal(await page.getByLabel('Town name',{exact:true}).inputValue(),'New town');
+ await page.screenshot({path:path.join(__dirname,`../../screenshots/town-creator-${width}-${phase}.png`)});
+ await page.getByRole('button',{name:'Disband town',exact:true}).click();
+ const disband=page.getByRole('button',{name:'Disband permanently',exact:true});
+ assert(await disband.isDisabled());
+ await page.getByLabel('Type New town to confirm').fill('new town ');assert(await disband.isEnabled());
+ await page.getByRole('button',{name:'Cancel',exact:true}).click();
+ assert.deepEqual(await page.evaluate(()=>window.townSettingsFixture.calls),['rename']);
+ await page.getByRole('button',{name:'Disband town',exact:true}).click();
+ await page.getByLabel('Type New town to confirm').fill('New town');
+ assert(await disband.isEnabled());
+ assert(await page.locator('.town-management').evaluate(el=>el.scrollWidth<=el.clientWidth));
+ await page.screenshot({path:path.join(__dirname,`../../screenshots/town-disband-${width}-${phase}.png`)});
+ await disband.click();await page.getByText('Create a town',{exact:true}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>window.townSettingsFixture.calls),['rename','disband']);
+ await page.goto('http://127.0.0.1:5206/tests/browser/town-settings.html?member=1');
+ await page.getByRole('button',{name:'Town',exact:true}).click();
+ assert.equal(await page.getByRole('region',{name:'Town creator controls'}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Disband town',exact:true}).count(),0);
+ await page.goto('http://127.0.0.1:5206/tests/browser/town-settings.html?waiting=1');
+ await page.getByRole('button',{name:'Town',exact:true}).click();
+ await page.getByRole('button',{name:'Disband town',exact:true}).click();
+ await page.getByLabel('Type Test town to confirm').fill('Test town');
+ await page.getByRole('button',{name:'Disband permanently',exact:true}).click();
+ await page.getByText('Create a town',{exact:true}).waitFor();
+ assert.deepEqual(errors,[]);console.log(`PASS ${width}px ${phase}: rename, exact-name confirm, cancel, disband, noncreator hidden, layout`);
+ await page.close();
+}
+}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});

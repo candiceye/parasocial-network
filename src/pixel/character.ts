@@ -4,36 +4,55 @@
    a darker tone on the bottom/right edge and under the fringe, never blended. */
 import { hexRGB, mix, mul } from "./color.js";
 import type { Grid } from "./grid.js";
+import type { Face } from "../../shared/health.js";
 
 /* Option lists are APPEND ONLY. Their order is the saved-look encoding used by
    the install icon URL (shared/avatar-icon.ts), so old URLs keep decoding the
    same way. The customizer shows the *_MENU lists, which are in display order. */
 export const HAIRSTYLES = ["Short", "Bob", "Long", "Bun", "Curly", "Spiky",
-  "Long side part", "Wolf cut", "Long curls", "Curly top", "Afro", "Locs", "Braids", "Slick", "Bald"] as const;
+  "Long side part", "Wolf cut", "Long curls", "Curly top", "Afro", "Locs", "Braids", "Slick", "Bald", "Mohawk", "Short emo", "Short curls"] as const;
 export const FACIAL_HAIRS = ["None", "Scruff", "Beard", "Mustache"] as const;
-export const HATS = ["None", "Cap", "Beanie", "Cowboy", "Santa", "Football helmet", "Cat ears", "Party hat"] as const;
-export const OUTFITS = ["Jacket", "Tee", "Hoodie", "Tank", "Dress", "Vertical stripe", "Horizontal stripe"] as const;
+export const HATS = ["None", "Cap", "Beanie", "Cowboy", "Santa", "Football helmet", "Cat ears", "Party hat", "Bear ears", "Hair bow"] as const;
+export const OUTFITS = ["Jacket", "Tee", "Hoodie", "Tank", "Dress", "Vertical stripe", "Horizontal stripe", "Gym tank", "Basketball jersey", "Crop top + shorts", "Bikini top + pants", "Football jersey", "Polka dot shirt"] as const;
 export type HairStyle = (typeof HAIRSTYLES)[number];
 export type FacialHair = (typeof FACIAL_HAIRS)[number];
 export type Hat = (typeof HATS)[number];
 export type Outfit = (typeof OUTFITS)[number];
+export const BOTTOMS = ["Pants", "Shorts", "Skirt", "Tighty whities", "Long skirt"] as const;
+export type Bottom = (typeof BOTTOMS)[number];
+export const BOTTOM_MENU: readonly Bottom[] = ["Pants", "Shorts", "Skirt", "Long skirt", "Tighty whities"];
 /** Display order for the customizer. Curly is the original curly style and stays selectable. */
 export const HAIR_MENU: readonly HairStyle[] = ["Short", "Long", "Long side part", "Bob", "Wolf cut", "Bun", "Long curls", "Spiky",
-  "Curly top", "Curly", "Afro", "Locs", "Braids", "Slick", "Bald"];
-export const HAT_MENU: readonly Hat[] = HATS;
-export const OUTFIT_MENU: readonly Outfit[] = ["Jacket", "Tee", "Vertical stripe", "Horizontal stripe", "Hoodie", "Tank", "Dress"];
+  "Curly top", "Curly", "Afro", "Locs", "Braids", "Slick", "Bald", "Mohawk", "Short emo", "Short curls"];
+export const HAT_MENU: readonly Hat[] = HATS.filter(hat => hat !== "Party hat");
+export const OUTFIT_MENU: readonly Outfit[] = ["Jacket", "Polka dot shirt", "Vertical stripe", "Horizontal stripe", "Hoodie", "Gym tank", "Basketball jersey", "Crop top + shorts", "Bikini top + pants", "Football jersey"];
 
-export const SKINS = ["#fde7d6", "#f6d0b1", "#e8b48f", "#cf9670", "#a8714f", "#7a5038"];
-export const HAIR_COLORS = ["#4d4066", "#6b4a3a", "#a87650", "#e8bf6a", "#f4e1a1", "#e0806c", "#f2a7c3", "#9fb4e8"];
-export const TOP_COLORS = ["#f7a396", "#f9cf7e", "#a5d8a4", "#93c5ef", "#c5aef0", "#fbf3e6", "#7a7396", "#f5abc9"];
+export const NATURAL_SKINS = ["#fde7d6", "#f6d0b1", "#e8b48f", "#cf9670", "#a8714f", "#7a5038",
+  "#f9dcc4", "#dca889", "#bd8663", "#956343", "#603c2e", "#c5a27f"];
+// Append new colors so existing avatar-icon indices keep their meaning.
+export const FANTASY_SKINS = ["#a9d5a0", "#46745b", "#9fcbea", "#4d659c", "#f1b0c8", "#ad557c", "#c7afe9", "#74548f"];
+export const SKINS = [...NATURAL_SKINS, ...FANTASY_SKINS];
+export const HAIR_COLORS = ["#4d4066", "#6b4a3a", "#a87650", "#e8bf6a", "#f4e1a1", "#e0806c", "#f2a7c3", "#9fb4e8", "#292635",
+  "#3b302e", "#89503d", "#b66f4d", "#c99772", "#d8c8b8", "#9b6b83", ...SKINS];
+export const TOP_COLORS = ["#f7a396", "#f9cf7e", "#a5d8a4", "#93c5ef", "#c5aef0", "#fbf3e6", "#7a7396", "#f5abc9",
+  "#292635", "#686875", "#b2b0b8", "#6b4a3a", "#a87650",
+  "#c95660", "#813d55", "#c97f5e", "#d6ae4b", "#929858", "#46745b", "#458f88", "#b9e3cf",
+  "#3e4e7c", "#5e83be", "#a6b8df", "#79518d", "#dec9ec", "#e8bdc5", "#d8c3a1", "#d8e0e4",
+  "#ff4fa3", "#c7f52b", "#42424c", "#ff9147", "#ffffff"];
 
 export interface Look {
   hair: HairStyle; hat: Hat; hairColor: string; skin: string;
   outfit: Outfit; top: string; bag: boolean;
   /** Added after launch. Missing means "None", so older saved looks render unchanged. */
   facialHair?: FacialHair;
+  /** Optional for old saved looks, which retain their original paired colors and cuts. */
+  hatColor?: string;
+  bottomColor?: string;
+  bottom?: Bottom;
+  shoes?: boolean;
+  shoeColor?: string;
 }
-export const DEFAULT_LOOK: Look = { hair: "Long", hat: "None", hairColor: HAIR_COLORS[0], skin: SKINS[0], outfit: "Hoodie", top: TOP_COLORS[0], bag: true, facialHair: "None" };
+export const DEFAULT_LOOK: Look = { hair: "Long", hat: "None", hairColor: HAIR_COLORS[0], skin: SKINS[0], outfit: "Hoodie", top: TOP_COLORS[0], bag: false, facialHair: "None" };
 
 export function normalizeLook(raw: unknown): Look {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<Look>;
@@ -47,6 +66,11 @@ export function normalizeLook(raw: unknown): Look {
     top: pick(r.top, TOP_COLORS, DEFAULT_LOOK.top),
     bag: typeof r.bag === "boolean" ? r.bag : DEFAULT_LOOK.bag,
     facialHair: pick(r.facialHair, FACIAL_HAIRS, "None"),
+    ...(HAT_COLOR_OPTIONS.includes(r.hatColor!) ? { hatColor: r.hatColor } : {}),
+    ...(BOTTOM_COLORS.includes(r.bottomColor!) ? { bottomColor: r.bottomColor } : {}),
+    ...(BOTTOMS.includes(r.bottom!) ? { bottom: r.bottom } : {}),
+    ...(typeof r.shoes === "boolean" ? { shoes: r.shoes } : {}),
+    ...(SHOE_COLORS.includes(r.shoeColor!) ? { shoeColor: r.shoeColor } : {}),
   };
 }
 
@@ -161,7 +185,7 @@ const HAIR: Record<HairStyle, string[]> = {
     "....h...h...h...",
     "...hh..hhh.hhh..",
     "..hhhHhhhHHhhh..",
-    ".hhHHhhhhhhHHhh.",
+    "..hHHhhhhhhHHh..",
     "..hhhhhhhhhhhh..",
     "..hhhhhhhhhhhh..",
     "..hhh.h..h.hhh..",
@@ -306,6 +330,37 @@ const HAIR: Record<HairStyle, string[]> = {
     "..hhh.......hh..",
     "..hh........h...",
   ],
+  "Short emo": [
+    "................",
+    ".....hhhhhh.....",
+    "...hhhhHHhhhh...",
+    "..hhhhHHhhhhhh..",
+    "..hhhHHhhhhhhh..",
+    "..hhhhhhhhh.hh..",
+    "..hhhhhhh...hh..",
+    "..hhhhh......h..",
+    "..hhhh.......h..",
+    "...hh...........",
+  ],
+  "Short curls": [
+    "................",
+    "...hh..hh..hh...",
+    "..hhhhhhhhhhhh..",
+    "..hHHhhhHHhhhh..",
+    "..hhhhkhhhhkhh..",
+    "..hhkhhhhkhhhh..",
+    "..hhhh..hhhhhh..",
+    "..hh........hh..",
+    "..h..........h..",
+  ],
+  Mohawk: [
+    ".......hh.......",
+    "......hhhh......",
+    "......hHHh......",
+    "......hhhh......",
+    ".......hh.......",
+    ".......hh.......",
+  ],
   Bald: [
     "................",
     "................",
@@ -337,7 +392,6 @@ const HAT_ROWS: Record<Hat, string[]> = {
     "..rrrrrrrrrrrr..",
   ],
   Cowboy: [
-    "................",
     ".....qq..qq.....",
     "....qqqqqqqq....",
     "....qqqqqqqq....",
@@ -367,25 +421,37 @@ const HAT_ROWS: Record<Hat, string[]> = {
     "..qooooooooooq..",
   ],
   "Cat ears": [
-    "..q..........q..",
-    "..qq........qq..",
-    ".qqPq......qPqq.",
-    ".qPPqq....qqPPq.",
-    ".qqqqqq..qqqqqq.",
+    "...q........q...",
+    "...qq......qq...",
+    "..qPPq....qPPq..",
+    "..qqqq....qqqq..",
+  ],
+  "Bear ears": [
+    "...qq......qq...",
+    "..qPPq....qPPq..",
+    "..qPPq....qPPq..",
+    "...qq......qq...",
+  ],
+  "Hair bow": [
+    "................",
+    ".........qq..qq.",
+    ".........qQqqQq.",
+    "..........qrrq..",
+    ".........qQqqQq.",
+    ".........qq..qq.",
   ],
   "Party hat": [
     ".......oo.......",
-    ".......qq.......",
     "......qQQq......",
     ".....qqQQqq.....",
     "....rrrrrrrr....",
   ],
 };
 /** Hats that sit on top of the hair instead of replacing the hair under them. */
-const PERCHED_HATS: readonly Hat[] = ["Cat ears", "Party hat"];
-/** Fixed hat colors. Cap and Beanie follow the top color, Cat ears follow the hair color. */
+const PERCHED_HATS: readonly Hat[] = ["Cat ears", "Party hat", "Bear ears", "Hair bow"];
+/** Fixed hat colors. Cap and Beanie follow the top color, Animal ears follow the hair color. */
 const HAT_COLORS: Partial<Record<Hat, string>> = {
-  Cowboy: "#b98251", Santa: "#cb4855", "Football helmet": "#576eab", "Party hat": "#a572c3",
+  Cowboy: "#b98251", Santa: "#cb4855", "Football helmet": "#576eab", "Party hat": "#a572c3", "Hair bow": "#f5abc9",
 };
 
 /* Facial hair masks. Row 0 is the eye row (y = 8). They only paint over bare skin,
@@ -424,7 +490,70 @@ const OUTFIT_COLORS: Record<Outfit, { pants: string; shoes: string }> = {
   Hoodie: { pants: "#7f7ba3", shoes: "#ffffff" },
   Tank: { pants: "#d9c7a5", shoes: "#ffffff" },
   Dress: { pants: "#8f89b0", shoes: "#7a7396" },
+  "Gym tank": { pants: "#69748f", shoes: "#ffffff" },
+  "Basketball jersey": { pants: "#69748f", shoes: "#ffffff" },
+  "Crop top + shorts": { pants: "#8fa3cf", shoes: "#ffffff" },
+  "Bikini top + pants": { pants: "#8fa3cf", shoes: "#ffffff" },
+  "Football jersey": { pants: "#69748f", shoes: "#ffffff" },
+  "Polka dot shirt": { pants: "#8f89b0", shoes: "#ffffff" },
 };
+
+// Include legacy defaults so existing colors remain selectable in the new independent controls.
+export const HAT_COLOR_OPTIONS = [...new Set([...TOP_COLORS, ...HAIR_COLORS, ...Object.values(HAT_COLORS)])];
+export const BOTTOM_COLORS = [...new Set([...TOP_COLORS, "#ffffff", ...Object.values(OUTFIT_COLORS).map(c => c.pants)])];
+export const SHOE_COLORS = [...new Set([...TOP_COLORS, "#ffffff", ...Object.values(OUTFIT_COLORS).map(c => c.shoes)])];
+export function getShoeColor(look: Look): string {
+  return look.shoeColor ?? OUTFIT_COLORS[look.outfit].shoes;
+}
+export function getHatColor(look: Look): string {
+  return look.hatColor ?? ((look.hat === "Cat ears" || look.hat === "Bear ears") ? look.hairColor : HAT_COLORS[look.hat] ?? look.top);
+}
+export function getBottomType(look: Look): Bottom {
+  return look.bottom ?? (look.outfit === "Dress" ? "Skirt" : ["Tank", "Gym tank", "Basketball jersey", "Crop top + shorts"].includes(look.outfit) ? "Shorts" : "Pants");
+}
+export function getBottomColor(look: Look): string {
+  return look.bottom === "Tighty whities" ? "#ffffff" : look.bottomColor ?? (look.outfit === "Dress" ? look.top : OUTFIT_COLORS[look.outfit].pants);
+}
+
+// Lower-body rows start at 19. The long skirt reaches row 23, covering the shoes.
+const BOTTOM_ROWS: Record<Bottom, string[]> = {
+  Pants: ["....jjjjjjjj....", "....jjj..jjj....", "....jjj..jjj...."],
+  Shorts: ["....jjjjjjjj....", "....jjj..jjj....", "....LLL..LLL...."],
+  Skirt: ["....dddddddd....", "...dddddddddd...", "..dddddddddddd.."],
+  "Long skirt": ["....dddddddd....", "....dddddddd....", "...dddddddddd...", "..dddddddddddd..", ".dddddddddddddd."],
+  "Tighty whities": ["....jjjjjjjj....", "....LLjjjjLL....", "....LLL..LLL...."],
+};
+for (const [bottom, rows] of Object.entries(BOTTOM_ROWS)) check(rows, bottom, "jdL");
+
+/** Rows 13 through 21: original athletic cuts, laid over the shared body before hair. */
+const ATHLETIC_ROWS: Partial<Record<Outfit, string[]>> = {
+  "Gym tank": [
+    "...AAttttttAA...", "..AAttttttttAA..", ".AA.tttttttt.AA.",
+    ".AA.tttttttt.AA.", ".AA.tttttttt.AA.", ".AA.tttttttt.AA.",
+    "....jjjjjjjj....", "....jjj..jjj....", "....LLL..LLL....",
+  ],
+  "Football jersey": [
+    "...tttiiiittt...", "..itttttttttti..", ".ii.ttiiiitt.ii.",
+    ".tt.tttttitt.tt.", ".AA.ttttittt.AA.", ".AA.ttttittt.AA.",
+    "....jjjjjjjj....", "....jjj..jjj....", "....jjj..jjj....",
+  ],
+  "Basketball jersey": [
+    "...itiAAAAiti...", "..AAittttttiAA..", ".AA.ittiitti.AA.",
+    ".AA.itttitti.AA.", ".AA.itttitti.AA.", ".AA.iiiiiiii.AA.",
+    "....ijjjjjji....", "....ijj..jji....", "....LLL..LLL....",
+  ],
+  "Crop top + shorts": [
+    "...tttttttttt...", "..atttttttttta..", ".AA.tttttttt.AA.",
+    ".AA.tttttttt.AA.", ".AA.AAAAAAAA.AA.", ".AA.jjjjjjjj.AA.",
+    "....jjjjjjjj....", "....jjj..jjj....", "....LLL..LLL....",
+  ],
+  "Bikini top + pants": [
+    "...AAtAAAAtAA...", "..AAAtAAAAtAAA..", ".AA.tttAAttt.AA.",
+    ".AA.tttttttt.AA.", ".AA.AAAAAAAA.AA.", ".AA.jjjjjjjj.AA.",
+    "....jjjjjjjj....", "....jjj..jjj....", "....jjj..jjj....",
+  ],
+};
+for (const [outfit, rows] of Object.entries(ATHLETIC_ROWS)) check(rows, outfit, "tAaijL");
 
 const INK = "#4d4066";
 const lum = (c: string) => { const [r, g, b] = hexRGB(c); return 0.299 * r + 0.587 * g + 0.114 * b; };
@@ -447,11 +576,13 @@ function shade(K: (string | null)[][], ramps: Record<string, Ramp>): (string | n
   }));
 }
 
-export type CharMood = "fresh" | "stinky" | "hungry" | "pooped";
-export interface CharOpts { tomatoed?: boolean; mood?: CharMood; frame?: number; blink?: boolean }
+/** What the face and body show. Fed picks the face, Clean decides whether mud spots show. */
+export interface Expression { face: Face; muddy: boolean }
+export const NEUTRAL: Expression = { face: "smile", muddy: false };
+export interface CharOpts { tomatoed?: boolean; face?: Face; muddy?: boolean; blink?: boolean }
 
-/** Material map for a look + mood. Exported for tests. */
-export function materialMap(look: Look, mood: CharMood = "fresh", frame = 0, blink = false): (string | null)[][] {
+/** Material map for a look + expression. Exported for tests. */
+export function materialMap(look: Look, expr: Expression = NEUTRAL, blink = false): (string | null)[][] {
   const M: (string | null)[][] = BODY.map(r => [...r].map(ch => (ch === "." ? null : ch)));
   const set = (x: number, y: number, v: string | null) => { if (x >= 0 && y >= 0 && x < W && y < H) M[y][x] = v; };
   const is = (x: number, y: number, v: string) => x >= 0 && y >= 0 && x < W && y < H && M[y][x] === v;
@@ -460,13 +591,16 @@ export function materialMap(look: Look, mood: CharMood = "fresh", frame = 0, bli
   // outfits
   if (of === "Jacket") for (let y = 13; y <= 18; y++) { set(7, y, "i"); set(8, y, "i"); }
   const stripes = of === "Vertical stripe" || of === "Horizontal stripe";
-  if (of === "Tee" || of === "Dress" || stripes) for (let y = 16; y <= 18; y++) for (const x of [1, 2, 13, 14]) if (is(x, y, "a") || is(x, y, "A")) set(x, y, "A");
+  if (of === "Tee" || of === "Polka dot shirt" || of === "Dress" || stripes) for (let y = 16; y <= 18; y++) for (const x of [1, 2, 13, 14]) if (is(x, y, "a") || is(x, y, "A")) set(x, y, "A");
   if (stripes) {
     // Stripes recolor shirt and sleeve cells: every other column, or two rows across.
     for (let y = 13; y <= 18; y++) for (let x = 1; x <= 14; x++) {
       const on = of === "Vertical stripe" ? x % 2 === 0 : y === 14 || y === 17;
       if (on && (is(x, y, "t") || is(x, y, "a"))) set(x, y, "S");
     }
+  }
+  if (of === "Polka dot shirt") {
+    for (const [x, y] of [[5, 14], [9, 14], [7, 16], [11, 16], [5, 18], [9, 18]]) set(x, y, "S");
   }
   if (of === "Hoodie") {
     for (const x of [4, 5, 10, 11]) set(x, 12, "t");
@@ -485,15 +619,21 @@ export function materialMap(look: Look, mood: CharMood = "fresh", frame = 0, bli
     for (let x = 3; x <= 12; x++) set(x, 20, "d");
     for (const x of [4, 5, 6, 9, 10, 11]) set(x, 21, "L");
   }
-  if (look.bag) {
-    for (let y = 13; y <= 17; y++) { set(4, y, "b"); set(11, y, "b"); }
+
+  ATHLETIC_ROWS[of]?.forEach((row, i) => [...row].forEach((key, x) => set(x, 13 + i, key === "." ? null : key)));
+
+
+  if (look.bottom) {
+    BOTTOM_ROWS[look.bottom].forEach((row, i) => [...row].forEach((key, x) => set(x, 19 + i, key === "." ? null : key)));
+    // Cropped tops expose the waist; briefs sit below that bare midriff.
+    if (look.bottom === "Tighty whities") for (let x = 4; x <= 11; x++) if (is(x, 18, "j")) set(x, 18, "A");
   }
 
   // hair (z only fills empty cells, so back hair stays behind clothes and arms), then hat over it
   HAIR[look.hair].forEach((r, y) => [...r].forEach((ch, x) => { if (ch === "z" ? M[y][x] === null : ch !== ".") set(x, y, ch); }));
   const hat = HAT_ROWS[look.hat];
   if (hat.length) {
-    // Most hats replace the hair above the brim; cat ears and the party hat perch on top of it.
+    // Most hats replace hair above the brim; ears, bows, and party hats perch on top.
     if (!PERCHED_HATS.includes(look.hat)) {
       for (let y = 0; y < hat.length - 1; y++) for (let x = 0; x < W; x++) if (M[y][x] && "hHkwWzv".includes(M[y][x]!)) set(x, y, null);
     }
@@ -504,34 +644,27 @@ export function materialMap(look: Look, mood: CharMood = "fresh", frame = 0, bli
     if (ch !== "." && is(x, FACIAL_Y + i, "s")) set(x, FACIAL_Y + i, ch);
   }));
 
-  // face
-  const upset = mood !== "fresh";
-  if (mood === "fresh") {
-    if (!blink) { set(5, 8, "e"); set(10, 8, "e"); }
-    set(4, 9, "p"); set(11, 9, "p");
-    set(7, 10, "m"); set(8, 10, "m");
-  } else if (mood === "pooped") {
-    set(4, 6, "e"); set(5, 7, "e"); set(11, 6, "e"); set(10, 7, "e");
-    set(5, 8, "e"); set(10, 8, "e");
-    set(4, 9, "x"); set(11, 9, "x");
-    set(7, 10, "e"); set(8, 10, "e"); set(6, 11, "e"); set(9, 11, "e");
+  // The emo fringe covers the left eye and brow, including during blinks.
+  const setFace = (x: number, y: number, key: string) => {
+    if (look.hair === "Short emo" && M[y][x] && "hHkwWzv".includes(M[y][x]!)) return;
+    set(x, y, key);
+  };
+  // Original expressions. Healthy states share the small pink mouth.
+  if (!blink) { setFace(5, 8, "e"); setFace(10, 8, "e"); }
+  if (expr.face === "frown") {
+    setFace(4, 6, "e"); setFace(5, 7, "e"); setFace(11, 6, "e"); setFace(10, 7, "e");
+    setFace(4, 9, "x"); setFace(11, 9, "x");
+    setFace(7, 10, "e"); setFace(8, 10, "e"); setFace(6, 11, "e"); setFace(9, 11, "e");
+  } else if (expr.face === "flat") {
+    setFace(4, 7, "e"); setFace(11, 7, "e");
+    setFace(7, 10, "m"); setFace(8, 10, "m"); setFace(7, 11, "m"); setFace(8, 11, "m");
   } else {
-    set(4, 7, "e"); set(11, 7, "e");
-    if (!blink) { set(5, 8, "e"); set(10, 8, "e"); }
-    if (mood === "hungry") { set(7, 10, "m"); set(8, 10, "m"); set(7, 11, "m"); set(8, 11, "m"); }
-    else { set(7, 10, "e"); set(8, 10, "e"); }
+    setFace(4, 9, "p"); setFace(11, 9, "p");
+    setFace(7, 10, "m"); setFace(8, 10, "m");
   }
 
-  // shaking fists when pooped (every other frame)
-  if (mood === "pooped" && frame % 2 === 0) {
-    for (let y = 15; y <= 18; y++) for (const x of [1, 2, 13, 14]) set(x, y, null);
-    const sleeve = of === "Tank" ? "A" : "a";
-    for (const [x, y] of [[2, 14], [1, 13], [1, 12], [13, 14], [14, 13], [14, 12]] as const) set(x, y, sleeve);
-    for (const [x, y] of [[0, 10], [1, 10], [0, 11], [1, 11], [14, 10], [15, 10], [14, 11], [15, 11]] as const) set(x, y, "A");
-  }
-
-  // mud spots when stinky or worse
-  if (upset) {
+  // mud spots when Clean is low
+  if (expr.muddy) {
     for (const [x, y, k] of [[6, 15, "u"], [7, 16, "U"], [10, 17, "u"], [11, 16, "U"], [5, 20, "u"], [10, 21, "u"], [4, 23, "u"], [11, 22, "u"], [3, 9, "u"], [12, 10, "u"]] as const) {
       if (M[y][x] && !"eHmpx".includes(M[y][x]!)) set(x, y, k);
     }
@@ -540,13 +673,14 @@ export function materialMap(look: Look, mood: CharMood = "fresh", frame = 0, bli
 }
 
 export function character(look: Look, opts: CharOpts = {}): Grid {
-  const { mood = "fresh", frame = 0, blink = false } = opts;
-  const K = materialMap(look, opts.tomatoed && mood === "fresh" ? "stinky" : mood, frame, blink);
+  const { face = "smile", muddy = false, blink = false } = opts;
+  const K = materialMap(look, { face, muddy }, blink);
   const top = look.top, hair = look.hairColor, skin = look.skin;
-  const oc = OUTFIT_COLORS[look.outfit];
+  const shoeC = getShoeColor(look);
   const sleeve = mix(top, loOf(top), 0.55);
-  const hatC = look.hat === "Cat ears" ? hair : HAT_COLORS[look.hat] ?? top;
-  const hatBand = look.hat === "Cap" ? loOf(loOf(top)) : look.hat === "Beanie" ? mix(top, "#ffffff", 0.45) : loOf(hatC);
+  const hatC = getHatColor(look);
+  const bottomC = getBottomColor(look);
+  const hatBand = look.hat === "Cap" ? loOf(loOf(hatC)) : look.hat === "Beanie" ? mix(hatC, "#ffffff", 0.45) : loOf(hatC);
   const stripeC = lum(top) > 205 ? mix(top, "#764554", 0.42) : mix(top, "#fff5e8", 0.72);
   const skinRamp = { mid: skin, lo: skinLo(skin) };
   const ramps: Record<string, Ramp> = {
@@ -559,9 +693,9 @@ export function character(look: Look, opts: CharOpts = {}): Grid {
     t: { mid: top, lo: loOf(top), band: 2, under: "sABgy" },
     a: { mid: sleeve, lo: loOf(sleeve) },
     i: { mid: "#fbf3e6", lo: "#e8dccd", under: "s" },
-    d: { mid: top, lo: loOf(top), band: 2 },
-    j: { mid: oc.pants, lo: loOf(oc.pants), under: "tidb" },
-    f: { mid: oc.shoes, lo: oc.shoes === "#ffffff" ? "#dcd7ea" : loOf(oc.shoes) },
+    d: { mid: bottomC, lo: loOf(bottomC), band: 2 },
+    j: { mid: bottomC, lo: loOf(bottomC), under: "tidb" },
+    f: look.shoes === false ? skinRamp : { mid: shoeC, lo: shoeC === "#ffffff" ? "#dcd7ea" : loOf(shoeC) },
     b: { mid: "#8fd0c4", lo: "#72b8ab" }, B: { mid: "#f0c27a", lo: "#d9a75e" },
     q: { mid: hatC, lo: loOf(hatC) }, r: hatBand,
     Q: mix(hatC, "#ffffff", 0.38), o: "#ffffff", P: mix(hatC, "#ffb9b7", 0.6),

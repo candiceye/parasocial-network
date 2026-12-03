@@ -33,11 +33,17 @@ export function makeRing(ids: string[], lastWeek: Pair[] = [], rng: () => number
 
 /** True when pairs form exactly one cycle covering every id once as caretaker and once as ward. */
 export function isSingleCycle(ids: string[], pairs: Pair[]): boolean {
-  if (pairs.length !== ids.length) return false;
+  if (new Set(ids).size !== ids.length || pairs.length !== ids.length) return false;
+  if (!ids.length) return true;
+  const members = new Set(ids);
+  if (pairs.some(p => !members.has(p.caretaker) || !members.has(p.ward))) return false;
   const next = new Map(pairs.map(p => [p.caretaker, p.ward]));
   if (next.size !== ids.length || new Set(pairs.map(p => p.ward)).size !== ids.length) return false;
-  if (!ids.every(id => next.has(id))) return false;
-  let cur = ids[0], steps = 0;
-  do { cur = next.get(cur)!; steps++; } while (cur !== ids[0] && steps <= ids.length);
-  return steps === ids.length;
+  const visited = new Set<string>();
+  let current = ids[0];
+  while (!visited.has(current)) {
+    visited.add(current);
+    current = next.get(current)!;
+  }
+  return current === ids[0] && visited.size === ids.length;
 }

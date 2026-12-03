@@ -17,6 +17,8 @@ pixel characters by doing daily habits. Read `SPEC.md` before changing behavior.
    - No anti-aliasing, partial alpha, gradients, shadows, opacity, blur,
      transforms or border-radius on pixel art. Round corners by leaving
      corner cells empty. Polygons are rasterized by testing each cell center.
+   - Exception requested by Candice: bottom inventory items use subtle soft CSS
+     drop shadows for separation from the town. Keep the sprites themselves crisp.
    - Time-of-day tinting recolors whole cells; never blend inside a cell.
    - Keep an automated check (dev-only overlay or test) that every canvas has
      integer scale, alpha 0 or 255 only, and only palette colors.
@@ -24,9 +26,16 @@ pixel characters by doing daily habits. Read `SPEC.md` before changing behavior.
    no outlines, shapes separated by color only, soft pastel palette, tiny dot
    face, pastel shine band on hair. Candice rejected dark outlines and 2x3 eyes
    with white highlight dots.
-3. **UI type is Inter. No serif fonts anywhere.** Headings may be pixel text
-   drawn on the art grid. UI is game-y: hard 3px borders, hard offset shadows
+3. **UI type is the pixel font ("PN Pixel", built from the town-name glyphs by
+   `scripts/build-pixel-font.py` into `src/assets/pn-pixel.woff`). Map name and status tags also use PN Pixel. No serif fonts anywhere.** Use font sizes that are
+   multiples of 4px (8, 12, 16, 24, 32). Headings may be pixel text drawn on the art grid. UI is game-y: hard 3px borders, hard offset shadows
    (no blur), saturated but calm colors. Not "warm paper".
+   - Use `src/ui/CloseButton.tsx` for dismiss controls everywhere, including
+     onboarding, sheets, mini dialogs, and notices. It matches the compact
+     character-card X. The closet uses a pixel Back arrow in the same frame instead
+     of an X. Keep Back navigation and confirmation actions distinct.
+   - Use `useModalStack` for every modal, including portal dialogs. Each stacked
+     modal extends 4px beyond each side of the dialog below, within screen edges.
 4. **Copy:** casual and direct. No em dashes or en dashes in UI text.
    Notifications are plain statements, not in a character's voice.
    Use the person's pronouns when set, otherwise their name. Never guess.

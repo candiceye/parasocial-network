@@ -1,37 +1,48 @@
+import type { MeterAlert } from "./health.js";
+
 /* Notification copy. Plain statements, never in a character's voice.
    Uses the ward's pronouns when set, otherwise repeats their name. */
 export type Pronouns = "he" | "she" | "they" | null;
 
 export const PRONOUN_OPTIONS: { value: Exclude<Pronouns, null>; label: string }[] = [
-  { value: "he", label: "he/him/his" },
-  { value: "she", label: "she/her/hers" },
-  { value: "they", label: "they/them/theirs" },
+  { value: "he", label: "he/him" },
+  { value: "she", label: "she/her" },
+  { value: "they", label: "they/them" },
 ];
 
 export function objectRef(name: string, pronouns: Pronouns): string {
   return pronouns === "he" ? "him" : pronouns === "she" ? "her" : pronouns === "they" ? "them" : name;
 }
 
-export function barForGroup(level: number, name: string): string {
-  return level >= 3 ? `${name} pooped.` : level === 2 ? `${name} is hungry.` : `${name} is stinky.`;
+/** "Derek is hungry." Plain statements for the whole group. */
+export function alertForGroup(a: MeterAlert, name: string): string {
+  return a.meter === "fed" ? `${name} is ${a.level === 0 ? "starving" : "hungry"}.` : a.level === 0 ? `${name} pooped.` : `${name} is stinky.`;
 }
 
-export function barForWard(level: number): string {
-  return level >= 3 ? "You pooped." : level === 2 ? "You're hungry." : "You're stinky.";
+/** One message for the rest of the town when several friends had alerts this morning.
+    A single alert reads exactly like alertForGroup. */
+export function groupDigest(items: { alert: MeterAlert; name: string }[]): string {
+  if (items.length === 1) return alertForGroup(items[0].alert, items[0].name);
+  const names = [...new Set(items.map(i => i.name))];
+  if (names.length === 1) return `${names[0]} needs some care.`;
+  const list = names.length <= 3 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : `${names.slice(0, 2).join(", ")} and ${names.length - 2} others`;
+  return `${list} need some care.`;
 }
 
-export function barForCaretaker(level: number, name: string, pronouns: Pronouns, self = false): string {
-  if (self) {
-    return level >= 3 ? "You pooped. Please clean up after yourself."
-      : level === 2 ? "You're hungry. Please feed yourself." : "You're stinky. Please clean yourself up.";
-  }
+/** The ward's own version. */
+export function alertForWard(a: MeterAlert): string {
+  return a.meter === "fed" ? `You're ${a.level === 0 ? "starving" : "hungry"}.` : a.level === 0 ? "You pooped." : "You're stinky.";
+}
+
+/** The caretaker's version says what to do about it. */
+export function alertForCaretaker(a: MeterAlert, name: string, pronouns: Pronouns, self = false): string {
+  if (self) return `${alertForWard(a)} Please ${a.meter === "fed" ? "feed" : "clean"} yourself${a.meter === "fed" ? "" : " up"}.`;
   const o = objectRef(name, pronouns);
-  return level >= 3 ? `${name} pooped. Please clean up after ${o}.`
-    : level === 2 ? `${name} is hungry. Please feed ${o}.` : `${name} is stinky. Please clean ${o} up.`;
+  return `${alertForGroup(a, name)} Please ${a.meter === "fed" ? `feed ${o}` : `clean ${o} up`}.`;
 }
 
 export function nudgeText(wardName: string, self: boolean): string {
-  return self ? "You haven't logged a habit today. Any one counts." : `You haven't logged a habit today. Any one keeps ${wardName} fresh.`;
+  return self ? "You haven't logged a habit today. Any one counts." : `You haven't logged a habit today. Any one helps ${wardName}.`;
 }
 export const REVIEW_TEXT = "Review your habits for next week.";
 export function revealText(wardName: string, self: boolean): string {

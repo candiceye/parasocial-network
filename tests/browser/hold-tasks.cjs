@@ -1,0 +1,115 @@
+const assert = require('node:assert/strict');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || '/Users/candiceye/.npm/_npx/705bc6b22212b352/node_modules/playwright');
+(async () => {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto((process.env.TEST_BASE_URL || 'http://localhost:5206') + '/tests/browser/hold-tasks.html?phase=afternoon');
+  const task = () => page.getByRole('button', { name: 'Tea, hold to complete task', exact: true });
+  const stats = () => page.evaluate(() => window.holdTaskFixture);
+  await task().waitFor();
+  assert.equal(await page.locator('.member-day-details [aria-label="not done"], .member-day-details [aria-label="done"]').count(), 0);
+  await task().click();
+  await page.waitForTimeout(1100);
+  assert.equal((await stats()).checks, 0, 'tap never checks a task');
+  await task().focus();
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(100);
+  await page.keyboard.up('Space');
+  await page.waitForTimeout(1050);
+  assert.equal((await stats()).checks, 0, 'early keyboard release cancels');
+  async function press() {
+    await task().scrollIntoViewIfNeeded();
+    const b = await task().boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    return b;
+  }
+  await press();
+  await page.waitForTimeout(480);
+  assert.equal(await task().getAttribute('data-holding'), 'true');
+  const width = await task().locator('.member-task-fill').evaluate(el => parseInt(el.style.width));
+  assert.ok(width > 30 && width < 85, 'hold visibly fills the row');
+  await page.screenshot({ path: 'screenshots/task-hold-progress.png' });
+  await page.mouse.up();
+  assert.equal((await stats()).vibrations.at(-1), 0, 'release stops haptics');
+  const b = await press();
+  await page.mouse.move(b.x + b.width + 12, b.y + b.height / 2);
+  await page.waitForTimeout(1100);
+  await page.mouse.up();
+  assert.equal((await stats()).checks, 0, 'drag outside cancels');
+  assert.ok(await page.getByRole('dialog', { name: "Bob's building" }).count(), 'task drag does not swipe residents');
+  for (const event of ['pointercancel', 'blur', 'hidden']) {
+    await press();
+    if (event === 'pointercancel') await task().dispatchEvent('pointercancel');
+    if (event === 'blur') await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    if (event === 'hidden') await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      delete document.hidden;
+    });
+    await page.waitForTimeout(1050);
+    await page.mouse.up();
+    assert.equal((await stats()).checks, 0, event + ' cancels');
+    assert.equal((await stats()).vibrations.at(-1), 0);
+  }
+  await press();
+  await page.waitForTimeout(1600);
+  await page.mouse.up();
+  assert.equal((await stats()).checks, 1, 'long hold submits exactly once');
+  await page.getByRole('button', { name: 'Undo Tea', exact: true }).click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  assert.equal((await stats()).undos, 0, 'cancel preserves completion');
+  await page.getByRole('button', { name: 'Undo Tea', exact: true }).click();
+  await page.getByRole('button', { name: 'Yes, undo', exact: true }).click();
+  await task().waitFor();
+  assert.equal((await stats()).undos, 1, 'existing undo confirmation works');
+  for (const key of ['Space', 'Enter']) {
+    const label = key === 'Space' ? 'Tea' : 'Move 20 min';
+    const button = page.getByRole('button', { name: label + ', hold to complete task', exact: true });
+    await button.focus(); await page.keyboard.down(key); await page.waitForTimeout(1400); await page.keyboard.up(key);
+  }
+  assert.equal((await stats()).checks, 3, 'Space and Enter both hold to complete');
+  await page.screenshot({ path: 'screenshots/task-hold-idle.png' });
+  await page.getByRole('button', { name: 'Monday', exact: true }).click();
+  await page.waitForSelector('.member-day-habits');
+  assert.equal(await page.locator('.member-day-details button').count(), 0, 'history is read only');
+  await page.getByRole('button', { name: 'Next person', exact: true }).click();
+  await page.waitForSelector('.member-day-habits');
+  assert.equal(await page.locator('.member-day-details button').count(), 0, 'other caretaker tasks are read only');
+  await page.screenshot({ path: 'screenshots/task-hold-readonly.png' });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.evaluate(() => document.documentElement.dataset.phase = 'night');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await page.screenshot({ path: 'screenshots/task-hold-night-small.png' });
+  // Touch events use the same guarded pointer path; early release and browser scroll cancellation must cancel.
+  const touch = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await touch.goto((process.env.TEST_BASE_URL || 'http://localhost:5206') + '/tests/browser/hold-tasks.html');
+  const touchTask = touch.getByRole('button', { name: 'Tea, hold to complete task', exact: true });
+  await touchTask.waitFor();
+  const session = await touch.context().newCDPSession(touch);
+  const bounds = await touchTask.boundingBox();
+  const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+  const startTouch = () => session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+  await startTouch();
+  await touch.waitForTimeout(100);
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await touch.waitForTimeout(1050);
+  assert.equal(await touch.evaluate(() => window.holdTaskFixture.checks), 0, 'quick touch does not check');
+  await startTouch();
+  await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: point.x, y: point.y - 35 }] });
+  await session.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+  await touch.waitForTimeout(1050);
+  assert.equal(await touch.evaluate(() => window.holdTaskFixture.checks), 0, 'touch scrolling cancels');
+  // An unsupported vibration API must never prevent the task from completing.
+  await touch.evaluate(() => Object.defineProperty(navigator, 'vibrate', { configurable: true, value: undefined }));
+  await startTouch();
+  await touch.waitForTimeout(1300);
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  assert.equal(await touch.evaluate(() => window.holdTaskFixture.checks), 1, 'touch works without haptics support');
+  await touch.close();
+  assert.deepEqual(errors, []);
+  console.log('PASS: tap/hold, progress, pointer cancellation, blur/visibility, haptics stop, swipe isolation, duplicate prevention, Space/Enter, undo, read-only history/other users, mobile/night layout.');
+  await browser.close();
+})().catch(error => { console.error(error); process.exit(1); });

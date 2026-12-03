@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { DOLLAR_BILL } from "../pixel/icons";
 
 export function BillShower() {
@@ -47,5 +48,6 @@ export function BillShower() {
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
   }, []);
-  return <canvas ref={ref} className="px bill-shower" aria-hidden="true" />;
+  // Mount above all sheets, outside their scrolling/clipping containers.
+  return createPortal(<canvas ref={ref} className="px bill-shower" aria-hidden="true" />, document.querySelector(".app") ?? document.body);
 }

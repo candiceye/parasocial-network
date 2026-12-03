@@ -4,6 +4,9 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { env, fail, rolloverAll, runNotifications } from "./_lib/server.js";
 import { timingSafeEqual } from "node:crypto";
 
+// A full town of 12 can mean dozens of pushes in one run (they are sent one by one).
+export const config = { maxDuration: 60 };
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const got = Buffer.from(String(req.headers.authorization || ""));
   const want = Buffer.from(`Bearer ${env("CRON_SECRET")}`);

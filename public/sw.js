@@ -8,8 +8,8 @@ self.addEventListener("push", event => {
   const title = data.title || "Parasocial Network";
   event.waitUntil(self.registration.showNotification(title, {
     body: data.body || "",
-    icon: "/icons/icon-192.png",
-    badge: "/icons/badge-96.png",
+    icon: "/icons/icon-192.png?v=beanie3",
+    badge: "/icons/badge-96.png?v=beanie3",
     tag: data.tag || undefined,
     data: { url: data.url || "/" },
   }));

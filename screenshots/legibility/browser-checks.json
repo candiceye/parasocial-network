@@ -1,0 +1,920 @@
+[
+  {
+    "phase": "day",
+    "key": "home",
+    "count": 17,
+    "fail": [],
+    "overflow": [
+      {
+        "bg": [
+          255,
+          250,
+          240
+        ],
+        "disabled": false,
+        "fg": "rgb(43, 37, 64)",
+        "outside": true,
+        "ratio": 14,
+        "size": 12,
+        "tag": "n ",
+        "text": "Rowan"
+      },
+      {
+        "bg": [
+          246,
+          215,
+          122
+        ],
+        "disabled": false,
+        "fg": "rgb(43, 37, 64)",
+        "outside": true,
+        "ratio": 10.35,
+        "size": 12,
+        "tag": "st meh",
+        "text": "Hungry"
+      },
+      {
+        "bg": [
+          255,
+          250,
+          240
+        ],
+        "disabled": false,
+        "fg": "rgb(43, 37, 64)",
+        "outside": true,
+        "ratio": 14,
+        "size": 12,
+        "tag": "n ",
+        "text": "Dan"
+      },
+      {
+        "bg": [
+          228,
+          224,
+          240
+        ],
+        "disabled": false,
+        "fg": "rgb(43, 37, 64)",
+        "outside": true,
+        "ratio": 11.25,
+        "size": 12,
+        "tag": "st wait",
+        "text": "Monday"
+      }
+    ],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      }
+    ]
+  },
+  {
+    "phase": "day",
+    "key": "member",
+    "count": 28,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      },
+      {
+        "class": "member-scroll",
+        "client": 324,
+        "scroll": 324
+      }
+    ]
+  },
+  {
+    "phase": "day",
+    "key": "habits",
+    "count": 11,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      }
+    ]
+  },
+  {
+    "phase": "day",
+    "key": "shop",
+    "count": 8,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      }
+    ]
+  },
+  {
+    "phase": "day",
+    "key": "inventory",
+    "count": 3,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      }
+    ]
+  },
+  {
+    "phase": "day",
+    "key": "balance",
+    "count": 1,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      }
+    ]
+  },
+  {
+    "phase": "day",
+    "key": "history",
+    "count": 5,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      }
+    ]
+  },
+  {
+    "phase": "day",
+    "key": "settings",
+    "count": 13,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      },
+      {
+        "class": "screen follow-time",
+        "client": 844,
+        "scroll": 844
+      }
+    ]
+  },
+  {
+    "phase": "day",
+    "key": "customizer",
+    "count": 43,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      },
+      {
+        "class": "screen follow-time",
+        "client": 844,
+        "scroll": 844
+      },
+      {
+        "class": "screen customizer follow-time",
+        "client": 844,
+        "scroll": 1113
+      }
+    ]
+  },
+  {
+    "phase": "day",
+    "key": "auth-setup",
+    "count": 10,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      },
+      {
+        "class": "screen follow-time",
+        "client": 844,
+        "scroll": 844
+      }
+    ]
+  },
+  {
+    "phase": "day",
+    "key": "habits-setup",
+    "count": 15,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      },
+      {
+        "class": "screen follow-time",
+        "client": 844,
+        "scroll": 844
+      }
+    ]
+  },
+  {
+    "phase": "night",
+    "key": "home",
+    "count": 17,
+    "fail": [],
+    "overflow": [
+      {
+        "bg": [
+          255,
+          250,
+          240
+        ],
+        "disabled": false,
+        "fg": "rgb(43, 37, 64)",
+        "outside": true,
+        "ratio": 14,
+        "size": 12,
+        "tag": "n ",
+        "text": "Rowan"
+      },
+      {
+        "bg": [
+          246,
+          215,
+          122
+        ],
+        "disabled": false,
+        "fg": "rgb(43, 37, 64)",
+        "outside": true,
+        "ratio": 10.35,
+        "size": 12,
+        "tag": "st meh",
+        "text": "Hungry"
+      },
+      {
+        "bg": [
+          255,
+          250,
+          240
+        ],
+        "disabled": false,
+        "fg": "rgb(43, 37, 64)",
+        "outside": true,
+        "ratio": 14,
+        "size": 12,
+        "tag": "n ",
+        "text": "Dan"
+      },
+      {
+        "bg": [
+          228,
+          224,
+          240
+        ],
+        "disabled": false,
+        "fg": "rgb(43, 37, 64)",
+        "outside": true,
+        "ratio": 11.25,
+        "size": 12,
+        "tag": "st wait",
+        "text": "Monday"
+      }
+    ],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      }
+    ]
+  },
+  {
+    "phase": "night",
+    "key": "member",
+    "count": 28,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      },
+      {
+        "class": "member-scroll",
+        "client": 324,
+        "scroll": 324
+      }
+    ]
+  },
+  {
+    "phase": "night",
+    "key": "habits",
+    "count": 11,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      }
+    ]
+  },
+  {
+    "phase": "night",
+    "key": "shop",
+    "count": 8,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      }
+    ]
+  },
+  {
+    "phase": "night",
+    "key": "inventory",
+    "count": 3,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      }
+    ]
+  },
+  {
+    "phase": "night",
+    "key": "balance",
+    "count": 1,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      }
+    ]
+  },
+  {
+    "phase": "night",
+    "key": "history",
+    "count": 5,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      }
+    ]
+  },
+  {
+    "phase": "night",
+    "key": "settings",
+    "count": 13,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      },
+      {
+        "class": "screen follow-time",
+        "client": 844,
+        "scroll": 844
+      }
+    ]
+  },
+  {
+    "phase": "night",
+    "key": "customizer",
+    "count": 43,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      },
+      {
+        "class": "screen follow-time",
+        "client": 844,
+        "scroll": 844
+      },
+      {
+        "class": "screen customizer follow-time",
+        "client": 844,
+        "scroll": 1113
+      }
+    ]
+  },
+  {
+    "phase": "night",
+    "key": "auth-setup",
+    "count": 10,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      },
+      {
+        "class": "screen follow-time",
+        "client": 844,
+        "scroll": 844
+      }
+    ]
+  },
+  {
+    "phase": "night",
+    "key": "habits-setup",
+    "count": 15,
+    "fail": [],
+    "overflow": [],
+    "scroll": [
+      {
+        "class": "app",
+        "client": 844,
+        "scroll": 844
+      },
+      {
+        "class": "screen follow-time",
+        "client": 844,
+        "scroll": 844
+      }
+    ]
+  },
+  {
+    "key": "day-not-your-ward",
+    "count": 28,
+    "fail": [],
+    "overflow": [],
+    "phase": "day",
+    "scroll": [
+      {
+        "class": "app",
+        "client": 640,
+        "scroll": 640
+      },
+      {
+        "class": "member-scroll",
+        "client": 339,
+        "scroll": 339
+      }
+    ]
+  },
+  {
+    "key": "dayDevice",
+    "count": 10,
+    "fail": [],
+    "overflow": [],
+    "phase": "day",
+    "scroll": [
+      {
+        "class": "app",
+        "client": 640,
+        "scroll": 640
+      },
+      {
+        "class": "screen follow-time",
+        "client": 640,
+        "scroll": 640
+      }
+    ]
+  },
+  {
+    "key": "dayTown",
+    "count": 10,
+    "fail": [],
+    "overflow": [],
+    "phase": "day",
+    "scroll": [
+      {
+        "class": "app",
+        "client": 640,
+        "scroll": 640
+      },
+      {
+        "class": "screen follow-time",
+        "client": 640,
+        "scroll": 640
+      }
+    ]
+  },
+  {
+    "key": "daysign-in",
+    "count": 6,
+    "fail": [],
+    "overflow": [],
+    "phase": "day",
+    "scroll": [
+      {
+        "class": "app",
+        "client": 640,
+        "scroll": 640
+      },
+      {
+        "class": "screen follow-time",
+        "client": 640,
+        "scroll": 640
+      }
+    ]
+  },
+  {
+    "key": "night-not-your-ward",
+    "count": 28,
+    "fail": [],
+    "overflow": [],
+    "phase": "night",
+    "scroll": [
+      {
+        "class": "app",
+        "client": 640,
+        "scroll": 640
+      },
+      {
+        "class": "member-scroll",
+        "client": 339,
+        "scroll": 339
+      }
+    ]
+  },
+  {
+    "key": "nightDevice",
+    "count": 10,
+    "fail": [],
+    "overflow": [],
+    "phase": "night",
+    "scroll": [
+      {
+        "class": "app",
+        "client": 640,
+        "scroll": 640
+      },
+      {
+        "class": "screen follow-time",
+        "client": 640,
+        "scroll": 640
+      }
+    ]
+  },
+  {
+    "key": "nightTown",
+    "count": 10,
+    "fail": [],
+    "overflow": [],
+    "phase": "night",
+    "scroll": [
+      {
+        "class": "app",
+        "client": 640,
+        "scroll": 640
+      },
+      {
+        "class": "screen follow-time",
+        "client": 640,
+        "scroll": 640
+      }
+    ]
+  },
+  {
+    "key": "nightsign-in",
+    "count": 6,
+    "fail": [],
+    "overflow": [],
+    "phase": "night",
+    "scroll": [
+      {
+        "class": "app",
+        "client": 640,
+        "scroll": 640
+      },
+      {
+        "class": "screen follow-time",
+        "client": 640,
+        "scroll": 640
+      }
+    ]
+  },
+  {
+    "key": "320daycustomizer",
+    "count": 36,
+    "fail": [],
+    "overflow": [],
+    "phase": "day",
+    "scroll": [
+      {
+        "class": "app",
+        "client": 640,
+        "scroll": 640
+      },
+      {
+        "class": "screen follow-time",
+        "client": 640,
+        "scroll": 640
+      },
+      {
+        "class": "screen customizer follow-time",
+        "client": 640,
+        "scroll": 937
+      }
+    ]
+  },
+  {
+    "key": "320nightcustomizer",
+    "count": 36,
+    "fail": [],
+    "overflow": [],
+    "phase": "night",
+    "scroll": [
+      {
+        "class": "app",
+        "client": 640,
+        "scroll": 640
+      },
+      {
+        "class": "screen follow-time",
+        "client": 640,
+        "scroll": 640
+      },
+      {
+        "class": "screen customizer follow-time",
+        "client": 640,
+        "scroll": 937
+      }
+    ]
+  },
+  {
+    "key": "day320-home",
+    "count": 17,
+    "fail": [],
+    "overflow": [
+      {
+        "bg": [
+          255,
+          250,
+          240
+        ],
+        "disabled": false,
+        "fg": "rgb(43, 37, 64)",
+        "outside": true,
+        "ratio": 14,
+        "size": 12,
+        "tag": "n ",
+        "text": "Mira (you)"
+      },
+      {
+        "bg": [
+          255,
+          250,
+          240
+        ],
+        "disabled": false,
+        "fg": "rgb(43, 37, 64)",
+        "outside": true,
+        "ratio": 14,
+        "size": 12,
+        "tag": "n ",
+        "text": "Rowan"
+      },
+      {
+        "bg": [
+          246,
+          215,
+          122
+        ],
+        "disabled": false,
+        "fg": "rgb(43, 37, 64)",
+        "outside": true,
+        "ratio": 10.35,
+        "size": 12,
+        "tag": "st meh",
+        "text": "Hungry"
+      },
+      {
+        "bg": [
+          255,
+          250,
+          240
+        ],
+        "disabled": false,
+        "fg": "rgb(43, 37, 64)",
+        "outside": true,
+        "ratio": 14,
+        "size": 12,
+        "tag": "n ",
+        "text": "Dan"
+      },
+      {
+        "bg": [
+          228,
+          224,
+          240
+        ],
+        "disabled": false,
+        "fg": "rgb(43, 37, 64)",
+        "outside": true,
+        "ratio": 11.25,
+        "size": 12,
+        "tag": "st wait",
+        "text": "Monday"
+      }
+    ],
+    "phase": "day",
+    "scroll": [
+      {
+        "class": "app",
+        "client": 640,
+        "scroll": 640
+      }
+    ]
+  },
+  {
+    "key": "day320-your-ward",
+    "count": 28,
+    "fail": [],
+    "overflow": [],
+    "phase": "day",
+    "scroll": [
+      {
+        "class": "app",
+        "client": 640,
+        "scroll": 640
+      },
+      {
+        "class": "member-scroll",
+        "client": 339,
+        "scroll": 339
+      }
+    ]
+  },
+  {
+    "key": "day320-habits",
+    "count": 11,
+    "fail": [],
+    "overflow": [],
+    "phase": "day",
+    "scroll": [
+      {
+        "class": "app",
+        "client": 640,
+        "scroll": 640
+      }
+    ]
+  },
+  {
+    "key": "night320-home",
+    "count": 17,
+    "fail": [],
+    "overflow": [
+      {
+        "bg": [
+          255,
+          250,
+          240
+        ],
+        "disabled": false,
+        "fg": "rgb(43, 37, 64)",
+        "outside": true,
+        "ratio": 14,
+        "size": 12,
+        "tag": "n ",
+        "text": "Mira (you)"
+      },
+      {
+        "bg": [
+          255,
+          250,
+          240
+        ],
+        "disabled": false,
+        "fg": "rgb(43, 37, 64)",
+        "outside": true,
+        "ratio": 14,
+        "size": 12,
+        "tag": "n ",
+        "text": "Rowan"
+      },
+      {
+        "bg": [
+          246,
+          215,
+          122
+        ],
+        "disabled": false,
+        "fg": "rgb(43, 37, 64)",
+        "outside": true,
+        "ratio": 10.35,
+        "size": 12,
+        "tag": "st meh",
+        "text": "Hungry"
+      },
+      {
+        "bg": [
+          255,
+          250,
+          240
+        ],
+        "disabled": false,
+        "fg": "rgb(43, 37, 64)",
+        "outside": true,
+        "ratio": 14,
+        "size": 12,
+        "tag": "n ",
+        "text": "Dan"
+      },
+      {
+        "bg": [
+          228,
+          224,
+          240
+        ],
+        "disabled": false,
+        "fg": "rgb(43, 37, 64)",
+        "outside": true,
+        "ratio": 11.25,
+        "size": 12,
+        "tag": "st wait",
+        "text": "Monday"
+      }
+    ],
+    "phase": "night",
+    "scroll": [
+      {
+        "class": "app",
+        "client": 640,
+        "scroll": 640
+      }
+    ]
+  },
+  {
+    "key": "night320-your-ward",
+    "count": 28,
+    "fail": [],
+    "overflow": [],
+    "phase": "night",
+    "scroll": [
+      {
+        "class": "app",
+        "client": 640,
+        "scroll": 640
+      },
+      {
+        "class": "member-scroll",
+        "client": 339,
+        "scroll": 339
+      }
+    ]
+  },
+  {
+    "key": "night320-habits",
+    "count": 11,
+    "fail": [],
+    "overflow": [],
+    "phase": "night",
+    "scroll": [
+      {
+        "class": "app",
+        "client": 640,
+        "scroll": 640
+      }
+    ]
+  }
+]

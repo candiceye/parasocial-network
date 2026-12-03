@@ -36,7 +36,7 @@ function note(bus: GainNode, wave: Wave, midi: number, t: number, dur: number, v
 }
 
 /* ---------------- Sound effects ---------------- */
-export type Sfx = "tap" | "check" | "undo" | "coin" | "sparkle" | "stinky" | "fanfare";
+export type Sfx = "tap" | "check" | "undo" | "coin" | "cash" | "sparkle" | "stinky" | "fanfare";
 
 export function sfx(name: Sfx) {
   if (!prefs.sound || !ensure() || !unlocked) return;
@@ -47,6 +47,13 @@ export function sfx(name: Sfx) {
     case "check": [72, 76, 79, 84].forEach((m, i) => note(S, "square", m, t + i * 0.055, 0.09, 0.6)); break;
     case "undo": [79, 72].forEach((m, i) => note(S, "square", m, t + i * 0.07, 0.09, 0.5)); break;
     case "coin": note(S, "square", 81, t, 0.06, 0.6); note(S, "triangle", 88, t + 0.06, 0.22, 0.9); note(S, "square", 93, t + 0.09, 0.18, 0.35); break;
+    case "cash":
+      // A short register clack followed by a bright, ringing two-note ching.
+      note(S, "square", 55, t, 0.035, 0.45, 43);
+      note(S, "triangle", 84, t + 0.055, 0.13, 0.8);
+      note(S, "triangle", 96, t + 0.12, 0.42, 0.85);
+      note(S, "sine", 103, t + 0.12, 0.3, 0.3);
+      break;
     case "sparkle": [91, 96, 100, 103, 98, 103].forEach((m, i) => note(S, "triangle", m, t + i * 0.04, 0.08, 0.7)); break;
     case "stinky": note(S, "sawtooth", 40, t, 0.35, 0.5, 36); note(S, "square", 41, t + 0.05, 0.3, 0.25, 37); break;
     case "fanfare":
