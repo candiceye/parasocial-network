@@ -127,8 +127,8 @@ export function LogSheet({ town, habits, done, onToggled, onClose }: {
     try {
       const r = await logHabit(h.id);
       setBurst(resultLine(r));
-      if (r.changed) sfx("cash");
-      if (r.changed) setCelebration(last => ({ habit: h.id, sequence: last.sequence + 1 }));
+      if (r.changed && !r.capped) sfx("cash");
+      if (r.changed && !r.capped) setCelebration(last => ({ habit: h.id, sequence: last.sequence + 1 }));
       onToggled();
     } catch (e: any) {
       setLocalDone(previous);
@@ -174,6 +174,7 @@ export function LogSheet({ town, habits, done, onToggled, onClose }: {
 
   function resultLine(r: LogResult): { head: string; sub: string } {
     if (!r.changed) return { head: "Logged.", sub: "Already counted today." };
+    if (r.capped) return { head: "Logged.", sub: "You've earned today's max of 5 BUX from habits." };
     return { head: "+1 BUX", sub: "Buy Food or Soap in the shop. Each costs 1 BUX and restores one bar." };
   }
 
@@ -253,7 +254,8 @@ function MemberDayDetails({ member, day, townId, ownHabits, onChecked }: { townI
     try {
       const result = await logHabit(id);
       setDetails(d => d ? { ...d, habits: d.habits.map(h => h.id === id ? { ...h, done: true } : h) } : d);
-      if (result.changed) { setCelebration(n => n + 1); sfx("cash"); }
+      if (result.changed && !result.capped) { setCelebration(n => n + 1); sfx("cash"); }
+      if (result.capped) setNotice("Checked. You've earned today's max of 5 BUX from habits.");
       onChecked?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not check off this task. Try again.");

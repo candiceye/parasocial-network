@@ -98,6 +98,8 @@ friend. Motto: don't leave a zero on the board.
    Current town members may read each other's task details for this game week.
 6. **Sunday review:** on Sunday, keep / change / drop each habit, add new ones
    (2 to 5 total). Completed edits save automatically and apply Monday.
+   Mid-week, the review's This week tab can add, rename or delete a habit right away
+   (2 to 5 total, honor system: deleting a checked habit keeps its check and BUX).
    No separate lock-in button. Making no changes keeps current habits.
 7. **Monday rollover:** new ring (random single cycle; avoid last week's pairs
    when possible; 2 people look after each other; 1 person looks after
@@ -173,7 +175,7 @@ meters. The caretaker's habits look after the ward (in a solo ring, themself).
   is the first 3am boundary after the ring exists.
 - **Daily drain:** at every 3am boundary each meter drops by 1 (minimum 0).
   Monday's boundary is the reset, not a drain.
-- **Every new habit check earns 1 BUX**, including waiting room and bus stop checks.
+- **Every new habit check earns 1 BUX**, including waiting room and bus stop checks, up to 5 paid checks a day. Later checks still count but pay nothing (and undoing one is free). With the 1 BUX daily check-in, the most anyone earns in a day is 6 BUX.
   It never raises a meter automatically. Historical logs keep their original effects.
 - **Food and Soap each cost 1 BUX** and stay in the buyer's private sack until used.
   Food restores exactly 1 Fed; Soap restores exactly 1 Clean and washes off a splat.

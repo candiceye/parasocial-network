@@ -828,3 +828,15 @@ button.sack-slot:focus-visible { outline: 2px solid var(--ink); outline-offset: 
 .waiting-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .habit-add-now { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
 .habit-add-now .row { gap: 12px; align-items: center; }
+.habit-week { display: flex; flex-direction: column; gap: 0; padding: 0; }
+.habit-week-main { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 12px; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; }
+.habit-week-name { font: 700 13px var(--font); overflow-wrap: anywhere; }
+.habit-week-actions, .habit-week-note { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 0 12px 8px; }
+.habit-week-note { font: 12px var(--font); color: var(--ink-soft, inherit); opacity: .85; }
+.habit-week-actions .linkbtn, .habit-week-note .linkbtn { min-height: 36px; }
+.habit-edit-form { display: flex; flex-direction: column; gap: 10px; }
+.sheet.habit-sheet { left: 32px; right: 32px; max-width: 360px; margin-inline: auto; padding: 18px 18px 20px; gap: 14px; }
+.habit-sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.habit-sheet-head .undo-task-title { padding-top: 6px; overflow-wrap: anywhere; }
+.habit-sheet .sub2 { margin: 0; }
+.habit-edit-form { gap: 14px; }
