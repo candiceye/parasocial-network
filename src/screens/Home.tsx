@@ -384,7 +384,10 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
               {blocked ? <><p className="sub">{blocked}</p><button className="btn" onClick={closeWardCare}>Got it</button></> : <>
                 <strong className="use-item-title">Throw a tomato at {member!.name}?</strong>
                 <TomatoAction townId={walletTownId} key={member!.id} owner={me.id} target={member!.id} count={count} dollars={dollars} dirty={member!.tomatoed}
-                  blocked={tomatoBlock(member!, ward?.id)} refresh={refreshTomatoes} onCancel={closeWardCare} onThrown={closeWardCare} />
+                  blocked={tomatoBlock(member!, ward?.id)} refresh={refreshTomatoes} onCancel={closeWardCare} onThrown={id => {
+                    close();
+                    setFlight({ target: id, step: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? THROW_HIT : 0 });
+                  }} />
               </>}
             </Sheet>
           </WardCareLayer>;
