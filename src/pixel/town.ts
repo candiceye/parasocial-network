@@ -6,7 +6,7 @@ import { blank, fillPoly, put, stamp, type Grid, type Pt } from "./grid";
 import { mul, mix } from "./color";
 import { character, type Look } from "./character";
 import { applyPhase, PHASES, CAR_LIGHT } from "./phase";
-import { CONE, LAMP, POOP, SHELTER, SIGN, TALL_TREE, SHRUB, BUSH, FLOWERS } from "./props";
+import { CONE, LAMP, POOP, SHELTER, SIGN, TALL_TREE, SHRUB, BUSH, FLOWERS, TOMATO } from "./props";
 import { bodyEffects } from "./health-art";
 import { drawLady, LADIES, LADY_HEIGHTS } from "./painted-lady";
 import { drawShelter, moveInSign } from "./bus-stop";
@@ -28,6 +28,33 @@ export interface TownMember {
   status: "in" | "bus";
   health: Health | null;   // null at the bus stop: no meters
   highlight?: boolean;   // your ward this week
+  /** Stand here (tile coords) instead of at home, e.g. walking over to throw a tomato. */
+  at?: [number, number];
+  /** A tomato held at the side, or raised to throw. */
+  carry?: "hand" | "up";
+  /** One-frame walking bounce. */
+  stepUp?: boolean;
+}
+
+/** Sidewalk route between two homes: along one row, around the corner, down the other.
+    Stops a little short of the target so the thrower stands beside them. */
+export function walkRoute(fromSlot: number, toSlot: number): [number, number][] {
+  const a = slotPos(fromSlot).stand, b = slotPos(toSlot).stand;
+  const pts: [number, number][] = fromSlot % 2 === toSlot % 2 ? [a, b] : [a, [1, 1], b];
+  const [p, q] = [pts[pts.length - 2], pts[pts.length - 1]];
+  const len = Math.hypot(q[0] - p[0], q[1] - p[1]), back = Math.min(0.75, len);
+  pts[pts.length - 1] = len ? [q[0] - (q[0] - p[0]) / len * back, q[1] - (q[1] - p[1]) / len * back] : q;
+  return pts;
+}
+/** The point a fraction u (0 to 1) of the way along a route. */
+export function alongRoute(pts: [number, number][], u: number): [number, number] {
+  const segs = pts.slice(1).map((q, k) => Math.hypot(q[0] - pts[k][0], q[1] - pts[k][1]));
+  let left = Math.max(0, Math.min(1, u)) * segs.reduce((x, y) => x + y, 0);
+  for (let k = 0; k < segs.length; k++) {
+    if (left <= segs[k] || k === segs.length - 1) { const t = segs[k] ? Math.min(1, left / segs[k]) : 1; return [pts[k][0] + (pts[k + 1][0] - pts[k][0]) * t, pts[k][1] + (pts[k + 1][1] - pts[k][1]) * t]; }
+    left -= segs[k];
+  }
+  return pts[pts.length - 1];
 }
 
 export interface SlotPos { i: number; j: number; face: "i" | "j"; stand: [number, number] }
@@ -433,6 +460,8 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase, bil
       if (v2) { ci = busI - 0.05 - (q % 6) * 0.85; cj = busJ + 0.3 + Math.floor(q / 6) * 0.75; }
       else { ci = busI - (q % 6) * 0.55; cj = busJ + 0.15 + Math.floor(q / 6) * 0.6; }
       d = ci + cj + 0.2;
+    } else if (m.at) {
+      [ci, cj] = m.at; d = ci + cj + 0.15;
     } else {
       [ci, cj] = slotPos(m.slot).stand; d = ci + cj + 0.1;
     }
@@ -440,7 +469,7 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase, bil
     const app = appearance(m.status === "in" ? m.health : null);
     const ph = m.slot * 5;
     const content = (app.dirt === "none" || app.dirt === "sparkle") && app.face !== "flat" && app.face !== "frown";
-    const dy = content && (frame + ph) % 14 < 2 ? -1 : 0;
+    const dy = m.at ? (m.stepUp ? -1 : 0) : content && (frame + ph) % 14 < 2 ? -1 : 0;
     const blink = (frame + m.slot * 7) % 19 === 0;
     anchors[m.id] = { x: c[0], y: c[1] - 30 };
     const drawResident = () => {
@@ -448,6 +477,8 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase, bil
       stamp(g, ch, c[0] - 8, c[1] - 22 + dy, m.id, "c");
       if (m.highlight) stamp(g, ARROW[0], c[0] - 2, c[1] - 30 + (frame % 6 < 3 ? 0 : -1), m.id, "c");
       bodyEffects((sprite, x, y) => stamp(g, sprite, x, y, m.id, "c"), app, c[0], c[1], frame, ph);
+      if (m.carry === "hand") stamp(g, TOMATO, c[0] + 5, c[1] - 10 + dy, m.id, "c");
+      if (m.carry === "up") stamp(g, TOMATO, c[0] + 8, c[1] - 24, m.id, "c");
     };
     things.push({ d, k: 3, draw: drawResident });
     // A long message makes a tall billboard; residents behind it stay visible on top.

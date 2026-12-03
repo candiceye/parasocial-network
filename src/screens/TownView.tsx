@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { APEX_CUT, drawTown, type TownMember } from "../pixel/town";
+import { APEX_CUT, alongRoute, drawTown, walkRoute, type TownMember } from "../pixel/town";
 import { drawBackdrop, meadowLine } from "../pixel/backdrop";
 import { GROWL, HEART, TOMATO } from "../pixel/props";
 import { stamp, fromRows } from "../pixel/grid";
@@ -9,6 +9,8 @@ import type { Member } from "../lib/api";
 import type { Phase } from "../../shared/time";
 import { healthOf, statusChip as healthChip } from "../../shared/health";
 
+/** Walk-over tomato throw, in 80 ms steps: walk, wind up, splat, linger. */
+export const THROW_WALK = 24, THROW_HIT = 29, THROW_END = 40;
 const SPLAT = fromRows(["r.....r", "..rrr..", ".rrrrr.", "..rrr..", "r.....r"], { r: "#ed6253" }, "tomato splat");
 
 /** The status label. `hideSplat` leaves "Tomatoed" out (the ward platform shows the splat on the portrait instead). */
@@ -67,18 +69,31 @@ export function TownView({ members, wardId, meId, phase, frame, focusId, flight,
   const tm: TownMember[] = useMemo(() => members.filter(m => m.look && (m.in_ring || m.ready)).map(m => ({
     id: m.id, look: m.look!, slot: m.slot, status: m.in_ring ? "in" : "bus", health: healthOf(m), highlight: m.id === wardId && wardId !== meId,
   })), [members, wardId, meId]);
-  const { scene, projectile } = useMemo(() => {
+  const { scene, projectile, walking } = useMemo(() => {
+    const thrower = tm.find(m => m.id === meId), victim = flight && tm.find(m => m.id === flight.target);
+    // Walk over along the sidewalk when both live on the block; the bus stop keeps the old lob.
+    if (flight && thrower?.status === "in" && victim?.status === "in" && thrower.id !== victim.id) {
+      const s = flight.step, route = walkRoute(thrower.slot, victim.slot);
+      const at = s < THROW_WALK ? alongRoute(route, s / (THROW_WALK - 1)) : route[route.length - 1];
+      const residents = tm.map(m => m.id === meId ? { ...m, at, carry: s < THROW_WALK ? "hand" as const : s < THROW_HIT ? "up" as const : undefined, stepUp: s < THROW_WALK && s % 4 < 2 }
+        : m.id === victim.id && s < THROW_HIT && m.health ? { ...m, health: { ...m.health, splatted: false } } : m);
+      const scene = drawTown(residents, frame, phase, billboard || "YOUR TOWN YOUR WORDS");
+      const me = scene.anchors[meId], them = scene.anchors[victim.id];
+      if (s >= THROW_HIT && s < THROW_HIT + 6) stamp(scene.grid, SPLAT, them.x - 3, them.y + 10);
+      const focus = s < THROW_WALK ? { x: me.x, y: me.y + 20 } : { x: Math.round((me.x + them.x) / 2), y: Math.round((me.y + them.y) / 2) + 20 };
+      return { scene, projectile: focus, walking: true };
+    }
     const airborne = flight && flight.step < 12;
     const residents = airborne ? tm.map(m => m.id === flight.target && m.health ? { ...m, health: { ...m.health, splatted: false } } : m) : tm;
     const scene = drawTown(residents, frame, phase, billboard || "YOUR TOWN YOUR WORDS");
     const from = scene.anchors[meId], to = flight && scene.anchors[flight.target];
-    if (!flight || !from || !to) return { scene, projectile: null };
+    if (!flight || !from || !to) return { scene, projectile: null, walking: false };
     const t = Math.min(1, flight.step / 12);
     const x = Math.round(from.x + (to.x - from.x) * t);
     const y = Math.round(from.y + 20 + (to.y - from.y) * t - 4 * 30 * t * (1 - t));
     const art = airborne ? TOMATO : SPLAT;
     stamp(scene.grid, art, x - Math.floor(art.w / 2), y - Math.floor(art.h / 2));
-    return { scene, projectile: { x, y } };
+    return { scene, projectile: { x, y }, walking: false };
   }, [tm, frame, phase, flight, meId, billboard]);
   const { reactions, reactTo } = useCharacterReactions();
   const pendingTap = useRef<string | undefined>(undefined);
@@ -125,8 +140,15 @@ export function TownView({ members, wardId, meId, phase, frame, focusId, flight,
   }, [focusKey]);
 
   const resting = cam || { x: 0, y: 0 };
+  // A walk-over throw pans to the thrower over the first few steps, then follows them.
+  const follow = projectile && walking ? clamp(Math.floor(view.w / scale / 2) - projectile.x, Math.floor(view.h / scale * .5) - projectile.y) : null;
+  const panIn = Math.min(1, (flight?.step ?? 0) / 5);
+  const lastFollow = useRef<{ x: number; y: number } | null>(null);
+  if (follow) lastFollow.current = follow;
+  // When the throw ends, stay where it finished instead of snapping back.
+  useEffect(() => { if (!flight && lastFollow.current) { setCam(lastFollow.current); lastFollow.current = null; } }, [flight]);
   // Follow only when the throw would leave the visible part of the town.
-  const c = projectile ? clamp(
+  const c = follow ? { x: Math.round(resting.x + (follow.x - resting.x) * panIn), y: Math.round(resting.y + (follow.y - resting.y) * panIn) } : projectile ? clamp(
     Math.max(18 - projectile.x, Math.min(view.w / scale - 18 - projectile.x, resting.x)),
     Math.max(view.h / scale * .32 - projectile.y, Math.min(view.h / scale * .68 - projectile.y, resting.y))
   ) : resting;

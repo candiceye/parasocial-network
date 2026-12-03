@@ -6,7 +6,7 @@ import { DOLLAR_BILL, HISTORY_SCROLL, HUD_SHOP, INVENTORY_SACK, shopWithSparkles
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TOMATO } from "../pixel/props";
 import { TomatoAction, tomatoBlock, tomatoRequestKey } from "./Tomatoes";
-import { TownView } from "./TownView";
+import { THROW_END, THROW_HIT, TownView } from "./TownView";
 import { BusStopSheet, MemberSheet, Sheet } from "./Sheets";
 import { Reveal, Review } from "./Weekly";
 import { Settings } from "./Settings";
@@ -129,7 +129,7 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
   const activeThrow = flight?.target;
   useEffect(() => {
     if (!activeThrow) return;
-    const timer = window.setInterval(() => setFlight(f => f && f.step < 15 ? { ...f, step: f.step + 1 } : null), 80);
+    const timer = window.setInterval(() => setFlight(f => f && f.step < THROW_END ? { ...f, step: f.step + 1 } : null), 80);
     return () => window.clearInterval(timer);
   }, [activeThrow]);
   const [aimHint, setAimHint] = useState("");
@@ -332,7 +332,7 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
           <div className="card ward">{target.look && <Pixel grid={headGrid(target.look, healthOf(target), currentAvatarBg())} scale={3} />}<strong>Throw a tomato at {target.name}?</strong></div>
           <TomatoAction townId={walletTownId} key={target.id} owner={me.id} count={count} dollars={dollars} target={target.id} dirty={!!target.tomatoed} blocked={tomatoBlock(target, ward?.id)} refresh={refreshTomatoes} onCancel={close} onThrown={id => {
             close();
-            setFlight({ target: id, step: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 12 : 0 });
+            setFlight({ target: id, step: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? THROW_HIT : 0 });
           }} />
         </> : <><div>This resident has left town.</div><CloseButton  onClick={close} /></>}
       </Sheet>}
