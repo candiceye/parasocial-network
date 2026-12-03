@@ -413,7 +413,10 @@ export function MemberSheet({ town, member, habits, onChecked, onClose, onMember
         <div id="member-day-picker" className="member-day-picker" role="group" aria-label="Choose a day">
           {Array.from({ length: 7 }, (_, index) => { const day = addDays(town.week_start, index); return <button type="button" key={day} data-past={day < town.today ? "true" : undefined} disabled={day > town.today} aria-label={DOW_LONG[index]} aria-current={day === town.today ? "date" : undefined} aria-pressed={day === selectedDay} onClick={() => selectTaskDay(day)}>{DOW_SHORT[index][0]}</button>; })}
         </div>
-        <MemberDayDetails townId={town.group?.id} key={`${member.id}:${taskOwner.id}:${selectedDay}`} member={taskOwner} day={selectedDay} ownHabits={taskOwner.id === town.me?.id && selectedDay === town.today ? habits : undefined} onChecked={onChecked} />
+        <section className="member-tasks" aria-label={taskOwner.id === town.me?.id ? "Your habits" : `${taskOwner.name}'s habits`}>
+          <div className="member-tasks-label">{taskOwner.id === town.me?.id ? "Your habits" : `${taskOwner.name}'s habits`}</div>
+          <MemberDayDetails townId={town.group?.id} key={`${member.id}:${taskOwner.id}:${selectedDay}`} member={taskOwner} day={selectedDay} ownHabits={taskOwner.id === town.me?.id && selectedDay === town.today ? habits : undefined} onChecked={onChecked} />
+        </section>
       </>}
       </div>
       <button type="button" className="btn member-done" onClick={onClose}>Done</button>
