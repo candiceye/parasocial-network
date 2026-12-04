@@ -779,7 +779,8 @@ button.sack-slot:focus-visible { outline: 2px solid var(--ink); outline-offset: 
 .notify-test > .btn, .install-offer > .btn { width: 100%; }
 
 /* Fill only the task being held; existing habit icons keep their native pixel scale. */
-.member-task-check .member-task-fill { position: absolute; z-index: 0; left: 0; top: 0; bottom: 0; background: var(--panel); pointer-events: none; }
+.member-task-check .member-task-fill { position: absolute; z-index: 0; left: 0; top: 0; bottom: 0; background: #bfe4ac; pointer-events: none; }
+[data-phase="night"] .member-task-check .member-task-fill { background: #3f7656; }
 .member-task-hold { flex: none; min-width: 4ch; text-align: right; font-size: 12px; }
 .member-task-hold[data-hint] { opacity: .4; animation: task-hold-hint 2.4s ease-in-out infinite; }
 @keyframes task-hold-hint { 0%, 100% { opacity: .2; } 50% { opacity: .5; } }

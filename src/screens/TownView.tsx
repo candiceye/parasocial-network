@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { APEX_CUT, alongRoute, drawTown, walkRoute, type TownMember } from "../pixel/town";
+import { APEX_CUT, alongRoute, drawTown, routeLength, walkRoute, type TownMember } from "../pixel/town";
 import { drawBackdrop, meadowLine } from "../pixel/backdrop";
 import { GROWL, HEART, TOMATO } from "../pixel/props";
 import { stamp, fromRows } from "../pixel/grid";
@@ -10,7 +10,15 @@ import type { Phase } from "../../shared/time";
 import { healthOf, statusChip as healthChip } from "../../shared/health";
 
 /** Walk-over tomato throw, in 80 ms steps: walk, wind up, splat, linger. */
-export const THROW_WALK = 24, THROW_HIT = 29, THROW_END = 40;
+export const THROW_WALK = 24;
+/** Walk steps (80 ms each) for a throw: a steady stroll, so longer routes take longer. */
+export function throwWalkSteps(members: Pick<Member, "id" | "slot" | "in_ring" | "look">[], meId: string, targetId: string) {
+  const me = members.find(m => m.id === meId), them = members.find(m => m.id === targetId);
+  if (!me?.in_ring || !them?.in_ring || me.id === them.id) return THROW_WALK;
+  const others = members.filter(m => m.in_ring && m.look && m.id !== me.id && m.id !== them.id).map(m => m.slot);
+  return Math.max(16, Math.min(64, Math.ceil(routeLength(walkRoute(me.slot, them.slot, others)) / 0.11)));
+}
+export const throwHit = (walk: number) => walk + 5, throwEnd = (walk: number) => walk + 16;
 const SPLAT = fromRows(["r.....r", "..rrr..", ".rrrrr.", "..rrr..", "r.....r"], { r: "#ed6253" }, "tomato splat");
 
 /** The status label. `hideSplat` leaves "Tomatoed" out (the ward platform shows the splat on the portrait instead). */
@@ -62,7 +70,7 @@ export const SIGN_TAP = "__sign";
 export function TownView({ members, wardId, meId, phase, frame, focusId, flight, billboard, onTap, onSignTap }: {
   members: Member[]; wardId: string | null; meId: string; phase: Phase; frame: number; started: boolean; focusId: string | null;
   billboard?: string | null;
-  flight?: { target: string; step: number } | null;
+  flight?: { target: string; step: number; walk?: number } | null;
   onTap: (id: string) => void;
   onSignTap?: () => void;
 }) {
@@ -73,14 +81,15 @@ export function TownView({ members, wardId, meId, phase, frame, focusId, flight,
     const thrower = tm.find(m => m.id === meId), victim = flight && tm.find(m => m.id === flight.target);
     // Walk over along the sidewalk when both live on the block; the bus stop keeps the old lob.
     if (flight && thrower?.status === "in" && victim?.status === "in" && thrower.id !== victim.id) {
-      const s = flight.step, route = walkRoute(thrower.slot, victim.slot);
-      const at = s < THROW_WALK ? alongRoute(route, s / (THROW_WALK - 1)) : route[route.length - 1];
-      const residents = tm.map(m => m.id === meId ? { ...m, at, carry: s < THROW_WALK ? "hand" as const : s < THROW_HIT ? "up" as const : undefined, stepUp: s < THROW_WALK && s % 4 < 2 }
-        : m.id === victim.id && s < THROW_HIT && m.health ? { ...m, health: { ...m.health, splatted: false } } : m);
+      const s = flight.step, walk = flight.walk ?? THROW_WALK, hit = throwHit(walk);
+      const route = walkRoute(thrower.slot, victim.slot, tm.filter(m => m.status === "in" && m.id !== thrower.id && m.id !== victim.id).map(m => m.slot));
+      const at = s < walk ? alongRoute(route, s / (walk - 1)) : route[route.length - 1];
+      const residents = tm.map(m => m.id === meId ? { ...m, at, carry: s < walk ? "hand" as const : s < hit ? "up" as const : undefined, stepUp: s < walk && s % 4 < 2 }
+        : m.id === victim.id && s < hit && m.health ? { ...m, health: { ...m.health, splatted: false } } : m);
       const scene = drawTown(residents, frame, phase, billboard || "YOUR TOWN YOUR WORDS");
       const me = scene.anchors[meId], them = scene.anchors[victim.id];
-      if (s >= THROW_HIT && s < THROW_HIT + 6) stamp(scene.grid, SPLAT, them.x - 3, them.y + 10);
-      const focus = s < THROW_WALK ? { x: me.x, y: me.y + 20 } : { x: Math.round((me.x + them.x) / 2), y: Math.round((me.y + them.y) / 2) + 20 };
+      if (s >= hit && s < hit + 6) stamp(scene.grid, SPLAT, them.x - 3, them.y + 10);
+      const focus = s < walk ? { x: me.x, y: me.y + 20 } : { x: Math.round((me.x + them.x) / 2), y: Math.round((me.y + them.y) / 2) + 20 };
       return { scene, projectile: focus, walking: true };
     }
     const airborne = flight && flight.step < 12;

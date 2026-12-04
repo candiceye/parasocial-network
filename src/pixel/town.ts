@@ -38,14 +38,37 @@ export interface TownMember {
 
 /** Sidewalk route between two homes: along one row, around the corner, down the other.
     Stops a little short of the target so the thrower stands beside them. */
-export function walkRoute(fromSlot: number, toSlot: number): [number, number][] {
+/** Sidewalk route from one home to just short of another, stepping out in
+    front of anyone standing in the way so the walker never passes through them.
+    The step-out stays on the sidewalk side of the car's lane. */
+export function walkRoute(fromSlot: number, toSlot: number, others: number[] = []): [number, number][] {
   const a = slotPos(fromSlot).stand, b = slotPos(toSlot).stand;
   const pts: [number, number][] = fromSlot % 2 === toSlot % 2 ? [a, b] : [a, [1, 1], b];
   const [p, q] = [pts[pts.length - 2], pts[pts.length - 1]];
   const len = Math.hypot(q[0] - p[0], q[1] - p[1]), back = Math.min(0.75, len);
   pts[pts.length - 1] = len ? [q[0] - (q[0] - p[0]) / len * back, q[1] - (q[1] - p[1]) / len * back] : q;
-  return pts;
+  const stands = others.map(k => slotPos(k).stand);
+  const out: [number, number][] = [pts[0]];
+  for (let k = 1; k < pts.length; k++) {
+    const s0 = pts[k - 1], s1 = pts[k], L = Math.hypot(s1[0] - s0[0], s1[1] - s0[1]);
+    if (!L) continue;
+    const dir: [number, number] = [(s1[0] - s0[0]) / L, (s1[1] - s0[1]) / L];
+    // Out = toward the road: +j on the top row, +i on the left column.
+    const behind: [number, number] = Math.abs(dir[0]) > Math.abs(dir[1]) ? [0, 1] : [1, 0];
+    const along = (t: number, off = 0): [number, number] => [s0[0] + dir[0] * t + behind[0] * off, s0[1] + dir[1] * t + behind[1] * off];
+    const hits = stands.map(o => ({ t: (o[0] - s0[0]) * dir[0] + (o[1] - s0[1]) * dir[1], o }))
+      .filter(({ t, o }) => t > -0.3 && t < L + 0.3 && Math.hypot(...along(t).map((v, i) => v - o[i]) as [number, number]) < 0.3)
+      .sort((x, y) => x.t - y.t);
+    for (const { t } of hits) {
+      const t0 = Math.max(0, t - 0.75), t1 = Math.min(L, t + 0.75);
+      out.push(along(t0), along(Math.max(t0, t - 0.35), 0.6), along(Math.min(t1, t + 0.35), 0.6), along(t1));
+    }
+    out.push(s1);
+  }
+  return out.filter((pt, k) => !k || Math.hypot(pt[0] - out[k - 1][0], pt[1] - out[k - 1][1]) > 1e-6);
 }
+/** Length of a route in tiles. */
+export const routeLength = (pts: [number, number][]) => pts.slice(1).reduce((sum, q, k) => sum + Math.hypot(q[0] - pts[k][0], q[1] - pts[k][1]), 0);
 /** The point a fraction u (0 to 1) of the way along a route. */
 export function alongRoute(pts: [number, number][], u: number): [number, number] {
   const segs = pts.slice(1).map((q, k) => Math.hypot(q[0] - pts[k][0], q[1] - pts[k][1]));

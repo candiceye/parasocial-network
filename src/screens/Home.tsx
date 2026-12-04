@@ -6,7 +6,7 @@ import { DOLLAR_BILL, HISTORY_SCROLL, HUD_SHOP, INVENTORY_SACK, shopWithSparkles
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TOMATO } from "../pixel/props";
 import { TomatoAction, tomatoBlock, tomatoRequestKey } from "./Tomatoes";
-import { THROW_END, THROW_HIT, TownView } from "./TownView";
+import { throwEnd, throwHit, throwWalkSteps, TownView } from "./TownView";
 import { BusStopSheet, MemberSheet, Sheet } from "./Sheets";
 import { Reveal, Review } from "./Weekly";
 import { Settings } from "./Settings";
@@ -125,11 +125,15 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
   };
   const [editingLook, setEditingLook] = useState(false);
   const [reviewingHabits, setReviewingHabits] = useState(false);
-  const [flight, setFlight] = useState<{ target: string; step: number } | null>(null);
+  const [flight, setFlight] = useState<{ target: string; step: number; walk: number } | null>(null);
+  const startThrow = (id: string) => {
+    const walk = throwWalkSteps(town.members, town.me!.id, id);
+    setFlight({ target: id, walk, step: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? throwHit(walk) : 0 });
+  };
   const activeThrow = flight?.target;
   useEffect(() => {
     if (!activeThrow) return;
-    const timer = window.setInterval(() => setFlight(f => f && f.step < THROW_END ? { ...f, step: f.step + 1 } : null), 80);
+    const timer = window.setInterval(() => setFlight(f => f && f.step < throwEnd(f.walk) ? { ...f, step: f.step + 1 } : null), 80);
     return () => window.clearInterval(timer);
   }, [activeThrow]);
   const [aimHint, setAimHint] = useState("");
@@ -332,7 +336,7 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
           <div className="card ward">{target.look && <Pixel grid={headGrid(target.look, healthOf(target), currentAvatarBg())} scale={3} />}<strong>Throw a tomato at {target.name}?</strong></div>
           <TomatoAction townId={walletTownId} key={target.id} owner={me.id} count={count} dollars={dollars} target={target.id} dirty={!!target.tomatoed} blocked={tomatoBlock(target, ward?.id)} refresh={refreshTomatoes} onCancel={close} onThrown={id => {
             close();
-            setFlight({ target: id, step: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? THROW_HIT : 0 });
+            startThrow(id);
           }} />
         </> : <><div>This resident has left town.</div><CloseButton  onClick={close} /></>}
       </Sheet>}
@@ -386,7 +390,7 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
                 <TomatoAction townId={walletTownId} key={member!.id} owner={me.id} target={member!.id} count={count} dollars={dollars} dirty={member!.tomatoed}
                   blocked={tomatoBlock(member!, ward?.id)} refresh={refreshTomatoes} onCancel={closeWardCare} onThrown={id => {
                     close();
-                    setFlight({ target: id, step: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? THROW_HIT : 0 });
+                    startThrow(id);
                   }} />
               </>}
             </Sheet>

@@ -112,7 +112,7 @@ export function SignView({ owner, townId, message, author, count, onChange, onCl
   return <section className="sign-view">
     <div className="row"><b className="grow">Town sign</b><CloseButton  onClick={onClose} /></div>
     <div className="center sign-view-art"><Pixel grid={grid} scale={scale} label={`The sign says: ${message}`} /></div>
-    {author && <div className="sub2 center">Written by <b>{author}</b></div>}
+    {author && <div className="sub2 center"><span>Written by <b>{author}</b></span></div>}
     <div className="shop-item-row"><Pixel grid={MARKER_ITEM} scale={4} label="Marker" /><b className="grow">Markers</b><strong>×{count}</strong></div>
     {!can && <div className="sub2 sign-view-hint">You need a marker to change the sign. Get one in the shop.</div>}
     <button className="btn" disabled={!can} onClick={onChange}>Change the sign</button>
