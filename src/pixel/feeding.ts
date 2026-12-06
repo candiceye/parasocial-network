@@ -1,5 +1,5 @@
 import { appearance, type Health } from "../../shared/health";
-import { character, type Look } from "./character";
+import { character, stampOverhead, type Look } from "./character";
 import { blank, stamp, type Grid } from "./grid";
 import { bodyEffects } from "./health-art";
 import { HEART, POOP, SPARK_S } from "./props";
@@ -37,6 +37,7 @@ export function feedingScene(
     muddy: app.dirt === "stink" || app.dirt === "poop",
     blink: !reducedMotion && tick % 23 === 19,
   }), cx - 8, feetY - 24 + hop);
+  stampOverhead(g, look, cx - 8, feetY - 24 + hop);
   bodyEffects((art, x, y) => stamp(g, art, x, y), app, cx, feetY + hop, reducedMotion ? 0 : Math.floor(tick / 2));
 
   if (!fed) {

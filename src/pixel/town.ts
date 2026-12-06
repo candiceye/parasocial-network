@@ -4,7 +4,7 @@
 import { billboardGrid, WALL_SIGN_OWNER } from "./billboard";
 import { blank, fillPoly, put, stamp, type Grid, type Pt } from "./grid";
 import { mul, mix } from "./color";
-import { character, type Look } from "./character";
+import { character, overhead, stampOverhead, type Look } from "./character";
 import { applyPhase, PHASES, CAR_LIGHT } from "./phase";
 import { CONE, LAMP, POOP, SHELTER, SIGN, TALL_TREE, SHRUB, BUSH, FLOWERS, TOMATO } from "./props";
 import { bodyEffects } from "./health-art";
@@ -235,7 +235,7 @@ export function drawCar(g: Grid, ox: number, oy: number, pose: CarPose, night: b
   quad(CAR.glass[1], [t(0.22)[0], 1, t(0.22)[1]], [t(0.22)[0], 5, t(0.22)[1]], [t(0.8)[0], 5, t(0.8)[1]], [t(0.8)[0], 1, t(0.8)[1]]);
 }
 
-export interface TownScene { grid: Grid; L: TownLayout; anchors: Record<string, { x: number; y: number }>; car: { x: number; y: number; pose: CarPose }; sign: { x: number; y: number; w: number; h: number; board: Grid; hostId: string } | null }
+export interface TownScene { grid: Grid; L: TownLayout; anchors: Record<string, { x: number; y: number; lift?: number }>; car: { x: number; y: number; pose: CarPose }; sign: { x: number; y: number; w: number; h: number; board: Grid; hostId: string } | null }
 
 export function drawTown(members: TownMember[], frame: number, phase: Phase, billboard: string | null = "YOUR TOWN YOUR WORDS", style: "tower" | "lady" = "lady", extras: { busStop?: "v1" | "v2" } = { busStop: "v2" }): TownScene {
   const L = layout(members);
@@ -494,11 +494,13 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase, bil
     const content = (app.dirt === "none" || app.dirt === "sparkle") && app.face !== "flat" && app.face !== "frown";
     const dy = m.at ? (m.stepUp ? -1 : 0) : content && (frame + ph) % 14 < 2 ? -1 : 0;
     const blink = (frame + m.slot * 7) % 19 === 0;
-    anchors[m.id] = { x: c[0], y: c[1] - 30 };
+    // The name label sits at the anchor. A tall dunce cone pushes it up.
+    anchors[m.id] = { x: c[0], y: c[1] - 30, lift: Math.max(0, (overhead(m.look)?.h ?? 0) - 6) };
     const drawResident = () => {
       const ch = character(m.look, { tomatoed: app.splat, face: app.face, muddy: app.dirt === "stink" || app.dirt === "poop", blink });
       stamp(g, ch, c[0] - 8, c[1] - 22 + dy, m.id, "c");
-      if (m.highlight) stamp(g, ARROW[0], c[0] - 2, c[1] - 30 + (frame % 6 < 3 ? 0 : -1), m.id, "c");
+      const lift = stampOverhead(g, m.look, c[0] - 8, c[1] - 22 + dy, m.id, "c");
+      if (m.highlight) stamp(g, ARROW[0], c[0] - 2, c[1] - 30 - lift + (frame % 6 < 3 ? 0 : -1), m.id, "c");
       bodyEffects((sprite, x, y) => stamp(g, sprite, x, y, m.id, "c"), app, c[0], c[1], frame, ph);
       if (m.carry === "hand") stamp(g, TOMATO, c[0] + 5, c[1] - 10 + dy, m.id, "c");
       if (m.carry === "up") stamp(g, TOMATO, c[0] + 8, c[1] - 24, m.id, "c");

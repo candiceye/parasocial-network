@@ -2,7 +2,7 @@ import { CloseButton } from "../ui/CloseButton";
 import { CARE, CareAction, careKey, careFullMessage } from "./Care";
 import { SignShop, SignEditor, SignView, MARKER_ITEM, signRequestKey, welcomeMessage } from "./Billboard";
 import { History } from "./History";
-import { DOLLAR_BILL, HISTORY_SCROLL, HUD_SHOP, INVENTORY_SACK, shopWithSparkles } from "../pixel/icons";
+import { DOLLAR_BILL, HISTORY_SCROLL, HUD_SHOP, INVENTORY_SACK, TASK_COMPLETE, shopWithSparkles } from "../pixel/icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TOMATO } from "../pixel/props";
 import { TomatoAction, tomatoBlock, tomatoRequestKey } from "./Tomatoes";
@@ -10,6 +10,8 @@ import { throwEnd, throwHit, throwWalkSteps, TownView } from "./TownView";
 import { BusStopSheet, MemberSheet, Sheet } from "./Sheets";
 import { Reveal, Review } from "./Weekly";
 import { Settings } from "./Settings";
+import { Board } from "./Board";
+import { CROWN } from "../pixel/character";
 import { Customizer } from "./Customizer";
 import { Icon, Pixel, PixelText, headGrid, characterScene } from "../ui/Pixel";
 import { healthOf } from "../../shared/health";
@@ -28,7 +30,7 @@ import { Sack, type SackItem } from "./Sack";
 import { SACK_CAPACITY } from "../../shared/inventory";
 
 type TrayItem = "food" | "soap" | "tomato" | "marker";
-type Overlay = null | { k: "use-item"; item: TrayItem } | { k: "care"; item: "food" | "soap" } | { k: "sign" } | { k: "signview" } | { k: "history" } | { k: "shop" } | { k: "balance" } | { k: "inventory" } | { k: "aim" } | { k: "throw"; id: string } | { k: "log" } | { k: "member"; id: string } | { k: "bus" } | { k: "settings"; section?: "Town" } | { k: "review" };
+type Overlay = null | { k: "use-item"; item: TrayItem } | { k: "care"; item: "food" | "soap" } | { k: "sign" } | { k: "signview" } | { k: "history" } | { k: "shop" } | { k: "balance" } | { k: "inventory" } | { k: "aim" } | { k: "throw"; id: string } | { k: "log" } | { k: "member"; id: string } | { k: "bus" } | { k: "settings"; section?: "Town" } | { k: "review" } | { k: "board" };
 type HudCues = { balance: number; shop: boolean; sack: boolean };
 /** Align each item on the same grid; the tray adds a soft CSS shadow. */
 function homeItemArt(art: Grid): Grid {
@@ -116,7 +118,7 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
   const mine = town.members.find(m => m.id === me.id)!;
   const ward = mine?.ward_id ? town.members.find(m => m.id === mine.ward_id) : null;
   const inRing = !!mine?.in_ring;
-  const [overlay, setOverlay] = useState<Overlay>(() => new URLSearchParams(location.search).has("review") ? { k: "review" } : null);
+  const [overlay, setOverlay] = useState<Overlay>(() => { const q = new URLSearchParams(location.search); return q.has("review") ? { k: "review" } : q.has("board") && town.board ? { k: "board" } : null; });
   const [wardCare, setWardCare] = useState<{ item: "food" | "soap" | "tomato"; stage: "confirm" | "use"; target: string; week: string } | null>(null);
   const careTrigger = useRef<HTMLElement | null>(null);
   const closeWardCare = () => {
@@ -186,6 +188,33 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
     </button>
   );
   const sunday = isoDow(today) === 7;
+  // The Sunday review banner goes away for the week once the review has been opened.
+  const reviewKey = `pn-review-opened:${me.id}`;
+  const [reviewOpened, setReviewOpened] = useState(() => { try { return localStorage.getItem(reviewKey); } catch { return null; } });
+  const reviewOpen = overlay?.k === "review";
+  useEffect(() => {
+    if (!reviewOpen) return;
+    const week = weekStart(today);
+    setReviewOpened(week);
+    try { localStorage.setItem(reviewKey, week); } catch { /* Storage may be unavailable. */ }
+  }, [reviewOpen, today, reviewKey]);
+  // The same goes for the caretaker ranking, which is decided on Sunday afternoon.
+  const board = town.board ?? null;
+  const boardKey = `pn-board-opened:${me.id}:${town.group?.id}`;
+  const readBoardOpened = () => { try { return localStorage.getItem(boardKey); } catch { return null; } };
+  const [boardOpened, setBoardOpened] = useState(readBoardOpened);
+  // Each town remembers its own ranking, so switching towns reads that town's flag.
+  useEffect(() => { setBoardOpened(readBoardOpened()); }, [boardKey]);
+  const boardOpen = overlay?.k === "board" && !!board;
+  useEffect(() => {
+    if (!boardOpen || !board) return;
+    setBoardOpened(board.week_start);
+    try { localStorage.setItem(boardKey, board.week_start); } catch { /* Storage may be unavailable. */ }
+  }, [boardOpen, board, boardKey]);
+  const boardIsNew = !!board && board.week_start === town.week_start && boardOpened !== board.week_start;
+  const reviewDue = sunday && inRing && reviewOpened !== weekStart(today);
+  const todayCount = mine?.days?.find(d => d.day === today);
+  const habitsLeft = todayCount && todayCount.done !== null ? Math.max(0, todayCount.total - todayCount.done) : 0;
   const night = phase === "night";
 
   const count = me.tomatoes ?? 0;
@@ -250,7 +279,7 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
         <div className="hud" style={{ color: HUD[phase].ink }}>
           <div className="hud-personal-tools">
             <button type="button" className="hud-action hud-tool home-profile" aria-label="Open your character card" onClick={() => { sfx("tap"); setOverlay({ k: "member", id: me.id }); }}>
-              {me.look && <span className="hud-tool-art hud-profile-art"><Pixel grid={headGrid(me.look, healthOf(mine), null, frame)} scale={2} /></span>}
+              {me.look && <span className="hud-tool-art hud-profile-art"><Pixel grid={headGrid(mine?.look ?? me.look, healthOf(mine), null, frame)} scale={2} /></span>}
               <span className="k">You</span>
             </button>
             {hudTool("inventory", "Sack", "Open inventory", INVENTORY_SACK, 2)}
@@ -269,7 +298,6 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
           <CloseButton aria-label={aimHint ? "Choose another person" : "Close tomato targeting"} onClick={() => { if (aimHint) setAimHint(""); else close(); }} />
         </div>
       </div> : <div className="ov bottom">
-        {sunday && inRing && <button className="banner" onClick={() => setOverlay({ k: "review" })}><Icon name="pen" />Review your habits for next week.</button>}
         <div className="home-bottom-actions">
           {!ward && <PixelPanel as="button" kind="block" phase={phase} className="home-ward" onClick={() => setOverlay({ k: "bus" })}>Bus stop</PixelPanel>}
         <div className="home-inventory-row">
@@ -277,20 +305,12 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
             onClick={() => { sfx("tap"); setOverlay({ k: "member", id: ward.id }); }}>
             <Pixel grid={characterScene(ward.look, { health: healthOf(ward), frame, w: 36, h: 34, cx: 17, shadow: groundColor(phase) })} scale={3} label={ward.name} />
           </button>}
-        {(() => {
-          // One icon per item you own. Tapping confirms use of that individual item.
-          const kinds = [
-            { k: "food", n: me.food ?? 0, art: HOME_ITEM_ART.food, name: "Food" },
-            { k: "soap", n: me.soap ?? 0, art: HOME_ITEM_ART.soap, name: "Soap" },
-            { k: "tomato", n: count, art: HOME_ITEM_ART.tomato, name: "Tomato" },
-            { k: "marker", n: me.signs ?? 0, art: HOME_ITEM_ART.marker, name: "Marker" },
-          ] as const;
-          const all = kinds.flatMap(t => Array.from({ length: t.n }, (_, i) => ({ ...t, i })));
-          if (!all.length) return null;
-          return <div className="home-items" role="group" aria-label="Your items">
-            {all.map(t => <button type="button" key={`${t.k}${t.i}`} className="home-item" aria-label={`Use one ${t.name.toLowerCase()}`} aria-haspopup="dialog" onClick={() => { sfx("tap"); setOverlay({ k: "use-item", item: t.k }); }}><Pixel grid={t.art} scale={3} /></button>)}
-          </div>;
-        })()}
+          {/* Notices sit beside the ward. Items live in the Sack. */}
+          {(boardIsNew || reviewDue || habitsLeft > 0) && <div className="home-notices">
+            {boardIsNew && <button className="banner" onClick={() => { sfx("tap"); setOverlay({ k: "board" }); }}><Pixel grid={CROWN} scale={2} />This week's caretaker ranking is in.</button>}
+            {reviewDue && <button className="banner" onClick={() => setOverlay({ k: "review" })}><Icon name="pen" />Review your habits for next week.</button>}
+            {habitsLeft > 0 && <button className="banner" onClick={() => { sfx("tap"); setOverlay({ k: "log" }); }}><Pixel grid={TASK_COMPLETE} scale={2} />{habitsLeft === 1 ? "1 habit left today." : `${habitsLeft} habits left today.`}</button>}
+          </div>}
         </div>
         <button className="btn home-log" onClick={() => { sfx("tap"); setOverlay({ k: "log" }); }}>Check off a task</button>
         </div>
@@ -373,7 +393,8 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
           onLog={() => setOverlay({ k: "log" })} onMemberChange={id => { setWardCare(null); setOverlay({ k: "member", id }); }} onClose={close} /> : null;
       })()}
       {overlay?.k === "bus" && <BusStopSheet town={town} onClose={close} onPractice={() => setOverlay({ k: "log" })} />}
-      {overlay?.k === "settings" && <Settings town={town} initialSection={overlay.section} onClose={close} onEditLook={() => setEditingLook(true)} onReview={() => setReviewingHabits(true)} onChanged={refresh} />}
+      {overlay?.k === "settings" && <Settings town={town} initialSection={overlay.section} onClose={close} onEditLook={() => setEditingLook(true)} onReview={() => setReviewingHabits(true)} onBoard={board ? () => setOverlay({ k: "board" }) : undefined} onChanged={refresh} />}
+      {overlay?.k === "board" && board && <Board town={town} board={board} onClose={close} />}
       {overlay?.k === "review" && <Review town={town} habits={habits} logs={logs} onClose={() => { history.replaceState(null, "", "/"); close(); }} onSaved={refresh} />}
       </div>
       {wardCare && (() => {

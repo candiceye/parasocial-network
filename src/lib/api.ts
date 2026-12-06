@@ -15,7 +15,11 @@ export interface Member {
 export interface Group { billboard?: string | null; billboard_by?: string | null; id: string; name: string; invite_code: string; creator_id: string; started_on: string | null; current_week: string | null; needs_rollover: boolean }
 export interface Me { food?: number; soap?: number; signs?: number; tomatoes: number; id: string; name: string; pronouns: Pronouns; look: Look | null; group_id: string | null; leaving: boolean; reveal_seen_week: string | null }
 export interface TownSummary { id: string; name: string; creator_id: string; current_week: string | null; member_count: number; selected: boolean }
-export interface TownData { economy_version?: number; today: string; week_start: string; me: Me | null; group: Group | null; members: Member[]; last_ring: { caretaker_id: string; ward_id: string }[]; towns?: TownSummary[] }
+/** One caretaker on the weekly leaderboard: the share of the week their ward was doing fine. */
+export interface BoardRow { caretaker_id: string; name: string; look: Look | null; ward_id: string; ward_name: string; pct: number }
+/** The latest decided week. First place wears the crown and last place the dunce cap until the next one. */
+export interface Board { week_start: string; decided_at: string; rows: BoardRow[]; crown_id: string | null; dunce_id: string | null }
+export interface TownData { economy_version?: number; today: string; week_start: string; me: Me | null; group: Group | null; members: Member[]; last_ring: { caretaker_id: string; ward_id: string }[]; towns?: TownSummary[]; board?: Board | null }
 export interface Habit { id: string; name: string; starts_on: string; ends_on: string | null; position: number }
 export interface MemberDay {
   member_id: string; day: string; done: number; total: number;
@@ -28,9 +32,16 @@ function check<T>(r: { data: T; error: { message: string } | null }): T {
 }
 
 export async function getTown(): Promise<TownData> {
-  const t = check(await supabase.rpc("pn_town")) as TownData;
+  // The leaderboard is optional: the town still loads if it cannot be read.
+  const [town, boardResult] = await Promise.all([supabase.rpc("pn_town"), supabase.rpc("pn_board").then(r => r, () => null)]);
+  const t = check(town) as TownData;
+  const board = boardResult && !boardResult.error ? (boardResult.data as Board | null) : null;
+  const award = (id: string) => board?.dunce_id === id ? "dunce" as const : board?.crown_id === id ? "crown" as const : undefined;
+  const dressed = (id: string, raw: unknown): Look | null => raw ? { ...normalizeLook(raw), ...(award(id) ? { award: award(id) } : {}) } : null;
+  // `me.look` stays as saved, because the closet edits it. Residents carry the crown or the cap.
   if (t.me) t.me.look = t.me.look ? normalizeLook(t.me.look) : null;
-  t.members = (t.members || []).map(m => ({ ...m, look: m.look ? normalizeLook(m.look) : null }));
+  t.members = (t.members || []).map(m => ({ ...m, look: dressed(m.id, m.look) }));
+  t.board = board?.rows?.length ? { ...board, rows: board.rows.map(r => ({ ...r, look: dressed(r.caretaker_id, r.look) })) } : null;
   return t;
 }
 

@@ -239,7 +239,7 @@ export function TownView({ members, wardId, meId, phase, frame, focusId, flight,
         {Object.entries(scene.anchors).map(([id, a]) => {
           const m = byId.get(id); if (!m) return null;
           return (
-            <div key={id} className="label" style={{ left: a.x * scale, top: (a.y - 1 + (scene.sign?.hostId === id ? 3 : 0)) * scale }}>
+            <div key={id} className="label" style={{ left: a.x * scale, top: (a.y - 1 - (a.lift ?? 0) + (scene.sign?.hostId === id ? 3 : 0)) * scale }}>
               <span className={`n ${id === wardId && id !== meId ? "you" : ""}`}>{m.name}</span>
               <ReactionParticles reactions={reactions.filter(r => r.memberId === id)} />
             </div>

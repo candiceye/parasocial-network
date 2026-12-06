@@ -3,7 +3,7 @@
    Built as a material map (one key per cell), then shaded per material:
    a darker tone on the bottom/right edge and under the fringe, never blended. */
 import { hexRGB, mix, mul } from "./color.js";
-import type { Grid } from "./grid.js";
+import { blank, fromRows, stamp, type Grid, type Layer } from "./grid.js";
 import type { Face } from "../../shared/health.js";
 
 /* Option lists are APPEND ONLY. Their order is the saved-look encoding used by
@@ -51,7 +51,11 @@ export interface Look {
   bottom?: Bottom;
   shoes?: boolean;
   shoeColor?: string;
+  /** Set by the app from the weekly caretaker leaderboard. Never saved with a look. */
+  award?: Award;
 }
+/** First place floats a crown over their head. Last place wears the dunce cap and a potato sack. */
+export type Award = "crown" | "dunce";
 export const DEFAULT_LOOK: Look = { hair: "Long", hat: "None", hairColor: HAIR_COLORS[0], skin: SKINS[0], outfit: "Hoodie", top: TOP_COLORS[0], bag: false, facialHair: "None" };
 
 export function normalizeLook(raw: unknown): Look {
@@ -555,6 +559,72 @@ const ATHLETIC_ROWS: Partial<Record<Outfit, string[]>> = {
 };
 for (const [outfit, rows] of Object.entries(ATHLETIC_ROWS)) check(rows, outfit, "tAaijL");
 
+/** Rows 13 through 21: a boxy burlap sack with a sewn patch, a frayed hem, and bare arms and legs.
+    `n` is the darker weave and patch. */
+const SACK_ROWS = [
+  "...tttttttttt...", "..AttttttttttA..", ".AAtttttttnttAA.",
+  ".AAtnnnttttttAA.", ".AAtnnnttttttAA.", ".AAttttttttttAA.",
+  "...ttttttnttt...", "...tLtt.ttLtt...", "....LLL..LLL....",
+];
+check(SACK_ROWS, "potato sack", "tAnL");
+const SACK = "#cfb083", SACK_WEAVE = "#b3925f";
+
+// Dunce cap: cream cone, shaded right side, slate D, pink brim. No outlines.
+const DUNCE_CAP = fromRows([
+  ".....cC.....",
+  ".....cC.....",
+  "....ccCC....",
+  "....ccCC....",
+  "...cccCCC...",
+  "...cdddCC...",
+  "..ccdccdCC..",
+  "..ccdccdCC..",
+  "..ccdccdCC..",
+  ".cccdddcCCC.",
+  ".ccccccCCCC.",
+  "bbbbbbbbBBBB",
+], { c: "#f6f0e2", C: "#e2d8c4", d: "#6878b0", b: "#f2a3b3", B: "#dc8b9d" }, "dunce cap");
+const DUNCE_X = 2, DUNCE_BRIM_ROW = 2, DUNCE_RISE = DUNCE_CAP.h - 1 - DUNCE_BRIM_ROW;
+
+export const CROWN = fromRows([
+  "y..yy..y",
+  "yy.yy.yy",
+  "yyyyyyyy",
+  "ypybbypy",
+  "YYYYYYYY",
+], { y: "#f9d65c", Y: "#e3b03f", p: "#f2a3b3", b: "#9fcbea" }, "crown");
+
+/** What a look actually wears. The dunce cap replaces the hat, and the sack replaces the outfit. */
+function worn(look: Look): Look {
+  if (look.award !== "dunce" || (look.hat === "None" && look.top === SACK && look.outfit === "Tee" && !look.bottom)) return look;
+  return { ...look, hat: "None", outfit: "Tee", top: SACK, bottom: undefined, bottomColor: undefined };
+}
+
+/** Art that sits above the 24 row sprite: the dunce cone, or the floating crown. Its bottom row
+    belongs directly above the sprite's first row. Null for a look without an award. */
+export function overhead(look: Look): Grid | null {
+  if (look.award === "dunce") {
+    const g = blank(W, DUNCE_RISE);
+    stamp(g, { ...DUNCE_CAP, h: DUNCE_RISE, cells: DUNCE_CAP.cells.slice(0, DUNCE_RISE) }, DUNCE_X, 0);
+    return g;
+  }
+  if (look.award === "crown") {
+    // One empty row between the crown and whatever is on top: hair, or the hat.
+    const hatless = materialMap(look)[0].every(k => k === null);
+    const g = blank(W, CROWN.h + (hatless ? 0 : 1));
+    stamp(g, CROWN, (W - CROWN.w) / 2, 0);
+    return g;
+  }
+  return null;
+}
+/** Draw a look's overhead art above a sprite whose top left corner is (x, y). Returns its height. */
+export function stampOverhead(dst: Grid, look: Look, x: number, y: number, owner?: string | null, layer: Layer = null): number {
+  const over = overhead(look);
+  if (!over) return 0;
+  stamp(dst, over, x, y - over.h, owner, layer);
+  return over.h;
+}
+
 const INK = "#4d4066";
 const lum = (c: string) => { const [r, g, b] = hexRGB(c); return 0.299 * r + 0.587 * g + 0.114 * b; };
 export const loOf = (c: string) => mix(mul(c, 0.88), "#7a5a9a", 0.1);
@@ -583,6 +653,7 @@ export interface CharOpts { tomatoed?: boolean; face?: Face; muddy?: boolean; bl
 
 /** Material map for a look + expression. Exported for tests. */
 export function materialMap(look: Look, expr: Expression = NEUTRAL, blink = false): (string | null)[][] {
+  look = worn(look);
   const M: (string | null)[][] = BODY.map(r => [...r].map(ch => (ch === "." ? null : ch)));
   const set = (x: number, y: number, v: string | null) => { if (x >= 0 && y >= 0 && x < W && y < H) M[y][x] = v; };
   const is = (x: number, y: number, v: string) => x >= 0 && y >= 0 && x < W && y < H && M[y][x] === v;
@@ -629,6 +700,8 @@ export function materialMap(look: Look, expr: Expression = NEUTRAL, blink = fals
     if (look.bottom === "Tighty whities") for (let x = 4; x <= 11; x++) if (is(x, 18, "j")) set(x, 18, "A");
   }
 
+  if (look.award === "dunce") SACK_ROWS.forEach((row, i) => [...row].forEach((key, x) => set(x, 13 + i, key === "." ? null : key)));
+
   // hair (z only fills empty cells, so back hair stays behind clothes and arms), then hat over it
   HAIR[look.hair].forEach((r, y) => [...r].forEach((ch, x) => { if (ch === "z" ? M[y][x] === null : ch !== ".") set(x, y, ch); }));
   const hat = HAT_ROWS[look.hat];
@@ -673,6 +746,7 @@ export function materialMap(look: Look, expr: Expression = NEUTRAL, blink = fals
 }
 
 export function character(look: Look, opts: CharOpts = {}): Grid {
+  look = worn(look);
   const { face = "smile", muddy = false, blink = false } = opts;
   const K = materialMap(look, { face, muddy }, blink);
   const top = look.top, hair = look.hairColor, skin = look.skin;
@@ -699,9 +773,14 @@ export function character(look: Look, opts: CharOpts = {}): Grid {
     b: { mid: "#8fd0c4", lo: "#72b8ab" }, B: { mid: "#f0c27a", lo: "#d9a75e" },
     q: { mid: hatC, lo: loOf(hatC) }, r: hatBand,
     Q: mix(hatC, "#ffffff", 0.38), o: "#ffffff", P: mix(hatC, "#ffb9b7", 0.6),
-    u: "#9b7457", U: "#7d5b42",
+    u: "#9b7457", U: "#7d5b42", n: SACK_WEAVE,
   };
   const cells = shade(K, ramps);
+  if (look.award === "dunce") {
+    // The brim sits on the crown of the head. Hair above it is tucked under the cone.
+    for (let y = 0; y < DUNCE_BRIM_ROW; y++) for (let x = DUNCE_X; x < DUNCE_X + DUNCE_CAP.w; x++) cells[y][x] = null;
+    for (let y = 0; y <= DUNCE_BRIM_ROW; y++) DUNCE_CAP.cells[DUNCE_RISE + y].forEach((c, x) => { if (c) cells[y][DUNCE_X + x] = c; });
+  }
   if (opts.tomatoed) {
     for (const [x, y] of [[4, 4], [5, 4], [4, 5], [3, 6], [4, 7], [11, 9], [12, 9], [11, 10], [7, 14], [8, 14], [6, 15], [7, 15], [8, 15], [9, 15], [8, 16], [8, 17], [5, 18]]) {
       if (cells[y][x]) cells[y][x] = y % 3 ? "#ed6253" : "#ba4445";

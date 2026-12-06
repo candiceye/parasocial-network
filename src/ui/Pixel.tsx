@@ -3,7 +3,7 @@ import { paint, unregister } from "../pixel/canvas";
 import type { Grid } from "../pixel/grid";
 import { textGrid } from "../pixel/font";
 import { blank, stamp, fillPoly, rect, put } from "../pixel/grid";
-import { character, type Look } from "../pixel/character";
+import { character, overhead, type Look } from "../pixel/character";
 import { TOMATO, POOP } from "../pixel/props";
 import { bodyEffects } from "../pixel/health-art";
 import { appearance, type Health } from "../../shared/health";
@@ -43,8 +43,11 @@ export { headGrid } from "../pixel/portrait";
 /** A character standing on a little grass tile, with their health effects. Animated by `frame`.
     `health` is null for someone without meters (waiting at the bus stop). */
 export function tileScene(look: Look, opts: { health?: Health | null; throwFrame?: number; frame?: number; w?: number; h?: number; blink?: boolean; phase?: Phase } = {}): Grid {
-  const { health = null, frame = 0, w = 56, h = 50, blink = false } = opts;
+  const { health = null, frame = 0, w = 56, blink = false } = opts;
   const app = appearance(health);
+  // A dunce cone or crown needs headroom, so the scene grows upward to fit it.
+  const over = overhead(look);
+  const h = (opts.h ?? 50) + Math.max(0, (over?.h ?? 0) - ((opts.h ?? 50) - 16 - 23));
   const g = blank(w, h);
   const cx = Math.floor(w / 2), feetY = h - 16;
   const ground = PHASES[opts.phase ?? "day"].world;
@@ -56,6 +59,7 @@ export function tileScene(look: Look, opts: { health?: Health | null; throwFrame
   if (app.dirt === "poop") for (const [px, py] of [[cx - 20, feetY + 1], [cx + 12, feetY + 4]]) stamp(g, POOP, px, py);
   const sprite = character(look, { tomatoed: app.splat, face: app.face, muddy: app.dirt === "stink" || app.dirt === "poop", blink: blink || frame % 17 === 5 });
   stamp(g, sprite, cx - 8, feetY - 22 + dy);
+  if (over) stamp(g, over, cx - 8, feetY - 22 + dy - over.h);
   bodyEffects((sprite, x, y) => stamp(g, sprite, x, Math.max(0, y)), app, cx, feetY, frame);
   if (opts.throwFrame !== undefined && opts.throwFrame >= 0 && opts.throwFrame < 3) {
     const path = [[0, 3], [7, -1], [15, 2]];
@@ -68,8 +72,10 @@ export function tileScene(look: Look, opts: { health?: Health | null; throwFrame
 /** A character with a soft shadow under the feet and no ground tile, for the detail sheet. Animated by `frame`.
     The sprite stands at column `cx`; `shadow` is one solid color. */
 export function characterScene(look: Look, opts: { health?: Health | null; frame?: number; w?: number; h?: number; cx?: number; shadow: string; blink?: boolean; garden?: boolean; night?: boolean }): Grid {
-  const { health = null, frame = 0, w = 34, h = 34, cx = 14, shadow, blink = false } = opts;
+  const { health = null, frame = 0, w = 34, cx = 14, shadow, blink = false } = opts;
   const app = appearance(health);
+  const over = overhead(look);
+  const h = (opts.h ?? 34) + Math.max(0, (over?.h ?? 0) - ((opts.h ?? 34) - 6 - 23));
   const g = blank(w, h);
   const feetY = h - 6;
   if (opts.garden) {
@@ -104,6 +110,7 @@ export function characterScene(look: Look, opts: { health?: Health | null; frame
   if (app.dirt === "poop") for (const [px, py] of [[cx - 13, feetY - 1], [cx + 7, feetY + 2]]) stamp(g, POOP, px, py);
   const sprite = character(look, { tomatoed: app.splat, face: app.face, muddy: app.dirt === "stink" || app.dirt === "poop", blink: blink || frame % 17 === 5 });
   stamp(g, sprite, cx - 8, feetY - 22 + dy);
+  if (over) stamp(g, over, cx - 8, feetY - 22 + dy - over.h);
   bodyEffects((sp, x, y) => stamp(g, sp, x, Math.max(0, y)), app, cx, feetY, frame);
   return g;
 }

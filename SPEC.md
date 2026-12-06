@@ -239,7 +239,33 @@ History events never name a habit: "Mira fed Derek", "Mira cleaned Derek up" (or
 
 The **Sack** shows 30 dim square slots in a 6-column, 5-row grid, one item per slot, including empty slots. New purchases across Food, Soap, Tomatoes and Markers share a server-enforced 30-item capacity. Successful purchase retries remain safe at capacity. Existing stock above 30 stays accessible on additional pages and can still be used.
 
-Bottom inventory icons open a centered **Use x1 [item]?** confirmation. Cancelling keeps the item. Tomatoes proceed to target selection; markers proceed to the message editor. Food is shown as a burger. Using it shows a larger animated ward eating, followed by their confirmed Fed state; no sack-count text. The success animation starts only after the use succeeds, respects reduced motion, and closes after a brief result view. A larger ward icon sits to the left of the bottom inventory row and opens their character card.
+Items are used from the Sack, which opens a centered **Use x1 [item]?** confirmation. Cancelling keeps the item. Tomatoes proceed to target selection; markers proceed to the message editor. Food is shown as a burger. Using it shows a larger animated ward eating, followed by their confirmed Fed state; no sack-count text. The success animation starts only after the use succeeds, respects reduced motion, and closes after a brief result view. A larger ward icon sits at the bottom left and opens their character card. Notices stack to its right instead of item icons: the caretaker ranking, the Sunday review, and how many habits are left today. Each opens its screen; the first two go away once opened.
+
+## Caretaker leaderboard, crown and dunce cap
+
+Every Sunday at noon Pacific each town's week is decided, and a **Caretakers** ranking appears.
+It ranks caretakers, not wards, by **how much of the week their ward was doing fine**
+(Clean and Fed both 2 or more). BUX do not count. Everyone's percent is shown.
+
+- **Scoring** counts real time, from the moment the week's ring exists until Sunday noon.
+  Every change to a ward's meters is logged with its time (`ward_state_log`, written by a
+  trigger on `ward_state`), and 3am drains are replayed between changes.
+- **Tomatoes** are not the caretaker's fault: while a splat is on, the Clean point it took
+  does not count against them.
+- **Ties** go to whoever kept the meters fuller on average, then to a random pick.
+- **Crown:** first place has a small crown floating above their head, over any hat. It is a
+  marker, not clothing, and changes nothing about their look.
+- **Dunce cap:** last place wears the dunce cap, which replaces their hat, and a potato
+  sack, which replaces their outfit. It is automatic: it cannot be bought off, taken off or
+  passed on. Their saved look is untouched and returns when the cap moves on.
+- **A good week for everyone:** if last place still scored 80% or more, nobody gets the cap.
+- Both last from Sunday noon until the next Sunday's ranking. A town of one is ranked alone
+  with no crown or cap. People at the bus stop are not ranked.
+- A banner on Home ("This week's caretaker ranking is in.") opens the ranking and goes away
+  once opened. Settings (Town) keeps a **Caretaker ranking** button, and a push goes out
+  when it is decided. The Sunday review banner also goes away for the day once opened.
+- `week_results` stores each decided week (names and looks are a snapshot). The 10 minute
+  tick calls `pn_decide_boards()`; residents read their town's latest result with `pn_board()`.
 
 ## Billboard
 

@@ -689,44 +689,6 @@ select.input { appearance: auto; }
 @keyframes item-toast-in { from { transform: translate(-50%, -12px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .item-toast { animation: none; } }
 
-/* Items sit directly over the town; scroll sideways when the row is full. */
-.home-items {
-  display: flex; gap: 2px; align-self: flex-start; max-width: 100%; padding: 0;
-  background: transparent; border: 0; box-shadow: none;
-  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
-}
-.home-items::-webkit-scrollbar { display: none; }
-/* Soft shadows separate the crisp item sprites from the busy town background. */
-.home-item .px { filter: drop-shadow(0 2px 2px rgba(43, 37, 64, .18)); }
-.home-item { flex: none; display: grid; place-items: center; padding: 2px; background: none; border: 0; }
-.home-item:focus-visible { outline: 2px solid #ffe9a3; outline-offset: 0; }
-
-/* Town setup examples are lighter than entered names and codes. */
-.town-setup .input::placeholder { opacity: .65; }
-.town-setup-back { align-self: flex-start; }
-
-/* Keep the empty town visible behind the waiting room, with readable copy. */
-.waiting-town-background { position: absolute; inset: 0; pointer-events: none; }
-.waiting-room > .note, .waiting-members-panel > .note { background: var(--card-in, var(--card)); padding: 10px 12px; }
-
-.hold-button { overflow: hidden; touch-action: none; -webkit-touch-callout: none; }
-.hold-button-fill { position: absolute; inset: 0 auto 0 0; background: var(--btn); pointer-events: none; }
-.hold-button-label { position: relative; }
-
-.town-switcher-layer { position: absolute; inset: 0; z-index: 14; }
-.town-switcher-layer .sheet { background: var(--card); }
-.town-row-name { overflow-wrap: anywhere; }
-.town-row-name small { display: block; margin-top: 4px; }
-.town-row-go { flex: none; font-size: 12px; }
-.switch-towns-trigger { margin-top: auto; }
-
-.profile-save { align-self: flex-start; }
-.profile-delete { margin-top: auto; text-align: center; padding-top: 24px; }
-.profile-delete > .linkbtn { display: block; margin-inline: auto; }
-.settings-bottom-action { margin-top: auto; text-align: center; padding-top: 24px; }
-.settings-bottom-action > .linkbtn { display: block; margin-inline: auto; }
-.settings-town-footer { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-top: 24px; }
-.town-leave-action { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
 .town-leave-action .row { flex-wrap: wrap; }
 .town-disband-action { flex: none; margin-left: auto; text-align: right; }
 
@@ -748,7 +710,10 @@ button.sack-slot:focus-visible { outline: 2px solid var(--ink); outline-offset: 
 .notify-enabled-text { color: #2c6a45; font-size: 12px; line-height: 1.5; }
 .notify-enabled-row .linkbtn { flex: none; }
 [data-phase="night"] .notify-enabled-text { color: #a5dba5; }
-.home-inventory-row .home-items { min-width: 0; align-self: flex-end; }
+/* Notices stack beside the ward, bottoms lined up with the ward's feet. */
+.home-notices { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.home-notices .banner { line-height: 1.4; }
+.home-notices .banner .px { flex: none; }
 .feeding-action { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
 .feeding-action > .inventory-actions { align-self: stretch; }
 .feeding-name { font-size: 20px; }
@@ -845,3 +810,19 @@ button.sack-slot:focus-visible { outline: 2px solid var(--ink); outline-offset: 
 .habit-edit-form { gap: 14px; }
 .habit-week-rule { margin: 0; text-align: center; font: 12px var(--font); color: #a8740f; }
 :root[data-phase="night"] .habit-week-rule { color: var(--btn); }
+
+/* Weekly caretaker leaderboard. */
+.board-note { margin: 0; }
+.board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.board-row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
+.board-row[data-you] { box-shadow: inset 0 0 0 2px var(--edge), 3px 3px 0 var(--edge); }
+.board-rank { width: 16px; font: 700 16px/1 var(--font); text-align: center; }
+.board-who { flex: 1; min-width: 0; }
+.board-name { font: 700 16px/1.2 var(--font); }
+.board-score { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; width: 64px; }
+.board-pct.member-meter-description { font: 700 16px/1 var(--font); }
+.board-bar { display: block; width: 100%; height: 6px; background: var(--panel); }
+.board-bar > span { display: block; height: 100%; }
+.board-bar > [data-tone="good"] { background: #5a9a6c; }
+.board-bar > [data-tone="okay"] { background: #c9a227; }
+.board-bar > [data-tone="low"] { background: #c95661; }

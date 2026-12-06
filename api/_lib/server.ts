@@ -8,7 +8,7 @@ import WebSocket from "ws";
 import { gameDay, isoDow, wallClock, weekStart } from "../../shared/time.js";
 import { makeRing, isSingleCycle, type Pair } from "../../shared/ring.js";
 import type { MeterAlert } from "../../shared/health.js";
-import { alertForCaretaker, groupDigest, alertForWard, nudgeText, revealText, REVIEW_TEXT, type Pronouns } from "../../shared/copy.js";
+import { alertForCaretaker, groupDigest, alertForWard, nudgeText, revealText, BOARD_TEXT, REVIEW_TEXT, type Pronouns } from "../../shared/copy.js";
 
 export function env(name: string): string {
   const v = process.env[name];
@@ -68,6 +68,13 @@ export async function rolloverAll(now = new Date()) {
     catch (e: any) { console.error(`rollover failed for ${g.id}: ${e?.message || e}`); }   // retried next run
   }
   return out;
+}
+
+/** Decide the caretaker leaderboard for every town whose week has reached Sunday noon. Returns how many were decided. */
+export async function decideBoards(): Promise<number> {
+  const { data, error } = await db().rpc("pn_decide_boards");
+  if (error) throw error;
+  return (data as number) || 0;
 }
 
 /* ---------------- Web Push ---------------- */
@@ -174,6 +181,15 @@ export async function runNotifications(now = new Date()) {
       if (!(await claim(`review:${p.id}:${today}`))) continue;
       await pushTo([p.id], { title: TITLE, body: REVIEW_TEXT, url: "/?review=1", tag: "review" });
       log.push(`review ${p.id}`);
+    }
+  }
+  // 5. Caretaker leaderboard, once it has been decided on Sunday afternoon
+  if (dow === 7 && hour >= 12 && hour < 23) {
+    const { data: boards } = await s.from("week_results").select("group_id").eq("week_start", weekStart(today));
+    for (const b of boards || []) for (const id of membersOf(b.group_id as string)) {
+      if (!(await claim(`board:${id}:${today}`))) continue;
+      await pushTo([id], { title: TITLE, body: BOARD_TEXT, url: "/?board=1", tag: "board" });
+      log.push(`board ${id}`);
     }
   }
   return { today, hour, sent: log };

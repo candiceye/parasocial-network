@@ -394,6 +394,7 @@ export function MemberSheet({ town, member, habits, onChecked, onClose, onMember
         <div className="grow">
           <div className="k member-ward-label">{isYourWard ? "Your Ward" : caretaker ? `${caretaker.name}'s Ward` : "Waiting"}</div>
           <div className="nm">{member.name}{isMe ? " (you)" : ""}</div>
+          {member.look?.award === "crown" && <div className="sub2 member-award">Top caretaker</div>}
         </div>
       </div>
       </div>
