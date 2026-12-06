@@ -689,6 +689,32 @@ select.input { appearance: auto; }
 @keyframes item-toast-in { from { transform: translate(-50%, -12px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .item-toast { animation: none; } }
 
+/* Town setup examples are lighter than entered names and codes. */
+.town-setup .input::placeholder { opacity: .65; }
+.town-setup-back { align-self: flex-start; }
+
+/* Keep the empty town visible behind the waiting room, with readable copy. */
+.waiting-town-background { position: absolute; inset: 0; pointer-events: none; }
+.waiting-room > .note, .waiting-members-panel > .note { background: var(--card-in, var(--card)); padding: 10px 12px; }
+
+.hold-button { overflow: hidden; touch-action: none; -webkit-touch-callout: none; }
+.hold-button-fill { position: absolute; inset: 0 auto 0 0; background: var(--btn); pointer-events: none; }
+.hold-button-label { position: relative; }
+
+.town-switcher-layer { position: absolute; inset: 0; z-index: 14; }
+.town-switcher-layer .sheet { background: var(--card); }
+.town-row-name { overflow-wrap: anywhere; }
+.town-row-name small { display: block; margin-top: 4px; }
+.town-row-go { flex: none; font-size: 12px; }
+.switch-towns-trigger { margin-top: auto; }
+
+.profile-save { align-self: flex-start; }
+.profile-delete { margin-top: auto; text-align: center; padding-top: 24px; }
+.profile-delete > .linkbtn { display: block; margin-inline: auto; }
+.settings-bottom-action { margin-top: auto; text-align: center; padding-top: 24px; }
+.settings-bottom-action > .linkbtn { display: block; margin-inline: auto; }
+.settings-town-footer { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-top: 24px; }
+.town-leave-action { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
 .town-leave-action .row { flex-wrap: wrap; }
 .town-disband-action { flex: none; margin-left: auto; text-align: right; }
 
