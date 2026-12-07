@@ -842,7 +842,7 @@ button.sack-slot:focus-visible { outline: 2px solid var(--ink); outline-offset: 
 .board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .board-row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
 .board-row[data-you] { box-shadow: inset 0 0 0 2px var(--edge), 3px 3px 0 var(--edge); }
-.board-rank { width: 16px; font: 700 16px/1 var(--font); text-align: center; }
+.board-rank { flex: none; min-width: 28px; white-space: nowrap; font: 700 16px/1 var(--font); text-align: center; }
 .board-who { flex: 1; min-width: 0; }
 .board-name { font: 700 16px/1.2 var(--font); }
 .board-score { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; width: 64px; }
