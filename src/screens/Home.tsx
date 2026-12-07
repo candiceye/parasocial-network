@@ -2,7 +2,7 @@ import { CloseButton } from "../ui/CloseButton";
 import { CARE, CareAction, careKey, careFullMessage } from "./Care";
 import { SignShop, SignEditor, SignView, MARKER_ITEM, signRequestKey, welcomeMessage } from "./Billboard";
 import { History } from "./History";
-import { DOLLAR_BILL, HISTORY_SCROLL, HUD_SHOP, INVENTORY_SACK, TASK_COMPLETE, shopWithSparkles } from "../pixel/icons";
+import { DOLLAR_BILL, HISTORY_SCROLL, HUD_SHOP, INVENTORY_SACK, shopWithSparkles } from "../pixel/icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TOMATO } from "../pixel/props";
 import { TomatoAction, tomatoBlock, tomatoRequestKey } from "./Tomatoes";
@@ -213,8 +213,6 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
   }, [boardOpen, board, boardKey]);
   const boardIsNew = !!board && board.week_start === town.week_start && boardOpened !== board.week_start;
   const reviewDue = sunday && inRing && reviewOpened !== weekStart(today);
-  const todayCount = mine?.days?.find(d => d.day === today);
-  const habitsLeft = todayCount && todayCount.done !== null ? Math.max(0, todayCount.total - todayCount.done) : 0;
   const night = phase === "night";
 
   const count = me.tomatoes ?? 0;
@@ -306,10 +304,9 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
             <Pixel grid={characterScene(ward.look, { health: healthOf(ward), frame, w: 36, h: 34, cx: 17, shadow: groundColor(phase) })} scale={3} label={ward.name} />
           </button>}
           {/* Notices sit beside the ward. Items live in the Sack. */}
-          {(boardIsNew || reviewDue || habitsLeft > 0) && <div className="home-notices">
+          {(boardIsNew || reviewDue) && <div className="home-notices">
             {boardIsNew && <button className="banner" onClick={() => { sfx("tap"); setOverlay({ k: "board" }); }}><Pixel grid={CROWN} scale={2} />This week's caretaker ranking is in.</button>}
             {reviewDue && <button className="banner" onClick={() => setOverlay({ k: "review" })}><Icon name="pen" />Review your habits for next week.</button>}
-            {habitsLeft > 0 && <button className="banner" onClick={() => { sfx("tap"); setOverlay({ k: "log" }); }}><Pixel grid={TASK_COMPLETE} scale={2} />{habitsLeft === 1 ? "1 habit left today." : `${habitsLeft} habits left today.`}</button>}
           </div>}
         </div>
         <button className="btn home-log" onClick={() => { sfx("tap"); setOverlay({ k: "log" }); }}>Check off a task</button>
