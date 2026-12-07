@@ -62,11 +62,11 @@ def exercise(env):
     assert [(r['name'], r['pct'], r['place']) for r in res['rows']] == [('Bo', 100, 1), ('Cy', 100, 1), ('Ana', 29, 3)], res['rows']
     assert res['week_start'] == WK and set(res['crown_ids']) == {B, C} and res['dunce_id'] == A
 
-    # Midweek counts the week so far: by Wednesday 3am nobody has slipped, so nobody is crowned or capped.
+    # Midweek counts the week so far: by Wednesday 3am nobody has slipped, so everyone is crowned and nobody is capped.
     sql("delete from town_standings")
     sql(f"select pn_decide_standing('{G}','2026-12-02')")
     res = json.loads(sql(f"select to_jsonb(r) from town_standings r where group_id='{G}'"))
-    assert [r['pct'] for r in res['rows']] == [100, 100, 100] and res['crown_ids'] == [] and res['dunce_id'] is None
+    assert [r['pct'] for r in res['rows']] == [100, 100, 100] and set(res['crown_ids']) == {A, B, C} and res['dunce_id'] is None
     # By Friday Ana's ward has been hungry since Wednesday.
     sql(f"select pn_decide_standing('{G}','2026-12-04')")
     res = json.loads(sql(f"select to_jsonb(r) from town_standings r where group_id='{G}' and day='2026-12-04'"))
