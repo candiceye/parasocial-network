@@ -855,3 +855,4 @@ button.sack-slot:focus-visible { outline: 2px solid var(--ink); outline-offset: 
 .reveal-places { display: flex; flex-direction: column; gap: 8px; }
 .reveal-place { gap: 10px; align-items: center; }
 .reveal-place strong { font: 700 12px/1.3 var(--font); }
+.hud-town-row { display: flex; align-items: flex-start; gap: 4px; }

@@ -2,7 +2,7 @@ import { CloseButton } from "../ui/CloseButton";
 import { CARE, CareAction, careKey, careFullMessage } from "./Care";
 import { SignShop, SignEditor, SignView, MARKER_ITEM, signRequestKey, welcomeMessage } from "./Billboard";
 import { History } from "./History";
-import { DOLLAR_BILL, HISTORY_SCROLL, HUD_SHOP, INVENTORY_SACK, shopWithSparkles } from "../pixel/icons";
+import { DOLLAR_BILL, HISTORY_SCROLL, HUD_CROWN, HUD_SHOP, INVENTORY_SACK, shopWithSparkles } from "../pixel/icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TOMATO } from "../pixel/props";
 import { TomatoAction, tomatoBlock, tomatoRequestKey } from "./Tomatoes";
@@ -11,7 +11,7 @@ import { BusStopSheet, MemberSheet, Sheet } from "./Sheets";
 import { Reveal, Review } from "./Weekly";
 import { Settings } from "./Settings";
 import { Board } from "./Board";
-import { CROWN } from "../pixel/character";
+import { AwardNotice, awardChange } from "../ui/AwardNotice";
 import { Customizer } from "./Customizer";
 import { Icon, Pixel, PixelText, headGrid, characterScene } from "../ui/Pixel";
 import { healthOf } from "../../shared/health";
@@ -200,18 +200,25 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
   }, [reviewOpen, today, reviewKey]);
   // The same goes for the caretaker ranking, which is decided on Sunday afternoon.
   const board = town.board ?? null;
-  const boardKey = `pn-board-opened:${me.id}:${town.group?.id}`;
-  const readBoardOpened = () => { try { return localStorage.getItem(boardKey); } catch { return null; } };
-  const [boardOpened, setBoardOpened] = useState(readBoardOpened);
-  // Each town remembers its own ranking, so switching towns reads that town's flag.
-  useEffect(() => { setBoardOpened(readBoardOpened()); }, [boardKey]);
-  const boardOpen = overlay?.k === "board" && !!board;
-  useEffect(() => {
-    if (!boardOpen || !board) return;
-    setBoardOpened(board.week_start);
-    try { localStorage.setItem(boardKey, board.week_start); } catch { /* Storage may be unavailable. */ }
-  }, [boardOpen, board, boardKey]);
-  const boardIsNew = !!board && board.week_start === town.week_start && boardOpened !== board.week_start;
+  // The crown and dunce cap move at 3am. Tell the person once when theirs changed since the standing they last saw.
+  const awardKey = `pn-award-seen:${me.id}:${town.group?.id}`;
+  const heldNow = { crown: !!board?.crown_ids.includes(me.id), dunce: board?.dunce_id === me.id };
+  const [awardSeenDay, setAwardSeenDay] = useState<string | null>(null);
+  const awardNews = useMemo(() => {
+    if (!board || awardSeenDay === board.day) return null;
+    let seen: { day?: string; crown?: boolean; dunce?: boolean } = {};
+    try { seen = JSON.parse(localStorage.getItem(awardKey) || "{}") || {}; } catch { /* Storage may be unavailable. */ }
+    if (seen.day === board.day) return null;
+    const leader = board.rows.find(r => board.crown_ids.includes(r.caretaker_id) && r.caretaker_id !== me.id)?.name ?? null;
+    return awardChange({ crown: !!seen.crown, dunce: !!seen.dunce }, heldNow, leader);
+  }, [board, awardKey, awardSeenDay, heldNow.crown, heldNow.dunce, me.id]);
+  const rememberAward = useCallback(() => {
+    if (!board) return;
+    try { localStorage.setItem(awardKey, JSON.stringify({ day: board.day, ...heldNow })); } catch { /* Storage may be unavailable. */ }
+    setAwardSeenDay(board.day);
+  }, [board, awardKey, heldNow.crown, heldNow.dunce]);
+  // Nothing changed: quietly note today's standing as seen.
+  useEffect(() => { if (board && !awardNews && awardSeenDay !== board.day) rememberAward(); }, [board, awardNews, awardSeenDay, rememberAward]);
   const reviewDue = sunday && inRing && reviewOpened !== weekStart(today);
   const night = phase === "night";
 
@@ -252,6 +259,7 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
     <>
       <div className="home-layers" inert={editingLook || reviewingHabits} aria-hidden={editingLook || reviewingHabits || undefined}>
       {checkInNotice && overlay === null && onDismissCheckIn && <DailyCheckInNotice onDismiss={onDismissCheckIn} />}
+      {!checkInNotice && overlay === null && awardNews && <AwardNotice change={awardNews} look={mine?.look ?? me.look} onDismiss={rememberAward} />}
       {toast && (() => {
         const t = toast.item, art = t === "tomatoes" ? TOMATO : t === "signs" ? MARKER_ITEM : CARE[t].art;
         const name = t === "tomatoes" ? "Tomato" : t === "signs" ? "Marker" : CARE[t].name;
@@ -283,9 +291,14 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
             {hudTool("inventory", "Sack", "Open inventory", INVENTORY_SACK, 2)}
             {hudTool("balance", `${dollars} BUX`, `Open balance, ${dollars} BUX`, DOLLAR_BILL, 2)}
           </div>
+          <div className="hud-town-row">
+          {board && <button type="button" className="hud-action hud-tool" aria-label="Open ranking" aria-haspopup="dialog" onClick={() => { sfx("tap"); setOverlay({ k: "board" }); }}>
+            <span className="hud-tool-art"><Pixel grid={HUD_CROWN} scale={2} /></span><span className="k">Ranking</span>
+          </button>}
           <div className="hud-town-tools">
             {hudTool("history", "History", "Open History", HISTORY_SCROLL, 2)}
             {hudTool("shop", "Shop", "Open shop", HUD_SHOP, 2)}
+          </div>
           </div>
         </div>
       </div>}
@@ -304,8 +317,7 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
             <Pixel grid={characterScene(ward.look, { health: healthOf(ward), frame, w: 36, h: 34, cx: 17, shadow: groundColor(phase) })} scale={3} label={ward.name} />
           </button>}
           {/* Notices sit beside the ward. Items live in the Sack. */}
-          {(boardIsNew || reviewDue) && <div className="home-notices">
-            {boardIsNew && <button className="banner" onClick={() => { sfx("tap"); setOverlay({ k: "board" }); }}><Pixel grid={CROWN} scale={2} />This week's caretaker ranking is in.</button>}
+          {reviewDue && <div className="home-notices">
             {reviewDue && <button className="banner" onClick={() => setOverlay({ k: "review" })}><Icon name="pen" />Review your habits for next week.</button>}
           </div>}
         </div>
@@ -390,7 +402,7 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
           onLog={() => setOverlay({ k: "log" })} onMemberChange={id => { setWardCare(null); setOverlay({ k: "member", id }); }} onClose={close} /> : null;
       })()}
       {overlay?.k === "bus" && <BusStopSheet town={town} onClose={close} onPractice={() => setOverlay({ k: "log" })} />}
-      {overlay?.k === "settings" && <Settings town={town} initialSection={overlay.section} onClose={close} onEditLook={() => setEditingLook(true)} onReview={() => setReviewingHabits(true)} onBoard={board ? () => setOverlay({ k: "board" }) : undefined} onChanged={refresh} />}
+      {overlay?.k === "settings" && <Settings town={town} initialSection={overlay.section} onClose={close} onEditLook={() => setEditingLook(true)} onReview={() => setReviewingHabits(true)} onChanged={refresh} />}
       {overlay?.k === "board" && board && <Board town={town} board={board} onClose={close} />}
       {overlay?.k === "review" && <Review town={town} habits={habits} logs={logs} onClose={() => { history.replaceState(null, "", "/"); close(); }} onSaved={refresh} />}
       </div>

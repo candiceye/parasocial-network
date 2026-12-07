@@ -33,9 +33,10 @@ export function Reveal({ town, onDone }: { town: TownData; onDone: () => void })
   const newbies = town.last_ring.length ? town.members.filter(m => m.in_ring && !lastIds.has(m.id)) : [];
   // First and last place from the ranking decided on Sunday, if there was one.
   const lastWeek = town.board && town.board.week_start === addDays(town.group!.current_week!, -7) ? town.board : null;
+  const firsts = lastWeek ? lastWeek.rows.filter(r => r.place === 1) : [];
   const places = lastWeek ? [
-    { row: lastWeek.rows[0], place: "First place", note: lastWeek.crown_id ? "Wears the crown this week." : "" },
-    { row: lastWeek.rows[lastWeek.rows.length - 1], place: "Last place", note: lastWeek.dunce_id ? "Wears the dunce cap this week." : "" },
+    ...firsts.map(row => ({ row, place: "First place", note: lastWeek.crown_ids.includes(row.caretaker_id) ? "Wears a crown today." : "" })),
+    ...lastWeek.rows.slice(-1).filter(row => row.place !== 1).map(row => ({ row, place: "Last place", note: lastWeek.dunce_id === row.caretaker_id ? "Wears the dunce cap today." : "" })),
   ] : [];
   async function go() {
     setBusy(true); sfx("tap");

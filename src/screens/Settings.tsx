@@ -5,7 +5,6 @@ import { useState } from "react";
 import { SectionTabs } from "../ui/SectionTabs";
 import { Pixel, PixelText } from "../ui/Pixel";
 import { CLOTHES_HANGER, checkbox } from "../pixel/icons";
-import { CROWN } from "../pixel/character";
 import { NotifySetup } from "./NotifySetup";
 import { DeleteAccount } from "./DeleteAccount";
 import { InviteCard } from "./GroupSetup";
@@ -23,7 +22,7 @@ function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange:
   );
 }
 
-export function Settings({ town, onClose, onEditLook, onReview, onBoard, onChanged, initialSection = "Profile" }: { town: TownData; onClose: () => void; onEditLook: () => void; onReview: () => void; onBoard?: () => void; onChanged: () => void; initialSection?: "Profile" | "Device" | "Town" }) {
+export function Settings({ town, onClose, onEditLook, onReview, onChanged, initialSection = "Profile" }: { town: TownData; onClose: () => void; onEditLook: () => void; onReview: () => void; onChanged: () => void; initialSection?: "Profile" | "Device" | "Town" }) {
   const me = town.me!;
   const [section, setSection] = useState<"Profile" | "Device" | "Town">(initialSection);
   const [sound, setSound] = useState(prefs.sound);
@@ -72,7 +71,6 @@ export function Settings({ town, onClose, onEditLook, onReview, onBoard, onChang
       </>}
       {section === "Town" && <>
         {town.group && !confirmDisband && <InviteCard code={town.group.invite_code} />}
-        {onBoard && !confirmDisband && <button className="btn ghost" onClick={onBoard}><span aria-hidden="true"><Pixel grid={CROWN} scale={2} /></span>Caretaker ranking</button>}
         <TownManagement town={town} onChanged={onChanged} onDisband={onClose} onConfirmingChange={setConfirmDisband} disbandActionTarget={disbandActionTarget} />
         {!confirmDisband && <TownSwitcher town={town} onSwitched={() => { onChanged(); onClose(); }} />}
         {!confirmDisband && <div className="settings-town-footer">

@@ -241,32 +241,32 @@ The **Sack** shows 30 dim square slots in a 6-column, 5-row grid, one item per s
 
 Items are used from the Sack, which opens a centered **Use x1 [item]?** confirmation. Cancelling keeps the item. Tomatoes proceed to target selection; markers proceed to the message editor. Food is shown as a burger. Using it shows a larger animated ward eating, followed by their confirmed Fed state; no sack-count text. The success animation starts only after the use succeeds, respects reduced motion, and closes after a brief result view. A larger ward icon sits at the bottom left and opens their character card. Notices stack to its right instead of item icons: the caretaker ranking and the Sunday review. Each opens its screen and goes away once opened.
 
-## Caretaker leaderboard, crown and dunce cap
+## Caretaker ranking, crown and dunce cap
 
-Every Sunday at noon Pacific each town's week is decided, and a **Caretakers** ranking appears.
-It ranks caretakers, not wards, by **how much of the week their ward was doing fine**
-(Clean and Fed both 2 or more). BUX do not count. Everyone's percent is shown.
+Every night at 3am Pacific each town's standing is decided from **the week so far**. It
+ranks caretakers, not wards, by how much of that time their ward was doing fine (Clean and
+Fed both 2 or more). BUX do not count. Everyone's percent is shown.
 
-- **Scoring** counts real time, from the moment the week's ring exists until Sunday noon.
-  Every change to a ward's meters is logged with its time (`ward_state_log`, written by a
-  trigger on `ward_state`), and 3am drains are replayed between changes.
+- **Scoring** counts real time from the moment the week's ring exists. Every change to a
+  ward's meters is logged with its time (`ward_state_log`), and 3am drains are replayed.
 - **Tomatoes** are not the caretaker's fault: while a splat is on, the Clean point it took
   does not count against them.
-- **Ties** go to whoever kept the meters fuller on average, then to a random pick.
-- **Crown:** first place has a small crown floating above their head, over any hat. It is a
-  marker, not clothing, and changes nothing about their look.
-- **Dunce cap:** last place wears the dunce cap, which replaces their hat, and a potato
-  sack, which replaces their outfit. It is automatic: it cannot be bought off, taken off or
-  passed on. Their saved look is untouched and returns when the cap moves on.
-- **A good week for everyone:** if last place still scored 80% or more, nobody gets the cap.
-- Both last from Sunday noon until the next Sunday's ranking. A town of one is ranked alone
-  with no crown or cap. People at the bus stop are not ranked.
-- A banner on Home ("This week's caretaker ranking is in.") opens the ranking and goes away
-  once opened. Settings (Town) keeps a **Caretaker ranking** button, and a push goes out
-  when it is decided. The Sunday review banner also goes away for the day once opened.
-- The Monday reveal shows last week's first and last place, with their percent and who wears the crown or cap.
-- `week_results` stores each decided week (names and looks are a snapshot). The 10 minute
-  tick calls `pn_decide_boards()`; residents read their town's latest result with `pn_board()`.
+- **Crown:** everyone tied on the top percent has a small crown floating above their head,
+  over any hat. It is a marker, not clothing. If the whole town is tied, nobody has one.
+- **Dunce cap:** only the very bottom person wears it, with a potato sack that replaces
+  their outfit. A tie at the bottom goes to whoever kept the meters lower, then a random
+  pick, and the current holder keeps it while still tied. It cannot be bought off, taken off
+  or passed on. Their saved look is untouched.
+- **A good week for everyone:** if last place is at 80% or more, nobody gets the cap.
+- **Monday** uses the final standing of the week that just ended, and the Monday reveal
+  shows its first and last place. A town's first week has no ranking. A town of one is
+  ranked alone with no crown or cap. People at the bus stop are not ranked.
+- **Ranking** button (a crown, left of History) opens the standings any day.
+- **Notice:** on the first open after the standing changes for you, a centered notice
+  follows the daily check-in reward: you got the crown, you lost the crown (naming who is
+  ahead), you got the dunce cap, or the dunce cap moved on. No push is sent.
+- `town_standings` stores one standing per town per game day. The 10 minute tick calls
+  `pn_decide_standings()`; residents read their town's latest with `pn_board()`.
 
 ## Billboard
 

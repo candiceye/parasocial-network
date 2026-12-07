@@ -54,40 +54,42 @@ def exercise(env):
     # A later state logged late still drains at each boundary it skipped.
     assert sql(f"select fine_seconds from pn_week_scores('{S}','{WK}',{until})") == str(2 * 86400)
 
-    assert sql(f"select pn_decide_board('{G}','{WK}')") == 't'
-    assert sql(f"select pn_decide_board('{G}','{WK}')") == 'f'   # decided once
-    res = json.loads(sql(f"select to_jsonb(r) from week_results r where group_id='{G}'"))
-    assert [r['name'] for r in res['rows']] == ['Bo', 'Cy', 'Ana'], res['rows']
-    assert [r['pct'] for r in res['rows']] == [100, 100, 31] and res['rows'][0]['ward_name'] == 'Cy'
-    assert res['crown_id'] == B and res['dunce_id'] == A   # full meters beat barely fine on a tie
+    # Monday's standing is the whole week that just ended. Bo and Cy tie at 100% and both wear a crown.
+    sql(f"update groups set started_on='2026-11-23'")
+    assert sql(f"select pn_decide_standing('{G}','2026-12-07')") == 't'
+    assert sql(f"select pn_decide_standing('{G}','2026-12-07')") == 'f'   # decided once
+    res = json.loads(sql(f"select to_jsonb(r) from town_standings r where group_id='{G}'"))
+    assert [(r['name'], r['pct'], r['place']) for r in res['rows']] == [('Bo', 100, 1), ('Cy', 100, 1), ('Ana', 29, 3)], res['rows']
+    assert res['week_start'] == WK and set(res['crown_ids']) == {B, C} and res['dunce_id'] == A
 
-    # Solo: ranked alone, no crown or cap.
-    sql(f"select pn_decide_board('{S}','{WK}')")
-    assert sql(f"select crown_id is null and dunce_id is null and jsonb_array_length(rows)=1 from week_results where group_id='{S}'") == 't'
+    # Midweek counts the week so far: by Wednesday 3am nobody has slipped, so nobody is crowned or capped.
+    sql("delete from town_standings")
+    sql(f"select pn_decide_standing('{G}','2026-12-02')")
+    res = json.loads(sql(f"select to_jsonb(r) from town_standings r where group_id='{G}'"))
+    assert [r['pct'] for r in res['rows']] == [100, 100, 100] and res['crown_ids'] == [] and res['dunce_id'] is None
+    # By Friday Ana's ward has been hungry since Wednesday.
+    sql(f"select pn_decide_standing('{G}','2026-12-04')")
+    res = json.loads(sql(f"select to_jsonb(r) from town_standings r where group_id='{G}' and day='2026-12-04'"))
+    assert res['rows'][-1]['name'] == 'Ana' and res['rows'][-1]['pct'] == 50 and res['dunce_id'] == A and set(res['crown_ids']) == {B, C}
 
-    # A good week for everyone: nobody gets the cap.
-    sql(f"delete from week_results; delete from ward_state_log where ward_id='{B}'")
-    log(B, *start, 3, 3, 'false', '2026-11-30')
-    log(B, '2026-12-02', '03:00', 3, 3, 'false', '2026-12-02')
-    log(B, '2026-12-04', '03:00', 3, 3, 'false', '2026-12-04')   # 2/2 Sat, 1/1 from Sunday 3am: 9 hours short
-    sql(f"select pn_decide_board('{G}','{WK}')")
-    res = json.loads(sql(f"select to_jsonb(r) from week_results r where group_id='{G}'"))
-    assert res['rows'][-1]['name'] == 'Ana' and res['rows'][-1]['pct'] == 94 and res['dunce_id'] is None and res['crown_id'] == B
+    # A town's first week has no ranking, and one person alone gets no crown.
+    sql("delete from town_standings")
+    sql(f"update groups set started_on='{WK}' where id='{G}'")
+    assert sql(f"select pn_decide_standing('{G}','2026-12-04')") == 'f'
+    sql(f"select pn_decide_standing('{S}','2026-12-04')")
+    assert sql(f"select crown_ids='{{}}' and dunce_id is null and jsonb_array_length(rows)=1 from town_standings where group_id='{S}'") == 't'
 
-    # No history, no result. The tick decides past weeks only once Sunday noon has passed.
-    sql("delete from week_results; delete from ward_state_log where group_id<>'%s'" % G)
-    assert sql("select pn_decide_boards()") == '1' and sql("select count(*) from week_results") == '1'
-    assert sql("select pn_decide_boards()") == '0'
-
-    # Residents read their town's latest result. Outsiders and anonymous callers get nothing.
+    # The tick saves today's standing once per town. Residents read their own town's.
+    sql("delete from town_standings; update groups set started_on='2026-11-23'")
+    sql("create or replace function pn_today() returns date language sql stable as $$select date '2026-12-05'$$")
+    assert sql("select pn_decide_standings()") == '2' and sql("select pn_decide_standings()") == '0'
     board = json.loads(sql("select pn_board()", A))
-    assert board['week_start'] == WK and board['crown_id'] == B and len(board['rows']) == 3
-    assert sql("select pn_board()", D) == ''
+    assert board['day'] == '2026-12-05' and set(board['crown_ids']) == {B, C} and board['dunce_id'] == A and len(board['rows']) == 3
     sql("select pn_board()", fails='Not signed in')
-    sql("set role authenticated; select * from week_results", fails='permission denied')
-    sql("set role authenticated; select pn_decide_boards()", fails='permission denied')
-    # Results older than last week stop applying.
-    sql("create or replace function pn_today() returns date language sql stable as $$select date '2026-12-14'$$")
+    sql("set role authenticated; select * from town_standings", fails='permission denied')
+    sql("set role authenticated; select pn_decide_standings()", fails='permission denied')
+    # Standings older than yesterday stop applying.
+    sql("create or replace function pn_today() returns date language sql stable as $$select date '2026-12-08'$$")
     assert sql("select pn_board()", A) == ''
     print('caretaker board ok')
 

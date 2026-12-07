@@ -45,7 +45,6 @@ export function nudgeText(wardName: string, self: boolean): string {
   return self ? "You haven't logged a habit today. Any one counts." : `You haven't logged a habit today. Any one helps ${wardName}.`;
 }
 export const REVIEW_TEXT = "Review your habits for next week.";
-export const BOARD_TEXT = "This week's caretaker ranking is in.";
 export function revealText(wardName: string, self: boolean): string {
   return self ? "New week! You're looking after yourself." : `New week! You're looking after ${wardName}.`;
 }

@@ -64,6 +64,20 @@ export const HISTORY_SCROLL = fromRows([
   "..bbbbbbbb..",
 ], { b: "#ae7945", p: "#f5d895", h: "#fff1c9", i: "#8b6347" }, "history scroll");
 
+/** Ranking button: a gold crown with the same brown edge as the History scroll. */
+export const HUD_CROWN = fromRows([
+  ".b....bb....b.",
+  "byb..byyb..byb",
+  "byyb.byyb.byyb",
+  "byyybyyyybyyyb",
+  "bhhhhhhhhhhhhb",
+  "byyyyyyyyyyyyb",
+  "byypyyccyypyyb",
+  "byyyyyyyyyyyyb",
+  "bddddddddddddb",
+  ".bbbbbbbbbbbb.",
+], { b: "#ae7945", y: "#f9d65c", h: "#fff1c9", d: "#e3b03f", p: "#f2a3b3", c: "#9fcbea" }, "hud crown");
+
 export const HISTORY_BOOK = fromRows([
   "..ddddddddd.",
   ".dpppppppppd",
