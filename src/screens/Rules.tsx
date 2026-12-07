@@ -1,0 +1,75 @@
+import { useEffect, useRef, useState } from "react";
+import { CloseButton } from "../ui/CloseButton";
+import { Pixel, characterScene, tileScene } from "../ui/Pixel";
+import { useModalStack } from "../ui/useModalStack";
+import { DEFAULT_LOOK, type Look } from "../pixel/character";
+import { DOLLAR_BILL, meterPillGrid } from "../pixel/icons";
+import { TOMATO } from "../pixel/props";
+import { currentSheetShadow } from "../pixel/phase";
+import { sfx } from "../lib/sound";
+import type { Health } from "../../shared/health";
+
+const LEVELS = { fed: ["Starving", "Hungry", "Fine", "Full"], clean: ["Filthy", "Stinky", "Fine", "Clean"] } as const;
+const OK: Health = { clean: 3, fed: 3, splatted: false };
+
+/** Every level of both bars, drawn with the same meters as the character card. */
+function Meters() {
+  return <>{(["fed", "clean"] as const).map(kind => <div key={kind} className="rules-meters">
+    <span className="rules-meter-name">{kind === "fed" ? "Fed" : "Clean"}</span>
+    {[3, 2, 1, 0].map(v => <div key={v} className="rules-meter-row">
+      <Pixel grid={meterPillGrid(kind, v)} scale={2} label={`${v} of 3`} />
+      <span className="member-meter-description" data-tone={v === 3 ? "good" : v === 2 ? "okay" : "low"}>{LEVELS[kind][v]}</span>
+      <span className="sub2">{v} of 3</span>
+    </div>)}
+  </div>)}</>;
+}
+
+/** How the town works, as a short stack of cards. Opened from the ? button on the Ranking page. */
+export function Rules({ look, onClose }: { look: Look | null; onClose: () => void }) {
+  const [k, setK] = useState(0);
+  const dialog = useRef<HTMLDivElement>(null);
+  const next = useRef<HTMLButtonElement>(null);
+  useModalStack(dialog);
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    next.current?.focus({ preventScroll: true });
+    return () => { if (previous?.isConnected) previous.focus({ preventScroll: true }); };
+  }, []);
+  const me = look ?? DEFAULT_LOOK;
+  const person = (l: Look, health: Health) => <Pixel grid={characterScene(l, { health, frame: 3, w: 34, cx: 17, shadow: currentSheetShadow() })} scale={3} />;
+  const cards = [
+    { title: "Your ward", art: <Pixel grid={tileScene(me, { health: OK, frame: 2, w: 56, h: 50 })} scale={3} />,
+      lines: ["Each week you look after one friend's character. That's your ward.", "Someone else looks after yours."] },
+    { title: "BUX", art: <Pixel grid={DOLLAR_BILL} scale={6} />,
+      lines: ["Each habit you check off earns 1 BUX, up to 5 a day.", "Opening the app earns 1 more.", "Food and Soap cost 1 BUX each."] },
+    { title: "Clean and Fed", art: null, body: <>
+        <p className="rules-line">Every character has two bars. Both drop by 1 every night at 3am.</p>
+        <Meters />
+        <p className="rules-line"><b>Doing fine</b> means both bars are at 2 or more. That is what the ranking counts.</p>
+        <p className="rules-line">Food adds 1 Fed. Soap adds 1 Clean.</p>
+      </>, lines: [] },
+    { title: "Tomatoes", art: <div className="rules-art-row"><Pixel grid={TOMATO} scale={6} />{person(me, { clean: 2, fed: 3, splatted: true })}</div>,
+      lines: ["A tomato costs 2 BUX. Throw it at anyone except your own ward.", "It takes 1 Clean and leaves a splat.", "The splat stays until their caretaker uses Soap."] },
+    { title: "Ranking and crown", art: person({ ...me, award: "crown" }, OK),
+      lines: ["Every night at 3am, caretakers are ranked by how much of the week so far their ward was doing fine.", "Everyone tied for first wears a crown."] },
+    { title: "Dunce cap", art: person({ ...me, award: "dunce" }, { clean: 2, fed: 2, splatted: false }),
+      lines: ["Last place wears the dunce cap and a potato sack.", "They can't take it off until someone else is last.", "Nobody gets it if last place is at 80% or more."] },
+  ];
+  const card = cards[k], last = k === cards.length - 1;
+  const go = (to: number) => { sfx("tap"); setK(to); };
+  return <div className="rules-layer follow-time">
+    <div className="scrim" onClick={onClose} />
+    <div ref={dialog} className="sheet card sheet-mid rules-card" role="dialog" aria-modal="true" aria-label="How the town works"
+      onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
+      <div className="row"><span className="sub2 grow">{k + 1} of {cards.length}</span><CloseButton onClick={onClose} /></div>
+      {card.art && <div className="rules-art">{card.art}</div>}
+      <strong className="rules-title">{card.title}</strong>
+      {card.body}
+      {card.lines.map(line => <p key={line} className="rules-line">{line}</p>)}
+      <div className="row rules-nav">
+        {k > 0 && <button type="button" className="btn ghost small" onClick={() => go(k - 1)}>Back</button>}
+        <button ref={next} type="button" className="btn small rules-next" onClick={() => last ? onClose() : go(k + 1)}>{last ? "Done" : "Next"}</button>
+      </div>
+    </div>
+  </div>;
+}

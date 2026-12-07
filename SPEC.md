@@ -262,6 +262,8 @@ Fed both 2 or more). BUX do not count. Everyone's percent is shown.
   shows its first and last place. A town's first week has no ranking. A town of one is
   ranked alone with no crown or cap. People at the bus stop are not ranked.
 - **Ranking** button (a crown, left of History) opens the standings any day.
+  Its **?** button opens six cards on how the town works: your ward, BUX, Clean and Fed
+  (every bar level, and what doing fine means), tomatoes, the ranking and crown, and the dunce cap.
 - **Notice:** on the first open after the standing changes for you, a centered notice
   follows the daily check-in reward: you got the crown, you lost the crown (naming who is
   ahead), you got the dunce cap, or the dunce cap moved on. No push is sent.

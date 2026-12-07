@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Rules } from "./Rules";
 import { CloseButton } from "../ui/CloseButton";
 import { Pixel, PixelText, headGrid } from "../ui/Pixel";
 import { DEFAULT_LOOK } from "../pixel/character";
@@ -18,10 +19,15 @@ export function Board({ town, board, onClose }: { town: TownData; board: BoardDa
     return () => { if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true }); };
   }, []);
   const bg = currentAvatarBg();
+  const [rules, setRules] = useState(false);
+  const mine = town.members.find(m => m.id === town.me?.id)?.look ?? town.me?.look ?? null;
   return (
-    <div className="screen follow-time" role="dialog" aria-modal="true" aria-label="Ranking" style={{ zIndex: 8, background: "var(--town-sky, var(--sky))" }}
-      onKeyDown={e => { if (e.key === "Escape") onClose(); }}>
-      <div className="row"><div className="step grow">{town.group?.name}, week of {prettyDay(board.week_start)}</div><CloseButton ref={closeButton} onClick={onClose} /></div>
+    <>
+    <div className="screen follow-time" inert={rules} role="dialog" aria-modal="true" aria-label="Ranking" style={{ zIndex: 8, background: "var(--town-sky, var(--sky))" }}
+      onKeyDown={e => { if (e.key === "Escape" && !rules) onClose(); }}>
+      <div className="row"><div className="step grow">{town.group?.name}, week of {prettyDay(board.week_start)}</div>
+        <button type="button" className="rules-bubble" aria-label="How the town works" aria-haspopup="dialog" onClick={() => setRules(true)}>?</button>
+        <CloseButton ref={closeButton} onClick={onClose} /></div>
       <PixelText text="Ranking" />
       <p className="sub2 board-note">{board.week_start === town.week_start ? "How much of this week so far each person kept their ward doing fine." : "How much of last week each person kept their ward doing fine."} Updated every night at 3am.</p>
       <ol className="board">
@@ -43,5 +49,7 @@ export function Board({ town, board, onClose }: { town: TownData; board: BoardDa
       </ol>
       <p className="sub2 board-note">Everyone tied for first wears a crown. Last place wears the dunce cap and a potato sack, unless they are at 80% or more.</p>
     </div>
+    {rules && <Rules look={mine} onClose={() => setRules(false)} />}
+    </>
   );
 }
