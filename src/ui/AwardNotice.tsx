@@ -8,9 +8,10 @@ export type AwardChange = { title: string; detail: string };
 type Held = { crown: boolean; dunce: boolean };
 
 /** What changed for this person since the standing they last saw. One notice at most; the cap comes first. */
-export function awardChange(before: Held, now: Held, leader: string | null): AwardChange | null {
-  if (now.dunce && !before.dunce) return { title: "You got the dunce cap", detail: "Last place this week so far" };
-  if (now.crown && !before.crown) return { title: "You got the crown", detail: "Top caretaker this week so far" };
+/** `lastWeek` is true on Monday, when the standing is the final one for the week that just ended. */
+export function awardChange(before: Held, now: Held, leader: string | null, lastWeek = false): AwardChange | null {
+  if (now.dunce && !before.dunce) return { title: "You got the dunce cap", detail: lastWeek ? "You were last place last week. Look after your ward today and it can leave you tomorrow." : "Last place this week so far. It moves every night at 3am." };
+  if (now.crown && !before.crown) return { title: "You got the crown", detail: lastWeek ? "Top caretaker last week" : "Top caretaker this week so far" };
   if (!now.crown && before.crown) return { title: "You lost the crown", detail: leader ? `${leader} is ahead of you now` : "Nobody has it right now" };
   if (!now.dunce && before.dunce) return { title: "The dunce cap moved on", detail: "You are out of last place" };
   return null;

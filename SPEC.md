@@ -258,6 +258,7 @@ Fed both 2 or more). BUX do not count. Everyone's percent is shown.
   pick, and the current holder keeps it while still tied. It cannot be bought off, taken off
   or passed on. Their saved look is untouched.
 - **A good week for everyone:** if last place is at 80% or more, nobody gets the cap.
+- On Monday the Ranking page, the dunce cap notice and the rule cards all say the cap comes from last week and can leave the next day.
 - **Monday** uses the final standing of the week that just ended, and the Monday reveal
   shows its first and last place. A town's first week has no ranking. A town of one is
   ranked alone with no crown or cap. People at the bus stop are not ranked.

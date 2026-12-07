@@ -870,3 +870,4 @@ button.sack-slot:focus-visible { outline: 2px solid var(--ink); outline-offset: 
 .rules-meter-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
 .rules-nav { margin-top: 6px; }
 .rules-next { margin-left: auto; }
+.board-monday { margin: 0; padding: 8px 12px; font: 400 12px/1.5 var(--font); background: #fff3c4; color: #2b2540; }

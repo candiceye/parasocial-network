@@ -210,8 +210,8 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
     try { seen = JSON.parse(localStorage.getItem(awardKey) || "{}") || {}; } catch { /* Storage may be unavailable. */ }
     if (seen.day === board.day) return null;
     const leader = board.rows.find(r => board.crown_ids.includes(r.caretaker_id) && r.caretaker_id !== me.id)?.name ?? null;
-    return awardChange({ crown: !!seen.crown, dunce: !!seen.dunce }, heldNow, leader);
-  }, [board, awardKey, awardSeenDay, heldNow.crown, heldNow.dunce, me.id]);
+    return awardChange({ crown: !!seen.crown, dunce: !!seen.dunce }, heldNow, leader, board.week_start !== town.week_start);
+  }, [board, awardKey, awardSeenDay, heldNow.crown, heldNow.dunce, me.id, town.week_start]);
   const rememberAward = useCallback(() => {
     if (!board) return;
     try { localStorage.setItem(awardKey, JSON.stringify({ day: board.day, ...heldNow })); } catch { /* Storage may be unavailable. */ }

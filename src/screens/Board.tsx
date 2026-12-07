@@ -30,6 +30,7 @@ export function Board({ town, board, onClose }: { town: TownData; board: BoardDa
         <CloseButton ref={closeButton} onClick={onClose} /></div>
       <PixelText text="Ranking" />
       <p className="sub2 board-note">{board.week_start === town.week_start ? "How much of this week so far each person kept their ward doing fine." : "How much of last week each person kept their ward doing fine."} Updated every night at 3am.</p>
+      {board.week_start !== town.week_start && <p className="board-monday card">Today's crowns and dunce cap come from last week. Tonight at 3am they switch to this week, so the cap leaves if its wearer looks after their ward today.</p>}
       <ol className="board">
         {board.rows.map((row, i) => {
           const you = row.caretaker_id === town.me?.id, dunce = row.caretaker_id === board.dunce_id, crown = board.crown_ids.includes(row.caretaker_id);

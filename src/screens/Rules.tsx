@@ -53,7 +53,7 @@ export function Rules({ look, onClose }: { look: Look | null; onClose: () => voi
     { title: "Ranking and crown", art: person({ ...me, award: "crown" }, OK),
       lines: ["Every night at 3am, caretakers are ranked by how much of the week so far their ward was doing fine.", "Everyone tied for first wears a crown."] },
     { title: "Dunce cap", art: person({ ...me, award: "dunce" }, { clean: 2, fed: 2, splatted: false }),
-      lines: ["Last place wears the dunce cap and a potato sack.", "They can't take it off until someone else is last.", "Nobody gets it if last place is at 80% or more."] },
+      lines: ["Last place wears the dunce cap and a potato sack.", "It moves every night at 3am. On Monday it comes from last week, so looking after your ward that day can get it off you by Tuesday.", "Nobody gets it if last place is at 80% or more."] },
   ];
   const card = cards[k], last = k === cards.length - 1;
   const go = (to: number) => { sfx("tap"); setK(to); };
