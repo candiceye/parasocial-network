@@ -264,6 +264,7 @@ It ranks caretakers, not wards, by **how much of the week their ward was doing f
 - A banner on Home ("This week's caretaker ranking is in.") opens the ranking and goes away
   once opened. Settings (Town) keeps a **Caretaker ranking** button, and a push goes out
   when it is decided. The Sunday review banner also goes away for the day once opened.
+- The Monday reveal shows last week's first and last place, with their percent and who wears the crown or cap.
 - `week_results` stores each decided week (names and looks are a snapshot). The 10 minute
   tick calls `pn_decide_boards()`; residents read their town's latest result with `pn_board()`.
 

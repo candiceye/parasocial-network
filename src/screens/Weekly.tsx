@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { SectionTabs } from "../ui/SectionTabs";
 import { Pixel, PixelText, headGrid, tileScene } from "../ui/Pixel";
 import { useFrame } from "../ui/useFrame";
+import { DEFAULT_LOOK } from "../pixel/character";
 import { dayRow } from "../pixel/icons";
 import { activeOn, addHabitToday, renameHabitToday, submitReview, updateProfile, type Habit, type TownData } from "../lib/api";
 import { addDays, prettyDay, weekStart } from "../../shared/time";
@@ -30,6 +31,12 @@ export function Reveal({ town, onDone }: { town: TownData; onDone: () => void })
   }, [town, me]);
   const lastIds = new Set(town.last_ring.map(r => r.caretaker_id));
   const newbies = town.last_ring.length ? town.members.filter(m => m.in_ring && !lastIds.has(m.id)) : [];
+  // First and last place from the ranking decided on Sunday, if there was one.
+  const lastWeek = town.board && town.board.week_start === addDays(town.group!.current_week!, -7) ? town.board : null;
+  const places = lastWeek ? [
+    { row: lastWeek.rows[0], place: "First place", note: lastWeek.crown_id ? "Wears the crown this week." : "" },
+    { row: lastWeek.rows[lastWeek.rows.length - 1], place: "Last place", note: lastWeek.dunce_id ? "Wears the dunce cap this week." : "" },
+  ] : [];
   async function go() {
     setBusy(true); sfx("tap");
     await updateProfile(me.id, { reveal_seen_week: town.group!.current_week! }).catch(() => {});
@@ -54,6 +61,18 @@ export function Reveal({ town, onDone }: { town: TownData; onDone: () => void })
             ))}
             <span style={{ font: "800 12px var(--font)", color: "var(--ink2)" }}>you</span>
           </div>
+        </div>
+      )}
+      {lastWeek && places.length > 1 && (
+        <div className="card pad reveal-places">
+          <span className="k">Last week's caretakers</span>
+          {places.map(({ row, place, note }) => (
+            <div key={row.caretaker_id} className="row reveal-place">
+              <Pixel grid={headGrid(row.look ?? DEFAULT_LOOK, null)} scale={2} label={row.name} />
+              <div className="grow"><strong>{place}: {row.name}{row.caretaker_id === me.id ? " (you)" : ""}</strong>
+                <div className="sub2">Kept {row.ward_name} fine {row.pct}% of the week.{note ? ` ${note}` : ""}</div></div>
+            </div>
+          ))}
         </div>
       )}
       <p className="note">

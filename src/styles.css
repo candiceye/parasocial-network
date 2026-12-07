@@ -852,3 +852,6 @@ button.sack-slot:focus-visible { outline: 2px solid var(--ink); outline-offset: 
 .board-bar > [data-tone="good"] { background: #5a9a6c; }
 .board-bar > [data-tone="okay"] { background: #c9a227; }
 .board-bar > [data-tone="low"] { background: #c95661; }
+.reveal-places { display: flex; flex-direction: column; gap: 8px; }
+.reveal-place { gap: 10px; align-items: center; }
+.reveal-place strong { font: 700 12px/1.3 var(--font); }
