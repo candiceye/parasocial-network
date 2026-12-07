@@ -326,8 +326,8 @@ const HAIR: Record<HairStyle, string[]> = {
   Slick: [
     "................",
     "................",
-    "....hhhhhhh.....",
-    "..hhHHhhhh.hhh..",
+    "....hHhhhhh.....",
+    "..hHhhhhhhkhhh..",
     "..hhhhhhhhhhhh..",
     "..hhhhhhhhhhhh..",
     "..hhhhhhh..hhh..",
