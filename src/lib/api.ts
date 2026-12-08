@@ -106,6 +106,10 @@ export interface LogResult {
 export async function logHabit(habit: string, improves: Meter | null = null): Promise<LogResult> {
   return check(await supabase.rpc("log_habit", { habit, improves })) as LogResult;
 }
+/** Check off a habit for today or yesterday. Yesterday earns BUX within that day's 5 paid checks. */
+export async function logHabitOn(habit: string, day: string): Promise<LogResult> {
+  return check(await supabase.rpc("log_habit_on", { habit, on_day: day })) as LogResult;
+}
 export interface UndoResult {
   changed: boolean; improved?: Meter | null; bux_refunded?: number;
   clean_before?: number | null; clean?: number | null; fed_before?: number | null; fed?: number | null;

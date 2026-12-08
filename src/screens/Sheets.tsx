@@ -13,7 +13,7 @@ import { CARE } from "./Care";
 import { TOMATO } from "../pixel/props";
 import { useFrame } from "../ui/useFrame";
 import { checkbox, meterGrid, meterPillGrid, CLOTHES_HANGER, TASK_COMPLETE, taskEmpty } from "../pixel/icons";
-import { activeOn, myLogs, logHabit, undoHabit, habitLogVersion, getMemberDay, type Habit, type LogResult, type Member, type MemberDay, type TownData } from "../lib/api";
+import { activeOn, myLogs, logHabit, logHabitOn, undoHabit, habitLogVersion, getMemberDay, type Habit, type LogResult, type Member, type MemberDay, type TownData } from "../lib/api";
 import { DOW_LONG, DOW_SHORT, daysBetween, isoDow, weekStart, addDays } from "../../shared/time";
 import { MAX_METER, healthOf, statusChip as healthChip, type Health } from "../../shared/health";
 import { iconFor } from "./HabitsStep";
@@ -222,7 +222,7 @@ export function LogSheet({ town, habits, done, onToggled, onClose }: {
   );
 }
 
-function MemberDayDetails({ member, day, townId, ownHabits, onChecked }: { townId?: string; member: Member; day: string; ownHabits?: Habit[]; onChecked?: () => void }) {
+function MemberDayDetails({ member, day, today, townId, ownHabits, onChecked }: { townId?: string; member: Member; day: string; today: string; ownHabits?: Habit[]; onChecked?: () => void }) {
   const detailsRef = useRef<HTMLElement>(null);
   const [details, setDetails] = useState<(Omit<MemberDay, "habits"> & { habits: { id?: string; name: string; done: boolean }[] }) | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -252,10 +252,10 @@ function MemberDayDetails({ member, day, townId, ownHabits, onChecked }: { townI
     unlockAudio();
     pendingCheck.current = true; setBusy(id); setError("");
     try {
-      const result = await logHabit(id);
+      const result = day === today ? await logHabit(id) : await logHabitOn(id, day);
       setDetails(d => d ? { ...d, habits: d.habits.map(h => h.id === id ? { ...h, done: true } : h) } : d);
       if (result.changed && !result.capped) { setCelebration(n => n + 1); sfx("cash"); }
-      if (result.capped) setNotice("Checked. You've earned today's max of 5 BUX from habits.");
+      if (result.capped) setNotice(day === today ? "Checked. You've earned today's max of 5 BUX from habits." : "Checked. You'd already earned that day's max of 5 BUX from habits.");
       onChecked?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not check off this task. Try again.");
@@ -310,7 +310,7 @@ function MemberDayDetails({ member, day, townId, ownHabits, onChecked }: { townI
             {contents}
           </HoldTaskButton> : <div className={`card hrow${habit.done ? " on" : ""}`} role="group" aria-label={`${habit.name}, ${habit.done ? "done" : "not done"}`}>
             {contents}
-            {editable && <button type="button" className="hrow-menu" disabled={busy !== null} aria-label={`Undo ${habit.name}`} aria-expanded={undoRequest?.habit === habit.id}
+            {editable && day === today && <button type="button" className="hrow-menu" disabled={busy !== null} aria-label={`Undo ${habit.name}`} aria-expanded={undoRequest?.habit === habit.id}
               onClick={() => void askUndoTask(habit.id!, habit.name)}><Icon name="dots" color={currentSheetInk()} /></button>}
           </div>}
         </li>;
@@ -416,7 +416,7 @@ export function MemberSheet({ town, member, habits, onChecked, onClose, onMember
         </div>
         <section className="member-tasks" aria-label={taskOwner.id === town.me?.id ? "Your habits" : `${taskOwner.name}'s habits`}>
           <div className="member-tasks-label">{taskOwner.id === town.me?.id ? "Your habits" : `${taskOwner.name}'s habits`}</div>
-          <MemberDayDetails townId={town.group?.id} key={`${member.id}:${taskOwner.id}:${selectedDay}`} member={taskOwner} day={selectedDay} ownHabits={taskOwner.id === town.me?.id && selectedDay === town.today ? habits : undefined} onChecked={onChecked} />
+          <MemberDayDetails townId={town.group?.id} key={`${member.id}:${taskOwner.id}:${selectedDay}`} member={taskOwner} day={selectedDay} today={town.today} ownHabits={taskOwner.id === town.me?.id && (selectedDay === town.today || selectedDay === addDays(town.today, -1)) ? habits : undefined} onChecked={onChecked} />
         </section>
       </>}
       </div>

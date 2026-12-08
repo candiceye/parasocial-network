@@ -77,7 +77,7 @@ friend. Motto: don't leave a zero on the board.
    row. Its heading says Your Ward (including solo self-care) or the caretaker's
    name plus Ward. No separate Looked after by bar. Clean and Fed each show
    three separate segments, followed by the caretaker's tasks. Today's tasks can be checked or undone when they belong to the viewer,
-   including solo self-care. Other people's tasks and past days are read-only.
+   including solo self-care. Yesterday's unchecked habits can still be checked off for BUX (within that day's 5 paid checks), but not undone. Other people's tasks and older days are read-only.
    The M/T/W/T/F/S/S row is always visible with today selected by default.
    Tap a day to show its habits. There is no Day/Week toggle.
    Future days are disabled. Character cards do not display a BUX total.
