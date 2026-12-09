@@ -10,7 +10,7 @@ import { PixelText } from "../ui/Pixel";
 export function openAddTown(mode: "join" | "create" = "join") { window.dispatchEvent(new CustomEvent("pn:add-town", { detail: mode })); }
 
 /** Keep other towns out of current-town settings until the player opens this picker. */
-export function TownSwitcher({ town, onSwitched }: { town: TownData; onSwitched: () => void }) {
+export function TownSwitcher({ town, onSwitched, compact }: { town: TownData; onSwitched: () => void; compact?: boolean }) {
   const towns = town.towns?.length ? town.towns : town.group ? [{ ...town.group, selected: true }] : [];
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -40,7 +40,7 @@ export function TownSwitcher({ town, onSwitched }: { town: TownData; onSwitched:
   }
   function addTown(mode: "join" | "create") { setOpen(false); sfx("tap"); openAddTown(mode); }
   return <>
-    <button ref={trigger} type="button" className="btn ghost switch-towns-trigger" aria-haspopup="dialog"
+    <button ref={trigger} type="button" className={compact ? "linkbtn switch-towns-compact" : "btn ghost switch-towns-trigger"} aria-haspopup="dialog"
       onClick={() => { setErr(""); setOpen(true); }}>Switch towns</button>
     {open && createPortal(<div className="town-switcher-layer follow-time">
       <Sheet label="Switch towns" className="sheet card sheet-mid town-switcher" aria-modal="true" onClose={close}

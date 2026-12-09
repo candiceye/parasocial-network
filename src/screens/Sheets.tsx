@@ -167,7 +167,7 @@ export function LogSheet({ town, habits, done, onToggled, onClose }: {
       }
       onToggled();
     } catch (e: any) {
-      if (/This habit changed|Only today/.test(e.message)) sessionStorage.removeItem(undoKey(h));
+      if (/This habit changed|Only (today|the last)/.test(e.message)) sessionStorage.removeItem(undoKey(h));
       setAsking(null); setErr(e.message); onToggled();
     } finally { setBusy(null); }
   }
@@ -287,7 +287,7 @@ function MemberDayDetails({ member, day, today, townId, ownHabits, onChecked }: 
       setRetry(n => n + 1); onChecked?.();
     } catch (e) {
       const message = e instanceof Error ? e.message : "Could not undo. Try again.";
-      if (/This habit changed|Only today/.test(message)) { clearPendingUndo(key); setUndoRequest(null); onChecked?.(); }
+      if (/This habit changed|Only (today|the last)/.test(message)) { clearPendingUndo(key); setUndoRequest(null); onChecked?.(); }
       setError(message);
     } finally { pendingCheck.current = false; setBusy(null); }
   }
@@ -310,7 +310,7 @@ function MemberDayDetails({ member, day, today, townId, ownHabits, onChecked }: 
             {contents}
           </HoldTaskButton> : <div className={`card hrow${habit.done ? " on" : ""}`} role="group" aria-label={`${habit.name}, ${habit.done ? "done" : "not done"}`}>
             {contents}
-            {editable && day === today && <button type="button" className="hrow-menu" disabled={busy !== null} aria-label={`Undo ${habit.name}`} aria-expanded={undoRequest?.habit === habit.id}
+            {editable && <button type="button" className="hrow-menu" disabled={busy !== null} aria-label={`Undo ${habit.name}`} aria-expanded={undoRequest?.habit === habit.id}
               onClick={() => void askUndoTask(habit.id!, habit.name)}><Icon name="dots" color={currentSheetInk()} /></button>}
           </div>}
         </li>;
@@ -416,7 +416,7 @@ export function MemberSheet({ town, member, habits, onChecked, onClose, onMember
         </div>
         <section className="member-tasks" aria-label={taskOwner.id === town.me?.id ? "Your habits" : `${taskOwner.name}'s habits`}>
           <div className="member-tasks-label">{taskOwner.id === town.me?.id ? "Your habits" : `${taskOwner.name}'s habits`}</div>
-          <MemberDayDetails townId={town.group?.id} key={`${member.id}:${taskOwner.id}:${selectedDay}`} member={taskOwner} day={selectedDay} today={town.today} ownHabits={taskOwner.id === town.me?.id && (selectedDay === town.today || selectedDay === addDays(town.today, -1)) ? habits : undefined} onChecked={onChecked} />
+          <MemberDayDetails townId={town.group?.id} key={`${member.id}:${taskOwner.id}:${selectedDay}`} member={taskOwner} day={selectedDay} today={town.today} ownHabits={taskOwner.id === town.me?.id ? habits : undefined} onChecked={onChecked} />
         </section>
       </>}
       </div>

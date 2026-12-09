@@ -77,7 +77,7 @@ friend. Motto: don't leave a zero on the board.
    row. Its heading says Your Ward (including solo self-care) or the caretaker's
    name plus Ward. No separate Looked after by bar. Clean and Fed each show
    three separate segments, followed by the caretaker's tasks. Today's tasks can be checked or undone when they belong to the viewer,
-   including solo self-care. Yesterday's unchecked habits can still be checked off for BUX (within that day's 5 paid checks), but not undone. Other people's tasks and older days are read-only.
+   including solo self-care. Unchecked habits from earlier days this week can still be checked off for BUX (within that day's 5 paid checks) and undone like today's. Other people's tasks are read-only, and nothing older than 7 days can change.
    The M/T/W/T/F/S/S row is always visible with today selected by default.
    Tap a day to show its habits. There is no Day/Week toggle.
    Future days are disabled. Character cards do not display a BUX total.
@@ -199,7 +199,7 @@ meters. The caretaker's habits look after the ward (in a solo ring, themself).
   show "-1 BUX"), but buying a tomato still needs a balance of at least its cost.
   An undo never brings a splat back and never creates one: if the point was a Clean point
   that washed off a tomato, the tomato stays washed off and Clean simply drops by 1.
-  Only today's own habits can be undone, a second undo does nothing and charges nothing,
+  Your own habits can be undone for any day shown on the card (this week, at most 7 days back), a second undo does nothing and charges nothing,
   the habit can be checked again, and the same total cost applies to practice checks too. Existing balances and
   historical undo receipts stay unchanged; only new undos use the net -1 rule.
   Undo requests retain a request ID across retries and identify the exact check timestamp,

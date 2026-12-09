@@ -707,6 +707,8 @@ select.input { appearance: auto; }
 .town-row-name small { display: block; margin-top: 4px; }
 .town-row-go { flex: none; font-size: 12px; }
 .switch-towns-trigger { margin-top: auto; }
+.waiting-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.switch-towns-compact { flex: none; padding: 16px 0 0 16px; line-height: 1; }
 
 .profile-save { align-self: flex-start; }
 .profile-delete { margin-top: auto; text-align: center; padding-top: 24px; }

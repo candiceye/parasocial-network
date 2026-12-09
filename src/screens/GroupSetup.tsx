@@ -104,6 +104,8 @@ export function WaitingRoom({ town, onStarted }: { town: TownData; onStarted: ()
   const [confirmDisband, setConfirmDisband] = useState(false);
   const [disbandActionTarget, setDisbandActionTarget] = useState<HTMLDivElement | null>(null);
   const [editingLook, setEditingLook] = useState(false);
+  // The header button only appears when there is another town to go to.
+  const hasOtherTown = (town.towns?.length ?? 0) > 1;
   const [phase, setPhase] = useState<Phase>(() => phaseForHour(new Date().getHours()));
   useEffect(() => {
     const update = () => {
@@ -134,14 +136,15 @@ export function WaitingRoom({ town, onStarted }: { town: TownData; onStarted: ()
     </div>
     <div className="screen follow-time waiting-room" inert={editingLook || undefined} aria-hidden={editingLook || undefined}>
       <div className="step">{g.name}</div>
-      <PixelText text="Waiting room" />
+      <div className="waiting-title"><PixelText text="Waiting room" max={hasOtherTown ? Math.min(340, window.innerWidth - 168) : 340} />
+        {hasOtherTown && <TownSwitcher compact town={town} onSwitched={onStarted} />}</div>
       <SectionTabs sections={isCreator ? ["Members", "Device", "Town"] : ["Members", "Device"]} selected={section} onSelect={setSection} label="Waiting room sections" />
       {section === "Members" && isCreator && <p className="card pad note">Wait until everyone's in to start. The first week is short and runs until Sunday. People may join later and wait at the bus stop until Monday.</p>}
       {section === "Members" && isCreator && <InviteCard code={g.invite_code} />}
       {section === "Town" && <>
         <TownManagement town={town} onChanged={onStarted} onConfirmingChange={setConfirmDisband} disbandActionTarget={disbandActionTarget} />
         {!confirmDisband && <div className="waiting-town-footer">
-          <TownSwitcher town={town} onSwitched={onStarted} />
+          {!hasOtherTown && <TownSwitcher town={town} onSwitched={onStarted} />}
           <div className="town-disband-action" ref={setDisbandActionTarget} />
         </div>}
       </>}
