@@ -1,3 +1,4 @@
+import { STAFF_ITEM } from "../pixel/locust";
 import { useEffect, useRef, useState } from "react";
 import { CloseButton } from "../ui/CloseButton";
 import { Pixel, characterScene, tileScene } from "../ui/Pixel";
@@ -50,6 +51,10 @@ export function Rules({ look, onClose }: { look: Look | null; onClose: () => voi
       </>, lines: [] },
     { title: "Tomatoes", art: <div className="rules-art-row"><Pixel grid={TOMATO} scale={6} />{person(me, { clean: 2, fed: 3, splatted: true })}</div>,
       lines: ["A tomato costs 2 BUX. Throw it at anyone except your own ward.", "It takes 1 Clean and leaves a splat.", "The splat stays until their caretaker uses Soap."] },
+    { title: "Locust staff", art: <Pixel grid={STAFF_ITEM} scale={6} />,
+      lines: ["A locust staff costs 5 BUX. Use it on the West block or the East block.", "Everyone living there loses 2 Fed and 1 Clean right away.", "Only one swarm can hit a town per day. Until 3am the lost bars don't count against caretakers in the ranking."] },
+    { title: "Shop stock", art: <Pixel grid={DOLLAR_BILL} scale={6} />,
+      lines: ["The whole town buys from one shelf, and it restocks at 3am.", "For a town of N people: N + 2 Food, N + 2 Soap, half of N Tomatoes, half of N Markers, and 2 Locust staffs a day.", "When something sells out, it's gone until tomorrow."] },
     { title: "Ranking and crown", art: person({ ...me, award: "crown" }, OK),
       lines: ["Every night at 3am, caretakers are ranked by how much of the week so far their ward was doing fine.", "Everyone tied for first wears a crown."] },
     { title: "Dunce cap", art: person({ ...me, award: "dunce" }, { clean: 2, fed: 2, splatted: false }),

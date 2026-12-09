@@ -510,6 +510,11 @@ select.input { appearance: auto; }
 
 /* Compact shop rows keep all four items visible on small phones. */
 .shop-item-row { display:flex; align-items:center; gap:12px; }
+.shop-stock { display: block; }
+.locust-picker { display: flex; flex-direction: column; gap: 12px; }
+.locust-blocks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.locust-block { display: flex; align-items: center; justify-content: center; gap: 8px; padding-inline: 8px; }
+.locust-block.on { background: var(--btn); color: #2b2540; }
 .shop-item-row .btn { width:auto; flex-shrink:0; padding:10px 12px; font-size:12px; }
 .care-action { display:grid; gap:8px; padding:0; }
 .inventory-item .btn { width:auto; padding:10px 12px; font-size:12px; }

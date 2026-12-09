@@ -24,6 +24,7 @@ function EventCopy({ event }: { event: HistoryEvent }) {
   if (event.kind === "undo") return <>{who} undid a habit (-1 BUX)</>;
   if (event.kind === "rename") return <>{who} renamed the town to <b>"{event.target_name}"</b></>;
   if (event.kind === "sign") return <>{who} changed the sign to <b>"{event.target_name}"</b></>;
+  if (event.kind === "locust") return <>{who} sent locusts at the <b>{event.target_name || "town"}</b></>;
   if (event.kind === "tomato") return <>{who} threw a tomato at <b>{event.target_name || "a friend"}</b></>;
   if (event.kind === "dirty") {
     const says: Record<string, string> = { clean1: "got stinky", clean0: "pooped", fed1: "is hungry", fed0: "is starving" };

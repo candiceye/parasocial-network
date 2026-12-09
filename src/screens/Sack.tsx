@@ -6,7 +6,7 @@ import { currentSheetInk } from "../pixel/phase";
 import { Pixel, PixelText } from "../ui/Pixel";
 import { Sheet } from "./Sheets";
 
-export type SackItem = { kind: "food" | "soap" | "tomato" | "marker"; name: string; art: Grid };
+export type SackItem = { kind: "food" | "soap" | "tomato" | "marker" | "staff"; name: string; art: Grid };
 
 function SackIcon({ art }: { art: Grid }) {
   const host = useRef<HTMLSpanElement>(null);

@@ -67,7 +67,9 @@ export function ReactionParticles({ reactions }: { reactions: Reaction[] }) {
 /** The full-screen pannable town. Pans in whole-cell steps; taps pick a building or character. */
 export const SIGN_TAP = "__sign";
 
-export function TownView({ members, wardId, meId, phase, frame, focusId, flight, billboard, onTap, onSignTap }: {
+export function TownView({ members, wardId, meId, phase, frame, focusId, flight, locusts, billboard, onTap, onSignTap }: {
+  /** Residents hit by today's swarm, and the swarm's step while it is still flying through. */
+  locusts?: { ids: string[]; step?: number } | null;
   members: Member[]; wardId: string | null; meId: string; phase: Phase; frame: number; started: boolean; focusId: string | null;
   billboard?: string | null;
   flight?: { target: string; step: number; walk?: number } | null;
@@ -86,7 +88,7 @@ export function TownView({ members, wardId, meId, phase, frame, focusId, flight,
       const at = s < walk ? alongRoute(route, s / (walk - 1)) : route[route.length - 1];
       const residents = tm.map(m => m.id === meId ? { ...m, at, carry: s < walk ? "hand" as const : s < hit ? "up" as const : undefined, stepUp: s < walk && s % 4 < 2 }
         : m.id === victim.id && s < hit && m.health ? { ...m, health: { ...m.health, splatted: false } } : m);
-      const scene = drawTown(residents, frame, phase, billboard || "YOUR TOWN YOUR WORDS");
+      const scene = drawTown(residents, frame, phase, billboard || "YOUR TOWN YOUR WORDS", "lady", { busStop: "v2", locusts: locusts ?? undefined });
       const me = scene.anchors[meId], them = scene.anchors[victim.id];
       if (s >= hit && s < hit + 6) stamp(scene.grid, SPLAT, them.x - 3, them.y + 10);
       const focus = s < walk ? { x: me.x, y: me.y + 20 } : { x: Math.round((me.x + them.x) / 2), y: Math.round((me.y + them.y) / 2) + 20 };
@@ -94,7 +96,7 @@ export function TownView({ members, wardId, meId, phase, frame, focusId, flight,
     }
     const airborne = flight && flight.step < 12;
     const residents = airborne ? tm.map(m => m.id === flight.target && m.health ? { ...m, health: { ...m.health, splatted: false } } : m) : tm;
-    const scene = drawTown(residents, frame, phase, billboard || "YOUR TOWN YOUR WORDS");
+    const scene = drawTown(residents, frame, phase, billboard || "YOUR TOWN YOUR WORDS", "lady", { busStop: "v2", locusts: locusts ?? undefined });
     const from = scene.anchors[meId], to = flight && scene.anchors[flight.target];
     if (!flight || !from || !to) return { scene, projectile: null, walking: false };
     const t = Math.min(1, flight.step / 12);
@@ -103,7 +105,7 @@ export function TownView({ members, wardId, meId, phase, frame, focusId, flight,
     const art = airborne ? TOMATO : SPLAT;
     stamp(scene.grid, art, x - Math.floor(art.w / 2), y - Math.floor(art.h / 2));
     return { scene, projectile: { x, y }, walking: false };
-  }, [tm, frame, phase, flight, meId, billboard]);
+  }, [tm, frame, phase, flight, meId, billboard, locusts]);
   const { reactions, reactTo } = useCharacterReactions();
   const pendingTap = useRef<string | undefined>(undefined);
   const holdTimer = useRef<number | undefined>(undefined);

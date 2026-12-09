@@ -189,6 +189,22 @@ meters. The caretaker's habits look after the ward (in a solo ring, themself).
   someone at the bus stop, or your own current ward. Self-targeting is allowed unless
   you are your own ward in a solo town. One tomato costs 2 BUX (choose it from the inventory sack,
   then pick a resident).
+- **Locust staff:** costs 5 BUX in the shop, goes into the sack, one use. Using it asks for the
+  **West block** (the left street, odd home slots) or the **East block** (the top street, even home
+  slots), then confirms. Everyone living on that block, including the user and their own ward if
+  they live there, loses **2 Fed and 1 Clean** at once (minimum 0). **One swarm per town per game
+  day**; a staff that cannot be used keeps for another day. A few locusts stay on that block's
+  homes, people and ground until 3am. The first time each person opens the app after a swarm, the
+  town turns to that block and the swarm flies through once (remembered per device), with a note
+  beside the ward saying who sent it. It shows in History ("Mira sent locusts at the East block")
+  and everyone else in the town gets one push within about ten minutes (8am to 11pm). There is no
+  per-person purchase limit: buying out the shelf is allowed. Until 3am the
+  points the swarm took do not count against the caretaker in the ranking (like a tomato splat);
+  after 3am the lower bars are the caretaker's to fix.
+- **Shop stock:** the whole town buys from one shelf, restocked at 3am. For a town of N members:
+  Food N+2, Soap N+2, Tomatoes N/2 rounded up, Markers N/2 rounded up, Locust staffs 2. Each shop
+  row shows how many are left today, and a sold out item cannot be bought until the restock.
+  Enforced in the database (`shop_sales`, counted as each purchase passes through the wallet).
 - **Undo costs 1 BUX:** each checked habit has a three dots menu on the right. Undo asks
   "Undo this habit?" ("It costs 1 BUX. Your balance can go below zero.") with "Undo it (-1 BUX)"
   and "Keep it". One undo, atomically (`undo_habit`): deletes today's log, takes back the
@@ -263,7 +279,7 @@ Fed both 2 or more). BUX do not count. Everyone's percent is shown.
   shows its first and last place. A town's first week has no ranking. A town of one is
   ranked alone with no crown or cap. People at the bus stop are not ranked.
 - **Ranking** button (a crown, left of History) opens the standings any day.
-  Its **?** button opens six cards on how the town works: your ward, BUX, Clean and Fed
+  Its **?** button opens eight cards on how the town works (including the locust staff and shop stock): your ward, BUX, Clean and Fed
   (every bar level, and what doing fine means), tomatoes, the ranking and crown, and the dunce cap.
 - **Notice:** on the first open after the standing changes for you, a centered notice
   follows the daily check-in reward: you got the crown, you lost the crown (naming who is

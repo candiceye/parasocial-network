@@ -19,7 +19,14 @@ export interface TownSummary { id: string; name: string; creator_id: string; cur
 export interface BoardRow { caretaker_id: string; name: string; look: Look | null; ward_id: string; ward_name: string; pct: number; place: number }
 /** Tonight's standing, decided at 3am from the week so far. Everyone tied for first wears a crown; one person wears the dunce cap. */
 export interface Board { day: string; week_start: string; decided_at: string; rows: BoardRow[]; crown_ids: string[]; dunce_id: string | null }
-export interface TownData { economy_version?: number; today: string; week_start: string; me: Me | null; group: Group | null; members: Member[]; last_ring: { caretaker_id: string; ward_id: string }[]; towns?: TownSummary[]; board?: Board | null }
+export type ShopItem = "food" | "soap" | "tomato" | "marker" | "staff";
+export type Block = "west" | "east";
+/** Today's shop shelf for this town, my locust staffs, and today's swarm if one was sent. */
+export interface Shop {
+  day: string; stock: Record<ShopItem, { left: number; total: number }>; staffs: number;
+  swarm: { block: Block; by_me: boolean; actor_name: string | null; victims: string[] } | null;
+}
+export interface TownData { economy_version?: number; today: string; week_start: string; me: Me | null; group: Group | null; members: Member[]; last_ring: { caretaker_id: string; ward_id: string }[]; towns?: TownSummary[]; board?: Board | null; shop?: Shop | null }
 export interface Habit { id: string; name: string; starts_on: string; ends_on: string | null; position: number }
 export interface MemberDay {
   member_id: string; day: string; done: number; total: number;
@@ -33,7 +40,7 @@ function check<T>(r: { data: T; error: { message: string } | null }): T {
 
 export async function getTown(): Promise<TownData> {
   // The leaderboard is optional: the town still loads if it cannot be read.
-  const [town, boardResult] = await Promise.all([supabase.rpc("pn_town"), supabase.rpc("pn_board").then(r => r, () => null)]);
+  const [town, boardResult, shopResult] = await Promise.all([supabase.rpc("pn_town"), supabase.rpc("pn_board").then(r => r, () => null), supabase.rpc("pn_shop").then(r => r, () => null)]);
   const t = check(town) as TownData;
   const board = boardResult && !boardResult.error ? (boardResult.data as Board | null) : null;
   const award = (id: string) => board?.dunce_id === id ? "dunce" as const : board?.crown_ids?.includes(id) ? "crown" as const : undefined;
@@ -41,6 +48,8 @@ export async function getTown(): Promise<TownData> {
   // `me.look` stays as saved, because the closet edits it. Residents carry the crown or the cap.
   if (t.me) t.me.look = t.me.look ? normalizeLook(t.me.look) : null;
   t.members = (t.members || []).map(m => ({ ...m, look: dressed(m.id, m.look) }));
+  // Optional like the leaderboard: without it the shop simply shows no stock counts.
+  t.shop = shopResult && !shopResult.error ? (shopResult.data as Shop | null) : null;
   t.board = board?.rows?.length ? { ...board, rows: board.rows.map(r => ({ ...r, look: dressed(r.caretaker_id, r.look) })) } : null;
   return t;
 }
@@ -61,7 +70,7 @@ export async function getMemberDay(memberId: string, day: string, townId?: strin
 
 export interface HistoryEvent {
   id: string;
-  kind: "task" | "dirty" | "tomato" | "undo" | "care" | "sign" | "rename";
+  kind: "task" | "dirty" | "tomato" | "undo" | "care" | "sign" | "rename" | "locust";
   /** task: clean, fed or bux (empty for practice). dirty: clean1, clean0, fed1 or fed0. */
   detail?: "clean" | "fed" | "bux" | "clean1" | "clean0" | "fed1" | "fed0" | "undo" | null;
   actor_id?: string | null;
@@ -139,6 +148,13 @@ export async function useSign(townId: string, message: string, requestId: string
 }
 export async function writeBillboard(townId: string, message: string, requestId: string): Promise<void> {
   tomatoResult(await supabase.rpc("write_billboard", { town_id: townId, message, request_id: requestId }));
+}
+export async function buyLocustStaff(requestId: string, townId: string): Promise<void> {
+  tomatoResult(await supabase.rpc("buy_locust_staff", { request_id: requestId, expected_town: townId }));
+}
+/** Send the swarm at one block. Resolves false when this exact request had already gone through. */
+export async function useLocustStaff(block: Block, requestId: string, townId: string): Promise<boolean> {
+  return !!(tomatoResult(await supabase.rpc("use_locust_staff", { block, request_id: requestId, expected_town: townId })) as { changed?: boolean }).changed;
 }
 export async function buyTomato(requestId: string, townId?: string): Promise<void> {
   tomatoResult(await supabase.rpc("buy_tomato", { request_id: requestId, ...(townId ? { expected_town: townId } : {}) }));

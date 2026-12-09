@@ -68,7 +68,7 @@ def exercise(env):
     log(); sql(f"update habit_logs set bux=0 where habit_id='{habit}'")
     assert undo(22)['dollars'] == -1 and balance() == -1
     log(); stamp = version()
-    sql(f"select undo_habit('{habit}','2026-11-25','{rid(23)}','{stamp}')", A, 'Only today')
+    sql(f"select undo_habit('{habit}','2026-11-18','{rid(23)}','{stamp}')", A, 'Only the last 7 days')
     sql(f"select undo_habit('{habit}',pn_today(),'{rid(23)}','{stamp}')", B, 'not yours')
     sql(f"set role anon; select undo_habit('{habit}')", fails='permission denied')
     events = json.loads(sql('select pn_history()', A))['events']

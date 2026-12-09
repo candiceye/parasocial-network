@@ -6,6 +6,7 @@ import { blank, fillPoly, put, stamp, type Grid, type Pt } from "./grid";
 import { mul, mix } from "./color";
 import { character, overhead, stampOverhead, type Look } from "./character";
 import { applyPhase, PHASES, CAR_LIGHT } from "./phase";
+import { drawLocusts } from "./locust";
 import { CONE, LAMP, POOP, SHELTER, SIGN, TALL_TREE, SHRUB, BUSH, FLOWERS, TOMATO } from "./props";
 import { bodyEffects } from "./health-art";
 import { drawLady, LADIES, LADY_HEIGHTS } from "./painted-lady";
@@ -237,7 +238,7 @@ export function drawCar(g: Grid, ox: number, oy: number, pose: CarPose, night: b
 
 export interface TownScene { grid: Grid; L: TownLayout; anchors: Record<string, { x: number; y: number; lift?: number }>; car: { x: number; y: number; pose: CarPose }; sign: { x: number; y: number; w: number; h: number; board: Grid; hostId: string } | null }
 
-export function drawTown(members: TownMember[], frame: number, phase: Phase, billboard: string | null = "YOUR TOWN YOUR WORDS", style: "tower" | "lady" = "lady", extras: { busStop?: "v1" | "v2" } = { busStop: "v2" }): TownScene {
+export function drawTown(members: TownMember[], frame: number, phase: Phase, billboard: string | null = "YOUR TOWN YOUR WORDS", style: "tower" | "lady" = "lady", extras: { busStop?: "v1" | "v2"; locusts?: { ids: string[]; step?: number } } = { busStop: "v2" }): TownScene {
   const L = layout(members);
   const { N, W, H, OX, OY } = L;
   const P = (i: number, j: number): Pt => [OX + (i - j) * HW, OY + (i + j) * HH];
@@ -520,6 +521,11 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase, bil
     const color = wallSign.board.cells[y][x];
     if (color && g.own?.[wallSign.y + y]?.[wallSign.x + x] === WALL_SIGN_OWNER)
       signLight.push([wallSign.x + x, wallSign.y + y, PHASES.night.chars(color)]);
+  }
+  // Today's locusts sit on top of everything on their block, and take the time of day's tint with it.
+  if (extras.locusts?.ids.length) {
+    const hit = new Set(extras.locusts.ids);
+    drawLocusts(g, members.filter(m => m.status === "in" && hit.has(m.id) && anchors[m.id]).map(m => ({ x: anchors[m.id].x, y: anchors[m.id].y, slot: m.slot })), extras.locusts.step);
   }
   const tinted = applyPhase(g, phase);
   for (const [x, y, color] of signLight) put(tinted, x, y, color);

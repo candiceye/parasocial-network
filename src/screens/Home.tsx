@@ -27,10 +27,12 @@ import { prefs } from "../lib/prefs";
 import { DailyCheckInNotice } from "../ui/DailyCheckInNotice";
 import { ItemToast } from "../ui/ItemToast";
 import { Sack, type SackItem } from "./Sack";
+import { LocustShop, LocustPicker } from "./Locust";
+import { STAFF_ITEM, SWARM_STEPS } from "../pixel/locust";
 import { SACK_CAPACITY } from "../../shared/inventory";
 
-type TrayItem = "food" | "soap" | "tomato" | "marker";
-type Overlay = null | { k: "use-item"; item: TrayItem } | { k: "care"; item: "food" | "soap" } | { k: "sign" } | { k: "signview" } | { k: "history" } | { k: "shop" } | { k: "balance" } | { k: "inventory" } | { k: "aim" } | { k: "throw"; id: string } | { k: "log" } | { k: "member"; id: string } | { k: "bus" } | { k: "settings"; section?: "Town" } | { k: "review" } | { k: "board" };
+type TrayItem = "food" | "soap" | "tomato" | "marker" | "staff";
+type Overlay = null | { k: "use-item"; item: TrayItem } | { k: "care"; item: "food" | "soap" } | { k: "sign" } | { k: "locust" } | { k: "signview" } | { k: "history" } | { k: "shop" } | { k: "balance" } | { k: "inventory" } | { k: "aim" } | { k: "throw"; id: string } | { k: "log" } | { k: "member"; id: string } | { k: "bus" } | { k: "settings"; section?: "Town" } | { k: "review" } | { k: "board" };
 type HudCues = { balance: number; shop: boolean; sack: boolean };
 /** Align each item on the same grid; the tray adds a soft CSS shadow. */
 function homeItemArt(art: Grid): Grid {
@@ -42,8 +44,13 @@ function homeItemArt(art: Grid): Grid {
 }
 const HOME_ITEM_ART = {
   food: homeItemArt(CARE.food.art), soap: homeItemArt(CARE.soap.art),
-  tomato: homeItemArt(TOMATO), marker: homeItemArt(MARKER_ITEM),
+  tomato: homeItemArt(TOMATO), marker: homeItemArt(MARKER_ITEM), staff: homeItemArt(STAFF_ITEM),
 };
+/** Starts the swarm once the screen is clear of notices and sheets. */
+function SwarmAutoplay({ ready, play }: { ready: boolean; play: () => void }) {
+  useEffect(() => { if (ready) play(); }, [ready, play]);
+  return null;
+}
 function UseItemSheet({ item, hint, count, disabled, onUse, onClose }: {
   item: TrayItem; hint: string; count?: number; disabled: boolean; onUse: () => void; onClose: () => void;
 }) {
@@ -53,7 +60,7 @@ function UseItemSheet({ item, hint, count, disabled, onUse, onClose }: {
     cancel.current?.focus({ preventScroll: true });
     return () => { if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true }); };
   }, []);
-  const name = item === "food" || item === "soap" ? CARE[item].name : item;
+  const name = item === "food" || item === "soap" ? CARE[item].name : item === "staff" ? "locust staff" : item;
   return <Sheet label={`Use 1 ${name}?`} className="sheet card sheet-mid use-item-sheet" aria-modal="true" onClose={onClose}
     onKeyDown={event => {
       if (event.key === "Escape") onClose();
@@ -106,7 +113,7 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
     setHudCues(cues => cues.balance === dollars ? cues : { ...cues, balance: dollars, shop: cues.shop || dollars > cues.balance });
   }, [dollars]);
   useEffect(() => { try { localStorage.setItem(`pn-hud-cues:${me.id}`, JSON.stringify(hudCues)); } catch { /* Storage may be unavailable. */ } }, [me.id, hudCues]);
-  type Bought = "food" | "soap" | "tomatoes" | "signs";
+  type Bought = "food" | "soap" | "tomatoes" | "signs" | "staffs";
   const [toast, setToast] = useState<{ item: Bought; n: number } | null>(null);
   const boughtItem = (item: Bought) => { setHudCues(cues => ({ ...cues, sack: true })); setToast(t => ({ item, n: (t?.n ?? 0) + 1 })); };
   const dismissToast = useCallback(() => setToast(null), []);
@@ -223,11 +230,41 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
   const night = phase === "night";
 
   const count = me.tomatoes ?? 0;
+  // Locust staff: how many I hold, today's shelf, and today's swarm.
+  const shop = town.shop ?? null, staffs = shop?.staffs ?? 0, stock = shop?.stock;
+  const swarmIds = shop?.swarm?.victims ?? null;
+  const [swarmStep, setSwarmStep] = useState<number | null>(null);
+  useEffect(() => {
+    if (swarmStep === null) return;
+    if (swarmStep >= SWARM_STEPS) { setSwarmStep(null); return; }
+    const timer = window.setTimeout(() => setSwarmStep(step => step === null ? null : step + 1), 60);
+    return () => window.clearTimeout(timer);
+  }, [swarmStep]);
+  // Whoever has not watched today's swarm yet sees it once: the town turns to that block and the swarm flies through.
+  const swarmKey = `pn-locust-seen:${me.id}:${town.group?.id}`, swarmDay = shop?.swarm ? shop.day : null;
+  const [swarmSeen, setSwarmSeen] = useState(() => { try { return localStorage.getItem(swarmKey); } catch { return null; } });
+  const [swarmFocus, setSwarmFocus] = useState<string | null>(null);
+  const [swarmNews, setSwarmNews] = useState(false);
+  const playSwarm = useCallback(() => {
+    if (!shop?.swarm) return;
+    const hit = town.members.filter(m => shop.swarm!.victims.includes(m.id)).sort((a, b) => a.slot - b.slot);
+    setSwarmFocus(hit[Math.floor(hit.length / 2)]?.id ?? null);
+    setSwarmStep(0); setSwarmNews(true); setSwarmSeen(shop.day);
+    try { localStorage.setItem(swarmKey, shop.day); } catch { /* Storage may be unavailable. */ }
+  }, [shop, town.members, swarmKey]);
+  const swarmWaiting = !!swarmDay && swarmSeen !== swarmDay;
+  useEffect(() => {
+    if (!swarmNews || swarmStep !== null) return;
+    const timer = window.setTimeout(() => setSwarmNews(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, [swarmNews, swarmStep]);
+  const locusts = useMemo(() => swarmIds?.length ? { ids: swarmIds, step: swarmStep ?? undefined } : null, [swarmIds?.join(","), swarmStep]);
   const sackItems: SackItem[] = ([
     { kind: "food", name: "Food", art: HOME_ITEM_ART.food, count: me.food ?? 0 },
     { kind: "soap", name: "Soap", art: HOME_ITEM_ART.soap, count: me.soap ?? 0 },
     { kind: "tomato", name: "Tomato", art: HOME_ITEM_ART.tomato, count },
     { kind: "marker", name: "Marker", art: HOME_ITEM_ART.marker, count: me.signs ?? 0 },
+    { kind: "staff", name: "Locust staff", art: HOME_ITEM_ART.staff, count: staffs },
   ] as const).flatMap(item => Array.from({ length: item.count }, () => item));
   const sackFull = sackItems.length >= SACK_CAPACITY;
   // Using an item from anywhere (character card, item row, sack) means you've seen
@@ -260,15 +297,16 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
       <div className="home-layers" inert={editingLook || reviewingHabits} aria-hidden={editingLook || reviewingHabits || undefined}>
       {checkInNotice && overlay === null && onDismissCheckIn && <DailyCheckInNotice onDismiss={onDismissCheckIn} />}
       {!checkInNotice && overlay === null && awardNews && <AwardNotice change={awardNews} look={mine?.look ?? me.look} onDismiss={rememberAward} />}
+      <SwarmAutoplay ready={swarmWaiting && overlay === null && !checkInNotice && !awardNews} play={playSwarm} />
       {toast && (() => {
-        const t = toast.item, art = t === "tomatoes" ? TOMATO : t === "signs" ? MARKER_ITEM : CARE[t].art;
-        const name = t === "tomatoes" ? "Tomato" : t === "signs" ? "Marker" : CARE[t].name;
-        return <ItemToast key={toast.n} art={art} name={name} count={me[t] ?? 0} onDismiss={dismissToast} />;
+        const t = toast.item, art = t === "staffs" ? STAFF_ITEM : t === "tomatoes" ? TOMATO : t === "signs" ? MARKER_ITEM : CARE[t].art;
+        const name = t === "staffs" ? "Locust staff" : t === "tomatoes" ? "Tomato" : t === "signs" ? "Marker" : CARE[t].name;
+        return <ItemToast key={toast.n} art={art} name={name} count={t === "staffs" ? staffs : me[t] ?? 0} onDismiss={dismissToast} />;
       })()}
       {/* Safari tints its top and bottom bars from what touches those page edges: sky above, grass below. */}
       <div className="edge-tint top" aria-hidden="true" /><div className="edge-tint bottom" aria-hidden="true" />
       <TownView members={town.members} wardId={ward?.id || null} meId={me.id} phase={phase} frame={frame} started
-        billboard={town.group?.billboard || welcomeMessage(town.group?.name || "your town")} flight={flight} focusId={ward?.id || me.id} onTap={tapResident} onSignTap={() => { sfx("tap"); setOverlay({ k: "signview" }); }} />
+        billboard={town.group?.billboard || welcomeMessage(town.group?.name || "your town")} flight={flight} locusts={locusts} focusId={swarmFocus || ward?.id || me.id} onTap={tapResident} onSignTap={() => { sfx("tap"); setOverlay({ k: "signview" }); }} />
       {overlay?.k !== "aim" && <div className="ov top">
         <div className="titlebar">
           {(town.towns?.length ?? 0) > 1
@@ -317,7 +355,8 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
             <Pixel grid={characterScene(ward.look, { health: healthOf(ward), frame, w: 36, h: 34, cx: 17, shadow: groundColor(phase) })} scale={3} label={ward.name} />
           </button>}
           {/* Notices sit beside the ward. Items live in the Sack. */}
-          {reviewDue && <div className="home-notices">
+          {(reviewDue || (swarmNews && shop?.swarm)) && <div className="home-notices">
+            {swarmNews && shop?.swarm && <div className="banner" role="status"><Pixel grid={STAFF_ITEM} scale={2} />{shop.swarm.by_me ? "You" : shop.swarm.actor_name || "Someone"} sent locusts at the {shop.swarm.block === "east" ? "East" : "West"} block.</div>}
             {reviewDue && <button className="banner" onClick={() => setOverlay({ k: "review" })}><Icon name="pen" />Review your habits for next week.</button>}
           </div>}
         </div>
@@ -330,18 +369,20 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
         const care = item === "food" || item === "soap";
         const health = ward ? healthOf(ward) : null;
         const info = care ? CARE[item] : null;
-        const available = item === "tomato" ? count : item === "marker" ? me.signs ?? 0 : me[item] ?? 0;
+        const available = item === "tomato" ? count : item === "marker" ? me.signs ?? 0 : item === "staff" ? staffs : me[item] ?? 0;
         const retryCare = care && !!localStorage.getItem(careKey(me.id, item, true, walletTownId));
         const blocked = retryCare ? "" : available < 1 ? "This item is no longer in your sack."
           : care ? !health ? "You need a ward in the current week to use this."
             : health[info!.meter] >= 3 ? careFullMessage(item, ward?.name || "Your ward") : ""
-          : item === "tomato" && !canThrow ? "No one to throw at right now." : "";
+          : item === "tomato" && !canThrow ? "No one to throw at right now."
+          : item === "staff" && shop?.swarm ? "A swarm already hit this town today. Your staff keeps until tomorrow." : "";
         const hint = blocked || (retryCare ? "Retry the previous unconfirmed use." : care ? ""
-          : item === "tomato" ? "Choose someone in town to throw it at." : "Write a message on your town sign.");
+          : item === "tomato" ? "Choose someone in town to throw it at." : item === "staff" ? "Choose which block of the town to swarm." : "Write a message on your town sign.");
         return <UseItemSheet item={item} hint={hint} disabled={!!blocked} onClose={close} onUse={() => {
           if (blocked) return;
           if (item === "food" || item === "soap") setOverlay({ k: "care", item });
           else if (item === "tomato") { setAimHint(""); setOverlay({ k: "aim" }); }
+          else if (item === "staff") setOverlay({ k: "locust" });
           else setOverlay({ k: "sign" });
         }} />;
       })()}
@@ -359,6 +400,10 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
       </Sheet>}
       {overlay?.k === "sign" && town.group && <Sheet label="Use a marker" className="sheet card sheet-mid" onClose={close}>
         <SignEditor owner={me.id} townId={town.group.id} townName={town.group.name} count={me.signs ?? 0} refresh={refreshTomatoes} onClose={close} />
+      </Sheet>}
+      {overlay?.k === "locust" && town.group && <Sheet label="Use a locust staff" className="sheet card sheet-mid" onClose={close}>
+        <LocustPicker owner={me.id} townId={town.group.id} count={staffs} usedToday={!!shop?.swarm} refresh={refreshTomatoes} onClose={close}
+          onSent={close} />
       </Sheet>}
       {overlay?.k === "throw" && <Sheet label="Throw a tomato" onClose={close}>
         {target ? <>
@@ -384,9 +429,10 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
           </div>
           <div className="sub2">You have {dollars} BUX. Purchases stay in your sack until used.</div>
           {sackFull && <p className="sub2" role="status">Your sack is full. Use an item to make room.</p>}
-          {(["food", "soap"] as const).map(item => <CareAction townId={walletTownId} key={item} owner={me.id} item={item} count={me[item] ?? 0} dollars={dollars} sackFull={sackFull} week={town.week_start} refresh={refreshTomatoes} onBought={() => boughtItem(item)} />)}
-          <TomatoAction townId={walletTownId} owner={me.id} count={me.tomatoes ?? 0} dollars={dollars} sackFull={sackFull} refresh={refreshTomatoes} onBought={() => boughtItem("tomatoes")} />
-          {town.group && expandedTown && <SignShop townWallets={!!walletTownId} owner={me.id} townId={town.group.id} dollars={dollars} sackFull={sackFull} refresh={refreshTomatoes} onUse={() => setOverlay({ k: "sign" })} onBought={() => boughtItem("signs")} />}
+          {(["food", "soap"] as const).map(item => <CareAction townId={walletTownId} key={item} owner={me.id} item={item} count={me[item] ?? 0} dollars={dollars} sackFull={sackFull} left={stock?.[item].left} week={town.week_start} refresh={refreshTomatoes} onBought={() => boughtItem(item)} />)}
+          <TomatoAction townId={walletTownId} owner={me.id} count={me.tomatoes ?? 0} dollars={dollars} sackFull={sackFull} left={stock?.tomato.left} refresh={refreshTomatoes} onBought={() => boughtItem("tomatoes")} />
+          {town.group && expandedTown && <SignShop townWallets={!!walletTownId} owner={me.id} townId={town.group.id} dollars={dollars} sackFull={sackFull} left={stock?.marker.left} refresh={refreshTomatoes} onUse={() => setOverlay({ k: "sign" })} onBought={() => boughtItem("signs")} />}
+          {town.group?.current_week && shop && <LocustShop owner={me.id} townId={town.group.id} dollars={dollars} sackFull={sackFull} left={stock?.staff.left} refresh={refreshTomatoes} onBought={() => boughtItem("staffs")} />}
           {town.group && !expandedTown && <p className="sub2">More items unlock when your town expands.</p>}
         </Sheet>
       )}

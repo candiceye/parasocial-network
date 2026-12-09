@@ -13,8 +13,8 @@ function readPending(key: string): Pending | null {
   try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; }
 }
 
-export function SignShop({ owner, townId, townWallets = false, dollars, sackFull = false, refresh, onUse, onBought }: {
-  owner: string; townId: string; townWallets?: boolean; dollars: number; sackFull?: boolean; refresh: () => Promise<void>; onUse: () => void; onBought?: () => void;
+export function SignShop({ owner, townId, townWallets = false, dollars, sackFull = false, left, refresh, onUse, onBought }: {
+  owner: string; townId: string; townWallets?: boolean; dollars: number; sackFull?: boolean; /** How many the shop has left today. */ left?: number; refresh: () => Promise<void>; onUse: () => void; onBought?: () => void;
 }) {
   const key = signRequestKey(owner, townWallets ? `shop:${townId}` : undefined);
   // Complete an uncertain purchase from billboard07 using its original paid RPC.
@@ -26,7 +26,7 @@ export function SignShop({ owner, townId, townWallets = false, dollars, sackFull
   const [error, setError] = useState("");
   const lock = useRef(false);
   async function buy() {
-    if (lock.current || (!pending && !legacy && (sackFull || dollars < 3))) return;
+    if (lock.current || (!pending && !legacy && (sackFull || dollars < 3 || left === 0))) return;
     lock.current = true; setBusy(true); setError("");
     const storageKey = legacy ? legacyKey : key;
     try {
@@ -48,8 +48,8 @@ export function SignShop({ owner, townId, townWallets = false, dollars, sackFull
     } finally { lock.current = false; setBusy(false); }
   }
   return <section className="billboard-shop">
-    <div className="shop-item-row"><Pixel grid={MARKER_ITEM} scale={4} label="Marker" /><div className="grow"><b>Marker</b><div className="sub2">Write on your town sign</div></div>
-      {!bought && <button className="btn" aria-label={legacy ? "Retry previous billboard purchase" : pending ? "Retry marker purchase" : "Buy one marker for 3 BUX"} title={sackFull ? "Your sack is full" : dollars < 3 ? "You need 3 BUX" : undefined} disabled={busy || (!pending && !legacy && (sackFull || dollars < 3))} onClick={buy}>
+    <div className="shop-item-row"><Pixel grid={MARKER_ITEM} scale={4} label="Marker" /><div className="grow"><b>Marker</b><div className="sub2">Write on your town sign{left !== undefined && <span className="shop-stock">{left === 0 ? "Sold out today" : `${left} left today`}</span>}</div></div>
+      {!bought && <button className="btn" aria-label={legacy ? "Retry previous billboard purchase" : pending ? "Retry marker purchase" : "Buy one marker for 3 BUX"} title={left === 0 ? "Sold out today" : sackFull ? "Your sack is full" : dollars < 3 ? "You need 3 BUX" : undefined} disabled={busy || (!pending && !legacy && (sackFull || dollars < 3 || left === 0))} onClick={buy}>
         {busy ? "…" : pending || legacy ? "Retry" : <>3 <Pixel grid={DOLLAR_BILL} scale={2} /></>}
       </button>}
     </div>

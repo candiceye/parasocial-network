@@ -113,6 +113,15 @@ async function claim(key: string): Promise<boolean> {
 
 const TITLE = "Parasocial Network";
 
+/** "Mira sent locusts at the East block. You got hit. Derek got hit too." */
+export function locustText(actor: string, block: string, youWereHit: boolean, wardHit?: string): string {
+  const where = block === "east" ? "East block" : "West block";
+  const parts = [`${actor} sent locusts at the ${where}.`];
+  if (youWereHit) parts.push("You lost 2 Fed and 1 Clean.");
+  if (wardHit) parts.push(youWereHit ? `Your ward ${wardHit} got hit too.` : `Your ward ${wardHit} got hit.`);
+  return parts.join(" ");
+}
+
 /** Send whatever notifications are due right now. Every send is deduped by key. */
 export async function runNotifications(now = new Date()) {
   const s = db();
@@ -181,6 +190,24 @@ export async function runNotifications(now = new Date()) {
       if (!(await claim(`review:${p.id}:${today}`))) continue;
       await pushTo([p.id], { title: TITLE, body: REVIEW_TEXT, url: "/?review=1", tag: "review" });
       log.push(`review ${p.id}`);
+    }
+  }
+  // 5. A locust swarm hit a town today. Everyone in that town hears once, within about ten minutes.
+  if (hour >= 8 && hour < 23) {
+    const { data: swarms, error } = await s.from("locust_swarms").select("group_id,block,actor_id,victims").eq("day", today);
+    if (error) throw error;
+    for (const swarm of swarms || []) {
+      if (!started.has(swarm.group_id) || !(await claim(`locust:${swarm.group_id}:${today}`))) continue;
+      const week = (groups || []).find(g => g.id === swarm.group_id)?.current_week;
+      const { data: rings } = await s.from("assignments").select("caretaker_id,ward_id").eq("group_id", swarm.group_id).eq("week_start", week);
+      const hit = new Set(((swarm.victims || []) as { id: string }[]).map(v => v.id));
+      const actor = (byId.get(swarm.actor_id)?.display_name as string) || "Someone";
+      await Promise.all(membersOf(swarm.group_id).filter(id => id !== swarm.actor_id).map(id => {
+        const wardId = (rings || []).find(r => r.caretaker_id === id)?.ward_id as string | undefined;
+        const wardName = wardId && wardId !== id && hit.has(wardId) ? (byId.get(wardId)?.display_name as string | undefined) : undefined;
+        return pushTo([id], { title: TITLE, body: locustText(actor, swarm.block, hit.has(id), wardName), tag: "locusts" });
+      }));
+      log.push(`locusts ${swarm.group_id}`);
     }
   }
   return { today, hour, sent: log };

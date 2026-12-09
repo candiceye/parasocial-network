@@ -39,9 +39,9 @@ export const careKey = (owner: string, item: CareItem, use = false, townId?: str
 function read(key: string): Pending | null {
   try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; }
 }
-export function CareAction({ owner, townId, item, count, dollars, ward, week, using = false, autoStart = false, sackFull = false, refresh, onClose, onBought }: {
+export function CareAction({ owner, townId, item, count, dollars, ward, week, using = false, autoStart = false, sackFull = false, left, refresh, onClose, onBought }: {
   owner: string; townId?: string; item: CareItem; count: number; dollars: number; ward?: Member | null; week: string;
-  using?: boolean; autoStart?: boolean; sackFull?: boolean; refresh: () => Promise<void>; onClose?: () => void; onBought?: () => void;
+  using?: boolean; autoStart?: boolean; sackFull?: boolean; /** How many the shop has left today. */ left?: number; refresh: () => Promise<void>; onClose?: () => void; onBought?: () => void;
 }) {
   const key = careKey(owner, item, using, townId);
   const [pending, setPending] = useState(() => read(key));
@@ -62,7 +62,7 @@ export function CareAction({ owner, townId, item, count, dollars, ward, week, us
   const info = CARE[item];
   const h = ward ? healthOf(ward) : null;
   const feeding = using && item === "food" && !!ward?.look && !!beforeHealth;
-  const blocked = using ? !h || h[info.meter] >= 3 || count < 1 : sackFull || dollars < 1;
+  const blocked = using ? !h || h[info.meter] >= 3 || count < 1 : sackFull || dollars < 1 || left === 0;
   async function act() {
     if (lock.current || fedSuccess || (!pending && blocked)) return;
     lock.current = true; setBusy(true); setError(""); setNotice("");
@@ -101,8 +101,8 @@ export function CareAction({ owner, townId, item, count, dollars, ward, week, us
   return <section className="care-action">
     <div className="shop-item-row">
       <Pixel grid={info.art} scale={4} label={info.name} />
-      <div className="grow"><b>{using ? busy ? `Using ${info.name}…` : `Use ${info.name}` : info.name}</b><div className="sub2">{using ? `${count} in your sack` : `+1 ${info.label} for your ward`}</div></div>
-      {!using && <button className="btn" title={sackFull ? "Your sack is full" : dollars < 1 ? "Earn 1 BUX by checking a habit" : undefined} aria-label={`Buy one ${info.name.toLowerCase()} for 1 BUX`} disabled={busy || (!pending && blocked)} onClick={act}>{busy ? "…" : pending ? "Retry" : <>1 <Pixel grid={DOLLAR_BILL} scale={2} /></>}</button>}
+      <div className="grow"><b>{using ? busy ? `Using ${info.name}…` : `Use ${info.name}` : info.name}</b><div className="sub2">{using ? `${count} in your sack` : `+1 ${info.label} for your ward`}{!using && left !== undefined && <span className="shop-stock">{left === 0 ? "Sold out today" : `${left} left today`}</span>}</div></div>
+      {!using && <button className="btn" title={left === 0 ? "Sold out today" : sackFull ? "Your sack is full" : dollars < 1 ? "Earn 1 BUX by checking a habit" : undefined} aria-label={`Buy one ${info.name.toLowerCase()} for 1 BUX`} disabled={busy || (!pending && blocked)} onClick={act}>{busy ? "…" : pending ? "Retry" : <>1 <Pixel grid={DOLLAR_BILL} scale={2} /></>}</button>}
     </div>
     {using && <>
       {!pending && (!h ? <div className="sub2">You need a ward in the current week to use this.</div>

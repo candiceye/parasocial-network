@@ -19,8 +19,8 @@ export function tomatoBlock(m: Member, wardId?: string | null): string {
 
 export const tomatoRequestKey = (owner: string, target?: string, townId?: string) => JSON.stringify(["pn-tomato", owner, target ?? "shop", ...(townId ? [townId] : [])]);
 
-export function TomatoAction({ owner, townId, target, count, dollars, dirty, blocked = "", sackFull = false, refresh, onCancel, onThrown, onBought }: {
-  owner: string; townId?: string; target?: string; count: number; dollars: number; dirty?: boolean; blocked?: string; sackFull?: boolean;
+export function TomatoAction({ owner, townId, target, count, dollars, dirty, blocked = "", sackFull = false, left, refresh, onCancel, onThrown, onBought }: {
+  owner: string; townId?: string; target?: string; count: number; dollars: number; dirty?: boolean; blocked?: string; sackFull?: boolean; /** How many the shop has left today. */ left?: number;
   refresh: () => Promise<void>; onCancel?: () => void; onThrown?: (id: string) => void; onBought?: () => void;
 }) {
   const locked = useRef(false);
@@ -35,7 +35,7 @@ export function TomatoAction({ owner, townId, target, count, dollars, dirty, blo
       setRetry(false);
     }
   }, [key, target, dirty]);
-  const unavailable = target ? dirty || !!blocked || (!retry && count < 1) : !retry && (sackFull || dollars < 2);
+  const unavailable = target ? dirty || !!blocked || (!retry && count < 1) : !retry && (sackFull || dollars < 2 || left === 0);
   async function act() {
     if (locked.current || unavailable) return;
     locked.current = true;
@@ -75,8 +75,8 @@ export function TomatoAction({ owner, townId, target, count, dollars, dirty, blo
   return <>
     {!target && <div className="shop-item-row">
       <Pixel grid={TOMATO} scale={4} label="Tomato" />
-      <div className="grow"><b>Tomato</b><div className="sub2">Throw at a town resident</div></div>
-      <button className="btn" aria-label={retry ? "Retry tomato purchase" : "Buy one tomato for 2 BUX"} title={sackFull ? "Your sack is full" : dollars < 2 ? "You need 2 BUX" : undefined} disabled={busy || unavailable} onClick={act}>{busy ? "…" : retry ? "Retry" : <>2 <Pixel grid={DOLLAR_BILL} scale={2} /></>}</button>
+      <div className="grow"><b>Tomato</b><div className="sub2">Throw at a town resident{left !== undefined && <span className="shop-stock">{left === 0 ? "Sold out today" : `${left} left today`}</span>}</div></div>
+      <button className="btn" aria-label={retry ? "Retry tomato purchase" : "Buy one tomato for 2 BUX"} title={left === 0 ? "Sold out today" : sackFull ? "Your sack is full" : dollars < 2 ? "You need 2 BUX" : undefined} disabled={busy || unavailable} onClick={act}>{busy ? "…" : retry ? "Retry" : <>2 <Pixel grid={DOLLAR_BILL} scale={2} /></>}</button>
     </div>}
     {target && <><div className="line"><span>Tomatoes in your sack</span><b>{count}</b></div>
     <div className="inventory-actions">
