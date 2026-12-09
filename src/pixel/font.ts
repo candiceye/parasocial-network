@@ -24,20 +24,67 @@ const G: Record<string, string[]> = {
   "'": ["#", "#", ".", ".", ".", ".", "."], ".": [".", ".", ".", ".", ".", ".", "#"], ",": ["..", "..", "..", "..", "..", ".#", "#."],
   "$": ["..#..", ".####", "#.#..", ".###.", "..#.#", "####.", "..#.."], "/": ["....#", "...#.", "...#.", "..#..", ".#...", ".#...", "#...."],
   " ": ["..", "..", "..", "..", "..", "..", ".."],
+  "-": ["...", "...", "...", "###", "...", "...", "..."], "+": ["...", "...", ".#.", "###", ".#.", "...", "..."],
+  "(": [".#", "#.", "#.", "#.", "#.", "#.", ".#"], ")": ["#.", ".#", ".#", ".#", ".#", ".#", "#."],
+  "[": ["##", "#.", "#.", "#.", "#.", "#.", "##"], "]": ["##", ".#", ".#", ".#", ".#", ".#", "##"],
+  "&": [".##..", "#..#.", "#.#..", ".#...", "#.#.#", "#..#.", ".##.#"], '"': ["#.#", "#.#", "...", "...", "...", "...", "..."],
+  "#": [".#.#.", ".#.#.", "#####", ".#.#.", "#####", ".#.#.", ".#.#."], "@": [".###.", "#...#", "#.###", "#.#.#", "#.###", "#....", ".###."],
+  "%": ["##..#", "##..#", "...#.", "..#..", ".#...", "#..##", "#..##"], "*": [".....", "#.#.#", ".###.", "#####", ".###.", "#.#.#", "....."],
+  "=": ["...", "...", "###", "...", "###", "...", "..."], ";": ["..", ".#", "..", "..", "..", ".#", "#."],
+  "_": ["....", "....", "....", "....", "....", "....", "####"], "|": ["#", "#", "#", "#", "#", "#", "#"],
+  "<": ["...#", "..#.", ".#..", "#...", ".#..", "..#.", "...#"], ">": ["#...", ".#..", "..#.", "...#", "..#.", ".#..", "#..."],
+  "~": [".....", ".....", ".#...", "#.#.#", "...#.", ".....", "....."], "^": ["..#..", ".#.#.", "#...#", ".....", ".....", ".....", "....."],
+  "\\": ["#....", ".#...", ".#...", "..#..", "...#.", "...#.", "....#"],
+  // One-color pictures for the emoji people reach for most. Keys are names, looked up through EMOJI below.
+  heart: [".#...#.", "###.###", "#######", "#######", ".#####.", "..###..", "...#..."],
+  smile: [".#####.", "#.....#", "#.#.#.#", "#.....#", "#.#.#.#", "#..#..#", ".#####."],
+  sad: [".#####.", "#.....#", "#.#.#.#", "#.....#", "#..#..#", "#.#.#.#", ".#####."],
+  melt: [".#####.", "#.....#", "#.#.#.#", "#.....#", "#.###.#", "##....#", "#.##.##"],
+  star: ["...#...", "...#...", "#######", ".#####.", "..###..", ".##.##.", ".#...#."],
+  fire: ["..#..", "..##.", ".###.", "#####", "##.##", "#...#", ".###."],
+  skull: [".###.", "#####", "#.#.#", "#####", ".###.", ".#.#.", ".#.#."],
+  poop: ["...#...", "..##...", "..###..", ".#####.", ".#####.", "#######", "#######"],
+  thumb: ["...#..", "..##..", "..#...", ".#####", "######", "######", ".#####"],
+  crown: [".......", "#..#..#", "#.###.#", "#######", "#######", "#######", "......."],
+  tomato: ["..#.#..", "...#...", ".#####.", "#######", "#######", "#######", ".#####."],
+  check: [".......", "......#", ".....#.", "#...#..", ".#.#...", "..#....", "......."],
+  moon: [".###.", "##...", "#....", "#....", "#....", "##...", ".###."],
+  // Anything else (an emoji with no picture here, or another alphabet) is an empty box, so it can't be mistaken for a real "?".
+  box: ["#####", "#...#", "#...#", "#...#", "#...#", "#...#", "#####"],
 };
+const EMOJI: Record<string, string> = {};
+const group = (name: string, chars: string) => { for (const ch of chars) EMOJI[ch] = name; };
+group("heart", "❤♥♡💛💚💙💜🖤🤍🤎🧡🩷🩵🩶💕💖💗💓💞💘💝💟");
+group("smile", "😀😃😄😁😊🙂😆😅😂🤣☺😇🥰😍😎🥹😋😌🤗🤩😺😸");
+group("sad", "😢😭😞🙁☹😔😟😥😿😩😫");
+group("melt", "🫠");
+group("star", "⭐🌟✨★☆💫");
+group("fire", "🔥"); group("skull", "💀☠"); group("poop", "💩"); group("thumb", "👍"); group("crown", "👑");
+group("tomato", "🍅"); group("check", "✅✔☑"); group("moon", "🌙🌛🌜");
+
+/** The glyphs for a line of text. Phone keyboards swap in curly quotes and long dashes, and accents and
+    emoji come with invisible modifier characters, so text is tidied to what the font can draw first. */
+function glyphs(str: string): string[][] {
+  const tidy = str.normalize("NFKD")
+    .replace(/[\p{M}\u200d\u{1F3FB}-\u{1F3FF}]/gu, "")       // accents, emoji variation marks, joiners, skin tones
+    .replace(/[‘’‚′`´]/g, "'").replace(/[“”„″«»]/g, '"').replace(/[‐-―−]/g, "-")
+    .replace(/[{]/g, "(").replace(/[}]/g, ")").replace(/💯/gu, "100").replace(/[❌✖]/gu, "X")
+    .toUpperCase();
+  return [...tidy].map(ch => (/^[a-z]+$/.test(ch) ? undefined : G[ch]) || G[EMOJI[ch]] || G.box);
+}
 for (const [k, rows] of Object.entries(G)) {
   if (rows.length !== 7) throw new Error(`glyph ${k} has ${rows.length} rows`);
   rows.forEach((r, i) => { if (r.length !== rows[0].length) throw new Error(`glyph ${k} row ${i} width`); });
 }
 
 export function textWidth(str: string): number {
-  const chars = [...str.toUpperCase()].map(ch => G[ch] || G["?"]);
+  const chars = glyphs(str);
   return chars.reduce((s, g) => s + g[0].length + 1, 0) - 1;
 }
 
 /** Pixel text with an optional 1-cell drop shadow (down-right). */
 export function textGrid(str: string, color: string, shadow?: string): Grid {
-  const chars = [...str.toUpperCase()].map(ch => G[ch] || G["?"]);
+  const chars = glyphs(str);
   const w = Math.max(1, textWidth(str) + (shadow ? 1 : 0));
   const out = blank(w, shadow ? 8 : 7);
   const pass = (c: string, dx: number, dy: number) => {

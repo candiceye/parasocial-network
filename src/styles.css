@@ -620,6 +620,11 @@ select.input { appearance: auto; }
 .edge-tint { position: fixed; left: 0; right: 0; height: 1px; z-index: 60; pointer-events: none; }
 .edge-tint.top { top: 0; background-color: var(--town-sky, var(--sky)); }
 .edge-tint.bottom { bottom: 0; background-color: var(--town-ground, var(--town-sky, var(--sky))); }
+/* A full page in the sky color (Settings, sign-in, loading): the strips iOS paints above and below the page
+   take the page's own color, so the screen is one color from edge to edge instead of sky over grass. */
+html:has(.sky-screen), html:has(.entry-screen),
+html:has(.sky-screen) body, html:has(.entry-screen) body { background: var(--town-sky, var(--sky)); }
+html:has(.sky-screen) .edge-tint.bottom { background-color: var(--town-sky, var(--sky)); }
 
 /* an empty status line in a sheet takes no space (it fills in only when there is news) */
 .sheet [role="status"]:empty { display: contents; }
