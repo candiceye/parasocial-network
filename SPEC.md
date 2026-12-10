@@ -262,8 +262,10 @@ Items are used from the Sack, which opens a centered **Use x1 [item]?** confirma
 ## Caretaker ranking, crown and dunce cap
 
 Every night at 3am Pacific each town's standing is decided from **the week so far**. It
-ranks caretakers, not wards, by how much of that time their ward was doing fine (Clean and
-Fed both 2 or more). BUX do not count. Everyone's percent is shown.
+ranks caretakers, not wards, by how full their ward's Clean and Fed bars were on average over
+that time: both full the whole time is 100%, both at 2 of 3 is 67%, both empty is 0%. (Until
+2026-12-10 the score was the share of time both bars were at 2 or more.) BUX do not count.
+Everyone's percent is shown.
 
 - **Scoring** counts real time from the moment the week's ring exists. Every change to a
   ward's meters is logged with its time (`ward_state_log`), and 3am drains are replayed.
@@ -276,7 +278,7 @@ Fed both 2 or more). BUX do not count. Everyone's percent is shown.
   their outfit. A tie at the bottom goes to whoever kept the meters lower, then a random
   pick, and the current holder keeps it while still tied. It cannot be bought off, taken off
   or passed on. Their saved look is untouched.
-- **A good week for everyone:** if last place is at 80% or more, nobody gets the cap.
+- **A good week for everyone:** if last place is at 70% or more, nobody gets the cap.
 - On Monday the Ranking page, the dunce cap notice and the rule cards all say the cap comes from last week and can leave the next day.
 - **Monday** uses the final standing of the week that just ended, and the Monday reveal
   shows its first and last place. A town's first week has no ranking. A town of one is

@@ -7,10 +7,10 @@ import { currentAvatarBg } from "../pixel/phase";
 import { prettyDay } from "../../shared/time";
 import type { Board as BoardData, TownData } from "../lib/api";
 
-/** Green from 80%, the same line that spares last place the dunce cap. */
-const tone = (pct: number) => pct >= 80 ? "good" : pct >= 50 ? "okay" : "low";
+/** Green from 70%, the same line that spares last place the dunce cap. */
+const tone = (pct: number) => pct >= 70 ? "good" : pct >= 50 ? "okay" : "low";
 
-/** The caretaker ranking: how much of the week so far each person kept their ward doing fine. */
+/** The caretaker ranking: how full each person kept their ward's two bars over the week so far. */
 export function Board({ town, board, onClose }: { town: TownData; board: BoardData; onClose: () => void }) {
   const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -29,7 +29,7 @@ export function Board({ town, board, onClose }: { town: TownData; board: BoardDa
         <button type="button" className="rules-bubble" aria-label="How the town works" aria-haspopup="dialog" onClick={() => setRules(true)}>?</button>
         <CloseButton ref={closeButton} onClick={onClose} /></div>
       <PixelText text="Ranking" />
-      <p className="sub2 board-note">{board.week_start === town.week_start ? "How much of this week so far each person kept their ward doing fine." : "How much of last week each person kept their ward doing fine."} Updated every night at 3am.</p>
+      <p className="sub2 board-note">{board.week_start === town.week_start ? "How full each person has kept their ward's Clean and Fed bars this week." : "How full each person kept their ward's Clean and Fed bars last week."} Updated every night at 3am.</p>
       {board.week_start !== town.week_start && <p className="board-monday card">Today's crowns and dunce cap come from last week. Tonight at 3am they switch to this week, so the cap leaves if its wearer looks after their ward today.</p>}
       <ol className="board">
         {board.rows.map((row, i) => {
@@ -48,7 +48,7 @@ export function Board({ town, board, onClose }: { town: TownData; board: BoardDa
           </li>;
         })}
       </ol>
-      <p className="sub2 board-note">Everyone tied for first wears a crown. Last place wears the dunce cap and a potato sack, unless they are at 80% or more.</p>
+      <p className="sub2 board-note">Everyone tied for first wears a crown. Last place wears the dunce cap and a potato sack, unless they are at 70% or more.</p>
     </div>
     {rules && <Rules look={mine} onClose={() => setRules(false)} />}
     </>

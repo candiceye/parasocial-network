@@ -71,7 +71,7 @@ export function Reveal({ town, onDone }: { town: TownData; onDone: () => void })
             <div key={row.caretaker_id} className="row reveal-place">
               <Pixel grid={headGrid(row.look ?? DEFAULT_LOOK, null)} scale={2} label={row.name} />
               <div className="grow"><strong>{place}: {row.name}{row.caretaker_id === me.id ? " (you)" : ""}</strong>
-                <div className="sub2">Kept {row.ward_name} fine {row.pct}% of the week.{note ? ` ${note}` : ""}</div></div>
+                <div className="sub2">Kept {row.ward_name}'s bars {row.pct}% full.{note ? ` ${note}` : ""}</div></div>
             </div>
           ))}
         </div>

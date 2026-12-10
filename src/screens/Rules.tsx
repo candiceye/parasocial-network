@@ -46,7 +46,7 @@ export function Rules({ look, onClose }: { look: Look | null; onClose: () => voi
     { title: "Clean and Fed", art: null, body: <>
         <p className="rules-line">Every character has two bars. Both drop by 1 every night at 3am.</p>
         <Meters />
-        <p className="rules-line"><b>Doing fine</b> means both bars are at 2 or more. That is what the ranking counts.</p>
+        <p className="rules-line">The ranking counts how full both bars are. Full is worth more than fine.</p>
         <p className="rules-line">Food adds 1 Fed. Soap adds 1 Clean.</p>
       </>, lines: [] },
     { title: "Tomatoes", art: <div className="rules-art-row"><Pixel grid={TOMATO} scale={6} />{person(me, { clean: 2, fed: 3, splatted: true })}</div>,
@@ -56,9 +56,9 @@ export function Rules({ look, onClose }: { look: Look | null; onClose: () => voi
     { title: "Shop stock", art: <Pixel grid={DOLLAR_BILL} scale={6} />,
       lines: ["The whole town buys from one shelf, and it restocks at 3am.", "For a town of N people: N + 2 Food, N + 2 Soap, half of N Tomatoes, half of N Markers, and 2 Locust staffs a day.", "When something sells out, it's gone until tomorrow."] },
     { title: "Ranking and crown", art: person({ ...me, award: "crown" }, OK),
-      lines: ["Every night at 3am, caretakers are ranked by how much of the week so far their ward was doing fine.", "Everyone tied for first wears a crown."] },
+      lines: ["Every night at 3am, caretakers are ranked by how full their ward's bars were over the week so far.", "Both bars full all week is 100%. Both at 2 of 3 is 67%.", "Everyone tied for first wears a crown."] },
     { title: "Dunce cap", art: person({ ...me, award: "dunce" }, { clean: 2, fed: 2, splatted: false }),
-      lines: ["Last place wears the dunce cap and a potato sack.", "It moves every night at 3am. On Monday it comes from last week, so looking after your ward that day can get it off you by Tuesday.", "Nobody gets it if last place is at 80% or more."] },
+      lines: ["Last place wears the dunce cap and a potato sack.", "It moves every night at 3am. On Monday it comes from last week, so looking after your ward that day can get it off you by Tuesday.", "Nobody gets it if last place is at 70% or more."] },
   ];
   const card = cards[k], last = k === cards.length - 1;
   const go = (to: number) => { sfx("tap"); setK(to); };

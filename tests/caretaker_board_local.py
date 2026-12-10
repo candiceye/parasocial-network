@@ -55,23 +55,26 @@ def exercise(env):
     # A later state logged late still drains at each boundary it skipped.
     assert sql(f"select fine_seconds from pn_week_scores('{S}','{WK}',{until})") == str(2 * 86400)
 
-    # Monday's standing is the whole week that just ended. Bo and Cy tie at 100% and both wear a crown.
+    # Monday's standing is the whole week that just ended. The score is how full the ward's bars were on average:
+    # Bo kept Cy full (100%), Cy kept Ana at 2 of 3 after Monday (71%), Ana let Bo run down (29%).
     sql(f"update groups set started_on='2026-11-23'")
     assert sql(f"select pn_decide_standing('{G}','2026-12-07')") == 't'
     assert sql(f"select pn_decide_standing('{G}','2026-12-07')") == 'f'   # decided once
     res = json.loads(sql(f"select to_jsonb(r) from town_standings r where group_id='{G}'"))
-    assert [(r['name'], r['pct'], r['place']) for r in res['rows']] == [('Bo', 100, 1), ('Cy', 100, 1), ('Ana', 29, 3)], res['rows']
-    assert res['week_start'] == WK and set(res['crown_ids']) == {B, C} and res['dunce_id'] == A
+    assert [(r['name'], r['pct'], r['place']) for r in res['rows']] == [('Bo', 100, 1), ('Cy', 71, 2), ('Ana', 29, 3)], res['rows']
+    assert res['week_start'] == WK and set(res['crown_ids']) == {B} and res['dunce_id'] == A
 
-    # Midweek counts the week so far: by Wednesday 3am nobody has slipped, so everyone is crowned and nobody is capped.
+    # Midweek counts the week so far: by Wednesday 3am the two wards that were not topped up have each had one day
+    # at 2 of 3 (83%). Only a full ward is first, and 70% or more spares last place the cap.
     sql("delete from town_standings")
     sql(f"select pn_decide_standing('{G}','2026-12-02')")
     res = json.loads(sql(f"select to_jsonb(r) from town_standings r where group_id='{G}'"))
-    assert [r['pct'] for r in res['rows']] == [100, 100, 100] and set(res['crown_ids']) == {A, B, C} and res['dunce_id'] is None
+    assert [(r['pct'], r['place']) for r in res['rows']] == [(100, 1), (83, 2), (83, 2)] and set(res['crown_ids']) == {B} and res['dunce_id'] is None
     # By Friday Ana's ward has been hungry since Wednesday.
     sql(f"select pn_decide_standing('{G}','2026-12-04')")
     res = json.loads(sql(f"select to_jsonb(r) from town_standings r where group_id='{G}' and day='2026-12-04'"))
-    assert res['rows'][-1]['name'] == 'Ana' and res['rows'][-1]['pct'] == 50 and res['dunce_id'] == A and set(res['crown_ids']) == {B, C}
+    assert res['rows'][-1]['name'] == 'Ana' and res['rows'][-1]['pct'] == 50 and res['dunce_id'] == A and set(res['crown_ids']) == {B}
+    assert [r['pct'] for r in res['rows']] == [100, 75, 50]
 
     # A town's first week has no ranking, and one person alone gets no crown.
     sql("delete from town_standings")
@@ -85,7 +88,7 @@ def exercise(env):
     sql("create or replace function pn_today() returns date language sql stable as $$select date '2026-12-05'$$")
     assert sql("select pn_decide_standings()") == '2' and sql("select pn_decide_standings()") == '0'
     board = json.loads(sql("select pn_board()", A))
-    assert board['day'] == '2026-12-05' and set(board['crown_ids']) == {B, C} and board['dunce_id'] == A and len(board['rows']) == 3
+    assert board['day'] == '2026-12-05' and set(board['crown_ids']) == {B} and board['dunce_id'] == A and len(board['rows']) == 3
     sql("select pn_board()", fails='Not signed in')
     sql("set role authenticated; select * from town_standings", fails='permission denied')
     sql("set role authenticated; select pn_decide_standings()", fails='permission denied')
