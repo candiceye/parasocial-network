@@ -62,7 +62,7 @@ friend. Motto: don't leave a zero on the board.
    the first profile load during signup. A new player starts with exactly 1 BUX
    from that first daily check-in, with no separate starting grant. Starting a
    town, joining the ring, refreshing or returning that same day grants nothing extra.
-   Waiting-room, bus-stop and solo players qualify. Returning to the foreground
+   Bus-stop and solo players qualify. A town still in its waiting room is paid at Start instead (see Town wallets). Returning to the foreground
    checks the server's day again. The reset is 3am Pacific, not local midnight.
    A successful award refreshes the viewer's balance. Its non-modal, dismissible
    **Daily check-in · +1 BUX** status waits until the town home scene is visible,
@@ -134,13 +134,18 @@ Before Start, anyone other than the creator can leave the waiting room.
 ## Town wallets
 
 Habit completion is shared across towns. Each new check adds 1 BUX independently
-to every town the account currently belongs to. Undo reverses that reward in those
+to every **started** town the account currently belongs to. A town still in its
+waiting room earns nothing, from habits or the daily check-in, so nobody stockpiles
+before the game begins. When the host starts a town every wallet in it is emptied,
+then anyone who already checked in that day gets that day's 1 BUX; everyone else
+gets it when they next open the app. So the whole town has exactly 1 BUX on day one.
+People who join a started town and wait at the bus stop do earn. Undo reverses that reward in those
 same town wallets, even if the reward has already been spent and the balance goes
 negative. Towns joined after the check do not gain retroactive earnings or receive
 an undo debit for it. Rechecking earns again in the then-current towns.
 
 Daily check-in is still once per account per game day, and independently adds
-1 BUX to each current town wallet. A first signup reward earned before joining any
+1 BUX to each current started town's wallet. A first signup reward earned before joining any
 town transfers once to the first town. Joining additional towns does not grant
 extra or retroactive BUX. Spending, Food, Soap, Tomatoes, Markers and the 30-item
 Sack capacity are all local to a town. Using an item only changes that town.
@@ -175,7 +180,7 @@ meters. The caretaker's habits look after the ward (in a solo ring, themself).
   is the first 3am boundary after the ring exists.
 - **Daily drain:** at every 3am boundary each meter drops by 1 (minimum 0).
   Monday's boundary is the reset, not a drain.
-- **Every new habit check earns 1 BUX**, including waiting room and bus stop checks, up to 5 paid checks a day. Later checks still count but pay nothing (and undoing one is free). With the 1 BUX daily check-in, the most anyone earns in a day is 6 BUX.
+- **Every new habit check earns 1 BUX** in each started town you are in (bus stop included, waiting rooms not), up to 5 paid checks a day. Later checks still count but pay nothing (and undoing one is free). With the 1 BUX daily check-in, the most anyone earns in a day is 6 BUX.
   It never raises a meter automatically. Historical logs keep their original effects.
 - **Food and Soap each cost 1 BUX** and stay in the buyer's private sack until used.
   Food restores exactly 1 Fed; Soap restores exactly 1 Clean and washes off a splat.

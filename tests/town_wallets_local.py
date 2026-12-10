@@ -76,7 +76,8 @@ def exercise(env):
     assert wallet(one)==[36,1,1,1,1] and wallet(two)==[0,0,0,0,0]
     sql(f"select buy_tomato('stale-purchase','{two}')",A,fails='Refresh your current town')
     sql(f"select buy_sign('00000000-0000-4000-9000-000000000008','{two}')",A,fails='Choose your current town')
-    # A new town does not retroactively receive earnings or undo debits.
+    # A new town does not retroactively receive earnings or undo debits, and
+    # earns nothing while it is still a waiting room.
     third=sql("select create_group('Three')",A)
     assert wallet(third)==[0,0,0,0,0]
     undo='00000000-0000-4000-9000-000000000009'
@@ -85,11 +86,11 @@ def exercise(env):
     sql(f"select undo_habit('{habit2}','{DAY}','{undo}')",A)
     assert wallet(one)[0]==35 and wallet(two)[0]==-1
     sql(f"select log_habit('{habit2}',null::text)",A)
-    assert wallet(one)[0]==36 and wallet(two)[0]==0 and wallet(third)[0]==1
+    assert wallet(one)[0]==36 and wallet(two)[0]==0 and wallet(third)[0]==0
     # Undo of an existing pre-migration log affects only the wallet that received
     # that legacy balance. Checking it again uses the new per-town rule.
     sql(f"select undo_habit('{habit1}','{DAY}','00000000-0000-4000-9000-000000000010')",A)
-    assert wallet(one)[0]==35 and wallet(two)[0]==0 and wallet(third)[0]==1
+    assert wallet(one)[0]==35 and wallet(two)[0]==0 and wallet(third)[0]==0
     # Each town has independent tomatoes and markers, including old receipts.
     switch(A,two)
     sql(f"select throw_tomato('{A}','no-tomatoes','{two}')",A,fails='You need a tomato')
@@ -103,6 +104,7 @@ def exercise(env):
     sql(f"update town_wallets set food=30,soap=0,tomatoes=0,signs=0 where user_id='{A}' and group_id='{one}'")
     sql(f"select buy_care('soap','00000000-0000-4000-9000-000000000012','{one}')",A,fails='Your sack is full')
     switch(A,third)
+    sql(f"update town_wallets set balance=1 where user_id='{A}' and group_id='{third}'")
     sql(f"select buy_care('soap','00000000-0000-4000-9000-000000000012','{third}')",A)
     assert wallet(third)==[0,0,1,0,0]
     # Three item types contend for the last slot; one transaction may win.
@@ -141,15 +143,15 @@ def exercise(env):
     sql(f"select write_billboard('{one}','Legacy note','00000000-0000-4000-9000-000000000201')",A)
     assert wallet(one)[0]==before_one[0]-3 and wallet(one)[1:]==before_one[1:]
     assert wallet(two)==before_two
-    # One account/day check-in independently credits all existing towns once.
+    # One account/day check-in independently credits every started town once (not the waiting room).
     sql("create or replace function pn_today() returns date language sql stable as $$select date '2026-12-02'$$")
     before=[wallet(g)[0] for g in (one,two,third)]
     daily='00000000-0000-4000-9000-000000000013'
     sql(f"select daily_check_in('{A}','2026-12-02','{daily}')",A)
-    assert [wallet(g)[0] for g in (one,two,third)]==[v+1 for v in before]
+    assert [wallet(g)[0] for g in (one,two,third)]==[before[0]+1,before[1]+1,before[2]]
     sql(f"select daily_check_in('{A}','2026-12-02','{daily}')",A)
     sql(f"select daily_check_in('{A}','2026-12-02','00000000-0000-4000-9000-000000000014')",A)
-    assert [wallet(g)[0] for g in (one,two,third)]==[v+1 for v in before]
+    assert [wallet(g)[0] for g in (one,two,third)]==[before[0]+1,before[1]+1,before[2]]
     # Signup before joining has one pending balance, transferred to first town only.
     sql(f"select daily_check_in('{F}','2026-12-02','00000000-0000-4000-9000-000000000015')",F)
     assert sql(f"select pn_total_dollars('{F}')")=='1'
