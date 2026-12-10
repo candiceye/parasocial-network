@@ -71,6 +71,8 @@ export async function getMemberDay(memberId: string, day: string, townId?: strin
 export interface HistoryEvent {
   id: string;
   kind: "task" | "dirty" | "tomato" | "undo" | "care" | "sign" | "rename" | "locust";
+  /** The habit a task or undo was about. Missing on older app data or if the habit is gone. */
+  habit_name?: string | null;
   /** task: clean, fed or bux (empty for practice). dirty: clean1, clean0, fed1 or fed0. */
   detail?: "clean" | "fed" | "bux" | "clean1" | "clean0" | "fed1" | "fed0" | "undo" | null;
   actor_id?: string | null;

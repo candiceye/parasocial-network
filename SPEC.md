@@ -198,9 +198,8 @@ meters. The caretaker's habits look after the ward (in a solo ring, themself).
   town turns to that block and the swarm flies through once (remembered per device), with a note
   beside the ward saying who sent it. It shows in History ("Mira sent locusts at the East block")
   and everyone else in the town gets one push within about ten minutes (8am to 11pm). There is no
-  per-person purchase limit: buying out the shelf is allowed. Until 3am the
-  points the swarm took do not count against the caretaker in the ranking (like a tomato splat);
-  after 3am the lower bars are the caretaker's to fix.
+  per-person purchase limit: buying out the shelf is allowed. The points the swarm took count
+  against the caretaker in the ranking from the moment it lands.
 - **Shop stock:** the whole town buys from one shelf, restocked at 3am. For a town of N members:
   Food N+2, Soap N+2, Tomatoes N/2 rounded up, Markers N/2 rounded up, Locust staffs 2. Each shop
   row shows how many are left today, and a sold out item cannot be bought until the restock.
@@ -249,9 +248,12 @@ idempotently by whoever touches a row first (cron, a habit, a tomato), and reads
 the same result without writing. The pure rules live in `shared/health.ts` and are
 mirrored by SQL functions; `tests/health_local.py` proves they agree.
 
-History events never name a habit: "Mira fed Derek", "Mira cleaned Derek up" (or
-"Mira ate" and "Mira cleaned up" when looking after themself), "Mira earned 1 BUX",
-"Derek is hungry", "Derek is starving", "Derek got stinky", "Derek pooped", "Mira undid a habit (-1 BUX)", and tomato throws.
+History events: "Mira fed Derek", "Mira cleaned Derek up" (or "Mira ate" and "Mira cleaned up"
+when looking after themself), "Derek is hungry", "Derek is starving", "Derek got stinky",
+"Derek pooped", tomato throws and locust swarms. A check and an undo name the habit, which
+town members can already see: "Mira checked off Walk the dog (+1 BUX)" and
+"Mira undid Walk the dog (-1 BUX)". If the habit no longer exists they fall back to
+"Mira earned 1 BUX" and "Mira undid a habit (-1 BUX)".
 
 The **Sack** shows 30 dim square slots in a 6-column, 5-row grid, one item per slot, including empty slots. New purchases across Food, Soap, Tomatoes and Markers share a server-enforced 30-item capacity. Successful purchase retries remain safe at capacity. Existing stock above 30 stays accessible on additional pages and can still be used.
 
@@ -265,8 +267,9 @@ Fed both 2 or more). BUX do not count. Everyone's percent is shown.
 
 - **Scoring** counts real time from the moment the week's ring exists. Every change to a
   ward's meters is logged with its time (`ward_state_log`), and 3am drains are replayed.
-- **Tomatoes** are not the caretaker's fault: while a splat is on, the Clean point it took
-  does not count against them.
+- **Sabotage counts:** a tomato's lost Clean point and a locust swarm's lost points lower the
+  caretaker's score like any other drop, until the caretaker restores the bars. (Until
+  2026-12-10 both were forgiven; the change applies to the whole current week at the next 3am.)
 - **Crown:** everyone tied on the top percent has a small crown floating above their head,
   over any hat. It is a marker, not clothing. If the whole town is tied, nobody has one.
 - **Dunce cap:** only the very bottom person wears it, with a potato sack that replaces

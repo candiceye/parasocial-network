@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
+/** How long the hold takes, and how far a thumb may roll or slide during it before it counts as letting go. */
+export const HOLD_MS = 650, HOLD_SLOP = 32;
+
 /** A deliberate task check. Haptics are optional and never gate completion. */
 export function HoldTaskButton({ children, label, disabled = false, onComplete }: {
   children: React.ReactNode; label: string; disabled?: boolean; onComplete: () => void;
@@ -30,7 +33,7 @@ export function HoldTaskButton({ children, label, disabled = false, onComplete }
     vibrate(8);
     timer.current = window.setInterval(() => {
       if (current.current.disabled) { cancel(); return; }
-      const fraction = Math.min(1, (performance.now() - started) / 1000);
+      const fraction = Math.min(1, (performance.now() - started) / HOLD_MS);
       setProgress(fraction);
       // Short, increasingly close pulses, rather than continuous vibration.
       const thresholds = [0.3, 0.55, 0.75, 0.9];
@@ -64,11 +67,10 @@ export function HoldTaskButton({ children, label, disabled = false, onComplete }
       begin();
     }}
     onPointerMove={e => {
-      const b = e.currentTarget.getBoundingClientRect();
-      const moved = origin.current && Math.hypot(e.clientX - origin.current.x, e.clientY - origin.current.y) > 10;
-      if (moved || e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) cancel();
+      // A held thumb rolls and drifts, often past the edge of a short row. Only a real slide away lets go.
+      if (origin.current && Math.hypot(e.clientX - origin.current.x, e.clientY - origin.current.y) > HOLD_SLOP) cancel();
     }}
-    onPointerLeave={cancel} onPointerUp={cancel} onPointerCancel={cancel} onLostPointerCapture={cancel} onBlur={cancel}
+    onPointerUp={cancel} onPointerCancel={cancel} onLostPointerCapture={cancel} onBlur={cancel}
     onClick={e => e.preventDefault()} onContextMenu={e => e.preventDefault()}
     onKeyDown={e => {
       if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (!e.repeat) begin(); }

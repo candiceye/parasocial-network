@@ -38,10 +38,11 @@ def exercise(env):
     # Cy (Bo's ward): topped up to 3/3 every morning at 3am, logged right after each drain is applied.
     log(C, *start, 3, 3, 'false', '2026-11-30')
     for d in range(1, 7): log(C, f'2026-12-{d:02}', '03:00', 3, 3, 'false', f'2026-12-{d:02}')
-    # Ana (Cy's ward): kept at 2/2 all week, and tomatoed Tuesday noon (Clean 1 with a splat still counts as fine).
+    # Ana (Cy's ward): kept at 2/2 all week even though she was tomatoed Tuesday noon. A splat itself changes nothing:
+    # only the bars count, and Cy kept them at 2.
     log(A, *start, 3, 3, 'false', '2026-11-30')
-    log(A, '2026-12-01', '12:00', 1, 2, 'true', '2026-12-01')
-    for d in range(2, 7): log(A, f'2026-12-{d:02}', '03:00', 1, 2, 'true', f'2026-12-{d:02}')
+    log(A, '2026-12-01', '12:00', 2, 2, 'true', '2026-12-01')
+    for d in range(2, 7): log(A, f'2026-12-{d:02}', '03:00', 2, 2, 'true', f'2026-12-{d:02}')
     log(D, *start, 3, 3, 'false', '2026-11-30', S)
 
     until = at('2026-12-06', '12:00')

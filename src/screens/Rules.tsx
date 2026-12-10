@@ -50,9 +50,9 @@ export function Rules({ look, onClose }: { look: Look | null; onClose: () => voi
         <p className="rules-line">Food adds 1 Fed. Soap adds 1 Clean.</p>
       </>, lines: [] },
     { title: "Tomatoes", art: <div className="rules-art-row"><Pixel grid={TOMATO} scale={6} />{person(me, { clean: 2, fed: 3, splatted: true })}</div>,
-      lines: ["A tomato costs 2 BUX. Throw it at anyone except your own ward.", "It takes 1 Clean and leaves a splat.", "The splat stays until their caretaker uses Soap."] },
+      lines: ["A tomato costs 2 BUX. Throw it at anyone except your own ward.", "It takes 1 Clean and leaves a splat.", "The splat stays until their caretaker uses Soap. The lost Clean counts against the caretaker in the ranking."] },
     { title: "Locust staff", art: <Pixel grid={STAFF_ITEM} scale={6} />,
-      lines: ["A locust staff costs 5 BUX. Use it on the West block or the East block.", "Everyone living there loses 2 Fed and 1 Clean right away.", "Only one swarm can hit a town per day. Until 3am the lost bars don't count against caretakers in the ranking."] },
+      lines: ["A locust staff costs 5 BUX. Use it on the West block or the East block.", "Everyone living there loses 2 Fed and 1 Clean right away.", "Only one swarm can hit a town per day. The lost bars count against caretakers in the ranking right away."] },
     { title: "Shop stock", art: <Pixel grid={DOLLAR_BILL} scale={6} />,
       lines: ["The whole town buys from one shelf, and it restocks at 3am.", "For a town of N people: N + 2 Food, N + 2 Soap, half of N Tomatoes, half of N Markers, and 2 Locust staffs a day.", "When something sells out, it's gone until tomorrow."] },
     { title: "Ranking and crown", art: person({ ...me, award: "crown" }, OK),

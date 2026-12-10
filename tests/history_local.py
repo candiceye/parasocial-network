@@ -11,6 +11,8 @@ A, B, C, G, H = [f"00000000-0000-4000-8000-{i:012}" for i in range(1, 6)]
 def exercise(env):
     sql = bootstrap(env)
     migrate(sql, upto="08_sign_inventory.sql")  # historical habit-care event coverage
+    from local_postgres import MIGRATIONS
+    sql(next(MIGRATIONS.glob("*history_habit_names.sql")).read_text())  # the feed as it is today
 
     def day(d):
         sql(f"create or replace function pn_today() returns date language sql stable as $$select date '{d}'$$")
@@ -64,8 +66,10 @@ def exercise(env):
     assert tasks(B) == [("Bob", "Ana", "clean"), ("Ana", "Bob", "clean"), ("Ana", "Bob", "fed"), ("Ana", None, "bux")]
     assert tasks(C) == [("Cy", None, None)]
     events = page(B)["events"]
-    assert all(set(e) == {"id", "kind", "actor_id", "actor_name", "actor_look", "target_name", "detail", "occurred_at"} for e in events)
-    assert "private habit" not in json.dumps(page(A)) and "private habit" not in json.dumps(page(C))
+    assert all(set(e) == {"id", "kind", "actor_id", "actor_name", "actor_look", "target_name", "detail", "occurred_at", "habit_name"} for e in events)
+    # The feed names the habit that was checked, for people in that town (who can already see each other's habits).
+    assert all(e["habit_name"].startswith("private habit") for e in page(A)["events"] if e["kind"] == "task")
+    assert all(e["actor_name"] == "Cy" for e in page(C)["events"])   # and never another town's
     assert all(e["actor_id"] == A for e in events if e["actor_name"] == "Ana")
 
     # Habits are permanent, and a retried check is not a second event.
@@ -73,12 +77,15 @@ def exercise(env):
         log(ha[2], A)
     assert len(tasks(A)) == 4
 
-    # An undo is its own event ("Ana undid a habit"), keeps the check it undid, and never names the habit.
+    # An undo is its own event, keeps the check it undid, and names the habit like a check does.
     sql(f"select undo_habit('{ha[1]}')", A)
     sql(f"select undo_habit('{ha[1]}')", A)                  # a second undo adds nothing
     undone = [e for e in everything(B) if e["kind"] == "undo"]
     assert [(e["actor_name"], e["detail"], e["target_name"]) for e in undone] == [("Ana", "undo", None)]
-    assert ("Ana", "Bob", "fed") in tasks(B) and "private habit" not in json.dumps(page(B))
+    assert ("Ana", "Bob", "fed") in tasks(B)
+    named = {e["kind"]: e["habit_name"] for e in everything(B) if e["kind"] in ("task", "undo")}
+    assert set(named) == {"task", "undo"} and all(named.values()), named
+    assert all(e["habit_name"] is None for e in everything(B) if e["kind"] not in ("task", "undo"))
     log(ha[1], A)                                            # checking again is fine and logs a fresh event
     assert tasks(B).count(("Ana", "Bob", "fed")) == 2
 

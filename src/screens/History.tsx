@@ -18,10 +18,11 @@ function eventHealth(event: HistoryEvent, actor?: Member): Health | null {
   return actor ? healthOf(actor) : null;
 }
 
-/** "Mira fed Derek", "Derek is hungry". Never names a habit. */
+/** "Mira fed Derek", "Derek is hungry", "Mira checked off Walk the dog (+1 BUX)". */
 function EventCopy({ event }: { event: HistoryEvent }) {
   const who = <b>{event.actor_name}</b>;
-  if (event.kind === "undo") return <>{who} undid a habit (-1 BUX)</>;
+  const habit = event.habit_name ? <b>{event.habit_name}</b> : null;
+  if (event.kind === "undo") return habit ? <>{who} undid {habit} (-1 BUX)</> : <>{who} undid a habit (-1 BUX)</>;
   if (event.kind === "rename") return <>{who} renamed the town to <b>"{event.target_name}"</b></>;
   if (event.kind === "sign") return <>{who} changed the sign to <b>"{event.target_name}"</b></>;
   if (event.kind === "locust") return <>{who} sent locusts at the <b>{event.target_name || "town"}</b></>;
@@ -32,8 +33,8 @@ function EventCopy({ event }: { event: HistoryEvent }) {
   }
   if (event.detail === "fed") return event.target_name ? <>{who} fed <b>{event.target_name}</b></> : <>{who} ate</>;
   if (event.detail === "clean") return event.target_name ? <>{who} cleaned <b>{event.target_name}</b> up</> : <>{who} cleaned up</>;
-  if (event.detail === "bux") return <>{who} earned 1 BUX</>;
-  return <>{who} completed a task</>;
+  if (event.detail === "bux") return habit ? <>{who} checked off {habit} (+1 BUX)</> : <>{who} earned 1 BUX</>;
+  return habit ? <>{who} checked off {habit}</> : <>{who} completed a task</>;
 }
 
 const stamp = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });

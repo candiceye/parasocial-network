@@ -1,5 +1,5 @@
 """Daily shop stock, and the locust staff: 5 BUX, kept in the sack, one swarm per town per day,
-a whole block loses 2 Fed and 1 Clean, and until 3am the lost points do not count against caretakers."""
+a whole block loses 2 Fed and 1 Clean, and the damage counts against caretakers in the ranking at once."""
 import json
 from local_postgres import bootstrap, migrate, run_local
 A, B, C, D, G = [f'00000000-0000-4000-8000-{i:012}' for i in range(1, 6)]
@@ -74,9 +74,9 @@ def exercise(env):
         sql(f"insert into ward_state_log(group_id,week_start,ward_id,at,clean,fed,splatted,drained_through) values('{G}','{WK}','{A}',{at(day, clock)},{clean},{fed},false,'{day}')")
     def score(until): return [float(x) for x in sql(f"select fine_seconds, total_seconds from pn_week_scores('{G}','{WK}',{until}) where ward_id='{A}'").split('|')]
     fine, total = score(at('2026-12-03', '02:00'))
-    assert fine == total == 71 * 3600, (fine, total)                  # the rest of the swarm's day still counts as fine
+    assert total == 71 * 3600 and total - fine == 14 * 3600, (fine, total)   # not fine from the moment the swarm lands
     fine, total = score(at('2026-12-03', '12:00'))
-    assert total - fine == 9 * 3600, (fine, total)                    # after 3am the damage is the caretaker's to fix
+    assert total - fine == 24 * 3600, (fine, total)                   # and it stays that way until the caretaker fixes it
 
     # The next day another swarm is allowed, if you can pay.
     today('2026-12-03')
