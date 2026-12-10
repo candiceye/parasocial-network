@@ -42,9 +42,9 @@ export function Rules({ look, onClose }: { look: Look | null; onClose: () => voi
     { title: "Your ward", art: <Pixel grid={tileScene(me, { health: OK, frame: 2, w: 56, h: 50 })} scale={3} />,
       lines: ["Each week you look after one friend's character. That's your ward.", "Someone else looks after yours."] },
     { title: "BUX", art: <Pixel grid={DOLLAR_BILL} scale={6} />,
-      lines: ["Each habit you check off earns 1 BUX, up to 5 a day.", "Opening the app earns 1 more.", "Food and Soap cost 1 BUX each."] },
+      lines: ["Each habit you check off earns 1 BUX, up to 5 a day.", "Opening the app earns 1 more.", "Forgot one? You can still check off earlier days this week.", "Food and Soap cost 1 BUX each."] },
     { title: "Clean and Fed", art: null, body: <>
-        <p className="rules-line">Every character has two bars. Both drop by 1 every night at 3am.</p>
+        <p className="rules-line">Every character has two bars. Both drop by 1 every night at 3am, and both refill on Monday.</p>
         <Meters />
         <p className="rules-line">The ranking counts how full both bars are. Full is worth more than fine.</p>
         <p className="rules-line">Food adds 1 Fed. Soap adds 1 Clean.</p>
@@ -54,9 +54,9 @@ export function Rules({ look, onClose }: { look: Look | null; onClose: () => voi
     { title: "Locust staff", art: <Pixel grid={STAFF_ITEM} scale={6} />,
       lines: ["A locust staff costs 5 BUX. Use it on the West block or the East block.", "Everyone living there loses 2 Fed and 1 Clean right away.", "Only one swarm can hit a town per day. The lost bars count against caretakers in the ranking right away."] },
     { title: "Shop stock", art: <Pixel grid={DOLLAR_BILL} scale={6} />,
-      lines: ["The whole town buys from one shelf, and it restocks at 3am.", "For a town of N people: N + 2 Food, N + 2 Soap, half of N Tomatoes, half of N Markers, and 2 Locust staffs a day.", "When something sells out, it's gone until tomorrow."] },
+      lines: ["The whole town buys from one shelf, and it restocks at 3am.", "For a town of N people: N + 2 Food, N + 2 Soap, half of N Tomatoes, half of N Markers, and 2 Locust staffs a day.", "When something sells out, it's gone until tomorrow. There is no limit on how much one person can buy."] },
     { title: "Ranking and crown", art: person({ ...me, award: "crown" }, OK),
-      lines: ["Every night at 3am, caretakers are ranked by how full their ward's bars were over the week so far.", "Both bars full all week is 100%. Both at 2 of 3 is 67%.", "Everyone tied for first wears a crown."] },
+      lines: ["Every night at 3am, caretakers are ranked by how full their ward's bars were over the week so far.", "Both bars full all week is 100%. Both at 2 of 3 is 67%.", "Everyone tied for first wears a crown. On Monday the crowns come from last week."] },
     { title: "Dunce cap", art: person({ ...me, award: "dunce" }, { clean: 2, fed: 2, splatted: false }),
       lines: ["Last place wears the dunce cap and a potato sack.", "It moves every night at 3am. On Monday it comes from last week, so looking after your ward that day can get it off you by Tuesday.", "Nobody gets it if last place is at 70% or more."] },
   ];
