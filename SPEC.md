@@ -258,7 +258,10 @@ when looking after themself), "Derek is hungry", "Derek is starving", "Derek got
 "Derek pooped", tomato throws and locust swarms. A check and an undo name the habit, which
 town members can already see: "Mira checked off Walk the dog (+1 BUX)" and
 "Mira undid Walk the dog (-1 BUX)". If the habit no longer exists they fall back to
-"Mira earned 1 BUX" and "Mira undid a habit (-1 BUX)".
+"Mira earned 1 BUX" and "Mira undid a habit (-1 BUX)". Each row ends with a tiny pixel
+icon for what happened: a green check for a checked habit, a red undo arrow, a tomato,
+a bowl (fed), a bubble (cleaned), an empty bowl (hungry), stink lines, a poop, the
+locust staff, the marker (sign) and a pen (rename).
 
 The **Sack** shows 30 dim square slots in a 6-column, 5-row grid, one item per slot, including empty slots. New purchases across Food, Soap, Tomatoes and Markers share a server-enforced 30-item capacity. Successful purchase retries remain safe at capacity. Existing stock above 30 stays accessible on additional pages and can still be used.
 

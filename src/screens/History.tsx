@@ -7,6 +7,7 @@ import { headGrid, Pixel, PixelText } from "../ui/Pixel";
 import { Sheet } from "./Sheets";
 import type { Phase } from "../../shared/time";
 import { AVATAR_BG } from "../pixel/phase";
+import { historyIcon } from "../pixel/history-icons";
 
 /** What an event's avatar shows: a drain shows the meter it took low, everything else shows the person today. */
 function eventHealth(event: HistoryEvent, actor?: Member): Health | null {
@@ -100,7 +101,8 @@ export function History({ members, phase, onClose }: { members: Member[]; phase:
           return (
           <li key={event.id}>
             <Pixel grid={headGrid(actor?.look || event.actor_look || DEFAULT_LOOK, eventHealth(event, actor), AVATAR_BG[phase])} scale={2} label={event.actor_name} />
-            <div><div className="history-copy"><EventCopy event={event} /></div><time dateTime={event.occurred_at}>{stamp.format(new Date(event.occurred_at))}</time></div>
+            <div style={{ flex: 1, minWidth: 0 }}><div className="history-copy"><EventCopy event={event} /></div><time dateTime={event.occurred_at}>{stamp.format(new Date(event.occurred_at))}</time></div>
+            <Pixel grid={historyIcon(event.kind, event.detail)} scale={2} style={{ flex: "none" }} />
           </li>
         )})}</ol>
         {loading && <p role="status" className="sub2">Loading history…</p>}
