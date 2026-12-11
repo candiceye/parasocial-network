@@ -54,7 +54,7 @@ export function Rules({ look, onClose }: { look: Look | null; onClose: () => voi
     { title: "Locust staff", art: <Pixel grid={STAFF_ITEM} scale={6} />,
       lines: ["A locust staff costs 5 BUX. Use it on the West block or the East block.", "Everyone living there loses 2 Fed and 1 Clean right away.", "Only one swarm can hit a town per day. The lost bars count against caretakers in the ranking right away."] },
     { title: "Shop stock", art: <Pixel grid={DOLLAR_BILL} scale={6} />,
-      lines: ["The whole town buys from one shelf, and it restocks at 3am.", "For a town of N people: N + 2 Food, N + 2 Soap, half of N Tomatoes, half of N Markers, and 2 Locust staffs a day.", "When something sells out, it's gone until tomorrow. There is no limit on how much one person can buy."] },
+      lines: ["The whole town buys from one shelf, and it restocks at 3am.", "For a town of N people: 2 Food and 2 Soap per person, half of N Tomatoes, half of N Markers, and 2 Locust staffs a day.", "When something sells out, it's gone until tomorrow. There is no limit on how much one person can buy."] },
     { title: "Ranking and crown", art: person({ ...me, award: "crown" }, OK),
       lines: ["Every night at 3am, caretakers are ranked by how full their ward's bars were over the week so far.", "Both bars full all week is 100%. Both at 2 of 3 is 67%.", "Everyone tied for first wears a crown. On Monday the crowns come from last week."] },
     { title: "Dunce cap", art: person({ ...me, award: "dunce" }, { clean: 2, fed: 2, splatted: false }),

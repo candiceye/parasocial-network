@@ -30,11 +30,11 @@ def exercise(env):
     def shop(u): return json.loads(sql("select pn_shop()", u))
     def buy(u, req, fails=None): return sql(f"select buy_locust_staff('{req}','{G}')", u, fails)
 
-    # The shelf for a town of 4: Food 6, Soap 6, Tomatoes 2, Markers 2, Staffs 2.
-    assert {k: v['total'] for k, v in shop(A)['stock'].items()} == {'food': 6, 'soap': 6, 'tomato': 2, 'marker': 2, 'staff': 2}
-    for n in range(6): sql(f"select buy_care('food','{R[10 + n]}','{G}')", B)
-    sql(f"select buy_care('food','{R[16]}','{G}')", D, 'Sold out for today')
-    assert bux(B) == 24 and bux(D) == 30 and shop(D)['stock']['food']['left'] == 0 and shop(D)['stock']['soap']['left'] == 6
+    # The shelf for a town of 4: Food 8, Soap 8, Tomatoes 2, Markers 2, Staffs 2.
+    assert {k: v['total'] for k, v in shop(A)['stock'].items()} == {'food': 8, 'soap': 8, 'tomato': 2, 'marker': 2, 'staff': 2}
+    for n in range(8): sql(f"select buy_care('food','{R[10 + n]}','{G}')", B)
+    sql(f"select buy_care('food','{R[18]}','{G}')", D, 'Sold out for today')
+    assert bux(B) == 22 and bux(D) == 30 and shop(D)['stock']['food']['left'] == 0 and shop(D)['stock']['soap']['left'] == 8
     sql(f"select buy_tomato('{R[20]}','{G}')", B); sql(f"select buy_tomato('{R[21]}','{G}')", D)
     sql(f"select buy_tomato('{R[22]}','{G}')", C, 'Sold out for today')
     assert bux(C) == 30 and shop(C)['stock']['tomato']['left'] == 0
@@ -81,7 +81,7 @@ def exercise(env):
     # The next day another swarm is allowed, if you can pay.
     today('2026-12-03')
     use(A, 'west', R[3], 'You need a locust staff')
-    assert shop(A)['stock']['food']['left'] == 6 and shop(A)['stock']['staff']['left'] == 2 and shop(A)['swarm'] is None   # restocked
+    assert shop(A)['stock']['food']['left'] == 8 and shop(A)['stock']['staff']['left'] == 2 and shop(A)['swarm'] is None   # restocked
     r = json.loads(use(B, 'west', R[4]))
     assert r['hit'] == 2 and r['staffs'] == 0 and sql("select count(*) from locust_swarms") == '2'
     assert (state(B), state(D)) == ('1/0', '1/0')                     # the night's drain (2/2), then the swarm

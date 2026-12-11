@@ -206,7 +206,7 @@ meters. The caretaker's habits look after the ward (in a solo ring, themself).
   per-person purchase limit: buying out the shelf is allowed. The points the swarm took count
   against the caretaker in the ranking from the moment it lands.
 - **Shop stock:** the whole town buys from one shelf, restocked at 3am. For a town of N members:
-  Food N+2, Soap N+2, Tomatoes N/2 rounded up, Markers N/2 rounded up, Locust staffs 2. Each shop
+  Food 2N, Soap 2N, Tomatoes N/2 rounded up, Markers N/2 rounded up, Locust staffs 2. Each shop
   row shows how many are left today, and a sold out item cannot be bought until the restock.
   Enforced in the database (`shop_sales`, counted as each purchase passes through the wallet).
 - **Undo costs 1 BUX:** each checked habit has a three dots menu on the right. Undo asks
