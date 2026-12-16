@@ -280,8 +280,11 @@ Everyone's percent is shown.
 - **Sabotage counts:** a tomato's lost Clean point and a locust swarm's lost points lower the
   caretaker's score like any other drop, until the caretaker restores the bars. (Until
   2026-12-10 both were forgiven; the change applies to the whole current week at the next 3am.)
-- **Crown:** everyone tied on the top percent has a small crown floating above their head,
-  over any hat. It is a marker, not clothing. If the whole town is tied, nobody has one.
+- **Crown:** up to 3 people tied on the top percent have a small crown floating above their
+  head, over any hat. It is a marker, not clothing. When more than 3 are tied (typical on
+  Tuesday, since Monday's refill leaves everyone at 100%), there is no real leader yet: the
+  crown stays with whoever held it in the latest earlier standing, if they are still ranked,
+  and nobody has one if nobody did. (Until 2026-12-15 everyone tied for first wore one.)
 - **Dunce cap:** only the very bottom person wears it, with a potato sack that replaces
   their outfit. A tie at the bottom goes to whoever kept the meters lower, then a random
   pick, and the current holder keeps it while still tied. It cannot be bought off, taken off
@@ -325,15 +328,16 @@ inventory for already-used purchases. Older deployed clients retain their paid
 
 - When a drain takes a meter to 1 or to 0 (at the 3am boundary, delivered from 8am),
   once per transition:
-  - Whole group: "Derek is hungry." (Fed 1), "Derek is starving." (Fed 0), "Derek is
-    stinky." (Clean 1), "Derek pooped." (Clean 0). The ward gets "You're hungry." and so on.
-    Everyone else gets at most one combined message per morning: a single alert reads as
-    above, several read "Derek, Ana and Mira need some care." (four or more: "Derek, Ana and
-    3 others need some care.").
+  - The ward gets "You're hungry." (Fed 1), "You're starving." (Fed 0) and so on.
+    Nobody else in the town is pinged about it (the town-wide digest was removed 2026-12-15).
   - Caretaker: "Derek is hungry. Please feed him." / "Derek is starving. Please feed
     him." / "Derek is stinky. Please clean him up." / "Derek pooped. Please clean him
     up." Use pronouns; if none, repeat the name.
-  - A meter that stays at 0 does not ping again. Tomatoes send no push.
+  - A meter that stays at 0 does not ping again.
+- Tomato: within about ten minutes (8am to 11pm), the person hit gets "Mira threw a tomato at
+  you. You lost 1 Clean." and their caretaker gets "Mira threw a tomato at your ward Derek.
+  Soap cleans it off." Nobody else is pinged.
+- Locust swarm: everyone in the town except the sender hears once.
 - Evening nudge (about 7pm) to anyone who hasn't logged today.
 - Monday morning reveal: "New week! You're looking after Ana."
 - Sunday evening: "Review your habits for next week."

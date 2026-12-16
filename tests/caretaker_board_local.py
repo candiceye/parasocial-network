@@ -95,6 +95,27 @@ def exercise(env):
     # Standings older than yesterday stop applying.
     sql("create or replace function pn_today() returns date language sql stable as $$select date '2026-12-08'$$")
     assert sql("select pn_board()", A) == ''
+    # More than 3 tied for first is no real leader: the last winners keep the crown, if they are still ranked.
+    T = '00000000-0000-4000-8000-000000000020'; P = [f'00000000-0000-4000-8000-{i:012}' for i in range(21, 26)]
+    sql("insert into auth.users(id,email) values" + ",".join(f"('{p}','p{i}')" for i, p in enumerate(P)))
+    sql(f"""insert into groups(id,name,creator_id,current_week,started_on) values('{T}','Five','{P[0]}','{WK}','2026-11-23');
+    insert into town_memberships(user_id,group_id,slot) select id, '{T}', row_number() over (order by id) - 1 from auth.users where email like 'p%';
+    update profiles set display_name='P', look='{{}}', group_id='{T}' where id in (select id from auth.users where email like 'p%');""")
+    for i, p in enumerate(P):
+        sql(f"insert into assignments(group_id,week_start,starts_on,caretaker_id,ward_id) values('{T}','{WK}','{WK}','{p}','{P[(i + 1) % 5]}')")
+    sql(f"delete from ward_state_log where group_id='{T}'")
+    for p in P: log(p, *start, 3, 3, 'false', '2026-11-30', T)
+    def crowns(day):
+        assert sql(f"select pn_decide_standing('{T}','{day}')") == 't'
+        return set(json.loads(sql(f"select to_jsonb(crown_ids) from town_standings where group_id='{T}' and day='{day}'")))
+    # Tuesday: all five are at 100%. Nobody held it before, so nobody has it yet.
+    assert crowns('2026-12-01') == set()
+    # Last week's winner keeps it through the tie, and someone who left the ranking does not.
+    sql(f"update town_standings set crown_ids='{{{P[0]},{D}}}' where group_id='{T}'")
+    assert crowns('2026-12-02') == {P[0]}
+    # Two wards slip (the wards of the last and first caretaker), so three are tied for first: a real lead, shared.
+    log(P[0], '2026-12-02', '12:00', 0, 0, 'false', '2026-12-02', T); log(P[1], '2026-12-02', '12:00', 0, 0, 'false', '2026-12-02', T)
+    assert crowns('2026-12-03') == {P[1], P[2], P[3]}
     print('caretaker board ok')
 
 

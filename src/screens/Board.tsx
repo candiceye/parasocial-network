@@ -48,7 +48,7 @@ export function Board({ town, board, onClose }: { town: TownData; board: BoardDa
           </li>;
         })}
       </ol>
-      <p className="sub2 board-note">Everyone tied for first wears a crown. Last place wears the dunce cap and a potato sack, unless they are at 70% or more.</p>
+      <p className="sub2 board-note">Up to 3 people tied for first share the crown. If more are tied, the last winner keeps it until someone pulls ahead. Last place wears the dunce cap and a potato sack, unless they are at 70% or more.</p>
     </div>
     {rules && <Rules look={mine} onClose={() => setRules(false)} />}
     </>

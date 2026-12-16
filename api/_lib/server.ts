@@ -8,7 +8,7 @@ import WebSocket from "ws";
 import { gameDay, isoDow, wallClock, weekStart } from "../../shared/time.js";
 import { makeRing, isSingleCycle, type Pair } from "../../shared/ring.js";
 import type { MeterAlert } from "../../shared/health.js";
-import { alertForCaretaker, groupDigest, alertForWard, nudgeText, revealText, REVIEW_TEXT, type Pronouns } from "../../shared/copy.js";
+import { alertForCaretaker, alertForWard, nudgeText, revealText, REVIEW_TEXT, type Pronouns } from "../../shared/copy.js";
 
 export function env(name: string): string {
   const v = process.env[name];
@@ -113,6 +113,11 @@ async function claim(key: string): Promise<boolean> {
 
 const TITLE = "Parasocial Network";
 
+/** "Mira threw a tomato at you." for the person hit, "Mira threw a tomato at your ward Derek." for their caretaker. */
+export function tomatoText(actor: string, wardHit?: string): string {
+  return wardHit ? `${actor} threw a tomato at your ward ${wardHit}. Soap cleans it off.` : `${actor} threw a tomato at you. You lost 1 Clean.`;
+}
+
 /** "Mira sent locusts at the East block. You got hit. Derek got hit too." */
 export function locustText(actor: string, block: string, youWereHit: boolean, wardHit?: string): string {
   const where = block === "east" ? "East block" : "West block";
@@ -139,7 +144,6 @@ export async function runNotifications(now = new Date()) {
   // 1. Clean or Fed reached 1 or 0 at the 3am drain, delivered from 8am. Once per transition.
   if (hour >= 8 && hour < 23) {
     const { data: events, error } = await s.rpc("pn_meter_events", { d: today });
-    const news = new Map<string, { alert: MeterAlert; name: string }[]>();
     if (error) throw error;
     for (const ev of events || []) {
       if (!started.has(ev.group_id)) continue;
@@ -151,13 +155,9 @@ export async function runNotifications(now = new Date()) {
       const tag = `meter-${ev.ward_id}-${ev.meter}`;
       await pushTo([ev.caretaker_id], { title: TITLE, body: alertForCaretaker(alert, name, pr, self), tag });
       if (!self) await pushTo([ev.ward_id], { title: TITLE, body: alertForWard(alert), tag });
-      // Everyone else hears about it once, in a single combined message (below).
-      for (const id of membersOf(ev.group_id)) if (id !== ev.ward_id && id !== ev.caretaker_id) {
-        const list = news.get(id) || []; list.push({ alert, name }); news.set(id, list);
-      }
+      // Only the ward and their caretaker hear about it. The rest of the town is not pinged.
       log.push(`${ev.meter} ${name} ${ev.level}`);
     }
-    await Promise.all([...news].map(([id, items]) => pushTo([id], { title: TITLE, body: groupDigest(items), tag: "town-news" })));
   }
 
   // 2. Monday reveal, from 8am
@@ -208,6 +208,28 @@ export async function runNotifications(now = new Date()) {
         return pushTo([id], { title: TITLE, body: locustText(actor, swarm.block, hit.has(id), wardName), tag: "locusts" });
       }));
       log.push(`locusts ${swarm.group_id}`);
+    }
+  }
+  // 6. A tomato was thrown. The person hit and their caretaker hear once, within about ten minutes.
+  if (hour >= 8 && hour < 23) {
+    const since = new Date(now.getTime() - 12 * 3600 * 1000).toISOString();
+    const { data: throws, error } = await s.from("town_history").select("id,group_id,source_id,source_key,actor_name")
+      .eq("kind", "tomato").gte("occurred_at", since);
+    if (error) throw error;
+    for (const t of throws || []) {
+      if (!started.has(t.group_id) || !(await claim(`tomato:${t.id}`))) continue;
+      const { data: receipt } = await s.from("tomato_receipts").select("target_id").eq("actor_id", t.source_id).eq("request_id", t.source_key).maybeSingle();
+      const targetId = receipt?.target_id as string | undefined;
+      if (!targetId) continue;
+      const week = (groups || []).find(g => g.id === t.group_id)?.current_week;
+      const { data: ring } = await s.from("assignments").select("caretaker_id").eq("group_id", t.group_id).eq("week_start", week).eq("ward_id", targetId).maybeSingle();
+      const caretakerId = ring?.caretaker_id as string | undefined;
+      const actor = (t.actor_name as string) || "Someone", tag = `tomato-${t.id}`;
+      if (targetId !== t.source_id) await pushTo([targetId], { title: TITLE, body: tomatoText(actor), tag });
+      if (caretakerId && caretakerId !== targetId && caretakerId !== t.source_id) {
+        await pushTo([caretakerId], { title: TITLE, body: tomatoText(actor, (byId.get(targetId)?.display_name as string) || "your ward"), tag });
+      }
+      log.push(`tomato ${t.id}`);
     }
   }
   return { today, hour, sent: log };
