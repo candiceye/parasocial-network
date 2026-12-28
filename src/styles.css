@@ -47,7 +47,9 @@ canvas.px { display: block; image-rendering: pixelated; image-rendering: crisp-e
 .app { container: app / size; position: fixed; inset: 0; overflow: hidden; background: linear-gradient(to bottom, var(--town-sky, var(--sky)) 50%, var(--town-ground, var(--town-sky, var(--sky))) 50%); }
 .screen { position: absolute; inset: 0; overflow-y: auto; padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); display: flex; flex-direction: column; gap: 12px; }
 /* A full screen's main action, pinned to the bottom edge. Content taller than the phone scrolls behind it. */
-.screen-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 8px; margin: auto -4px calc(-1 * var(--safe-bottom)); padding: 12px 4px var(--safe-bottom); background: inherit; }
+/* Sticky measures from inside the screen's padding, so the foot asks for that much less: without it, the phone's bottom
+   safe area was counted twice and the button floated high above the bottom edge. */
+.screen-foot { position: sticky; bottom: calc(-1 * var(--safe-bottom)); z-index: 2; display: flex; flex-direction: column; gap: 8px; margin: auto -4px calc(-1 * var(--safe-bottom)); padding: 12px 4px var(--safe-bottom); background: inherit; }
 .center { display: flex; justify-content: center; }
 .row { display: flex; align-items: center; gap: 8px; }
 .grow { flex: 1; min-width: 0; }

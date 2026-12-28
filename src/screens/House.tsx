@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CloseButton } from "../ui/CloseButton";
 import { Pixel, PixelText } from "../ui/Pixel";
@@ -13,9 +13,9 @@ import { buyFurniture, switchTv, useFurniture } from "../lib/homes";
 import { sfx } from "../lib/sound";
 import type { Member, TownData } from "../lib/api";
 
-/** The largest whole-pixel size at which the room fits this screen with the title above it and the buttons below,
-    so nothing is ever pushed under the button pinned at the bottom. A phone shows it at 2x, the same size as the town. */
-const roomScale = () => Math.max(2, Math.min(4, Math.floor(Math.min(window.innerWidth - 8, 720) / ROOM_W), Math.floor((window.innerHeight - 300) / ROOM_H)));
+/** The largest whole-pixel size at which the room fits the space it is given, between the title and the buttons pinned
+    at the bottom. A phone shows it at 2x, the same size as the town. Never smaller: a very short screen scrolls instead. */
+const roomScale = (space: HTMLElement) => Math.max(2, Math.min(4, Math.floor((space.clientWidth - 8) / ROOM_W), Math.floor(space.clientHeight / ROOM_H)));
 const SECTIONS = ["Furniture", "Pets", "Walls", "Floors"] as const;
 const KIND = { Furniture: "furniture", Pets: "pet", Walls: "wall", Floors: "floor" } as const;
 
@@ -36,8 +36,17 @@ export function House({ town, member, home, dollars, townId, onClose, onBought, 
   const frame = useFrame();
   const mine = member.id === town.me?.id, health = healthOf(member);
   const night = document.documentElement.dataset.phase === "night";
-  const [scale, setScale] = useState(roomScale);
-  useEffect(() => { const fit = () => setScale(roomScale()); window.addEventListener("resize", fit); return () => window.removeEventListener("resize", fit); }, []);
+  // The room sits in the middle of whatever space is left between the title and the pinned buttons.
+  const roomSpace = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(2);
+  const hasLook = !!member.look;
+  useLayoutEffect(() => {
+    const space = roomSpace.current; if (!space) return;
+    const fit = () => setScale(roomScale(space));
+    fit();
+    const watch = new ResizeObserver(fit); watch.observe(space);
+    return () => watch.disconnect();
+  }, [hasLook]);
   // What is shown right away after a tap, until the town's homes reload with it.
   const [now, setNow] = useState(home);
   useEffect(() => setNow(home), [home]);
@@ -86,14 +95,19 @@ export function House({ town, member, home, dollars, townId, onClose, onBought, 
       <div className="screen follow-time sky-screen" role="dialog" aria-modal="true" aria-label={title} inert={shop || undefined} style={{ zIndex: 8, background: "var(--town-sky, var(--sky))" }}>
         <div className="row"><div className="step grow">{town.group?.name}</div><CloseButton onClick={onClose} /></div>
         <PixelText text={title} />
-        <div className="center" style={{ margin: "0 -16px", cursor: mine && hasTv ? "pointer" : undefined }} onClick={tapRoom}>
-          <Pixel grid={roomScene(member.look, member.slot, health, { night, frame, ...layout })} scale={scale} label={mine ? "inside your home" : `inside ${member.name}'s home`} />
+        <div ref={roomSpace} className="center" style={{ flex: "1 1 0", minHeight: 2 * ROOM_H, alignItems: "center", margin: "0 -16px" }}>
+          <div style={{ display: "flex", cursor: mine && hasTv ? "pointer" : undefined }} onClick={tapRoom}>
+            <Pixel grid={roomScene(member.look, member.slot, health, { night, frame, ...layout })} scale={scale} label={mine ? "inside your home" : `inside ${member.name}'s home`} />
+          </div>
         </div>
         {err && !shop && <div className="err" role="alert">{err}</div>}
-        {mine && hasTv && <button type="button" className="btn ghost" disabled={busy === "tv"} aria-label={layout.tv ? `Turn the TV off. It is on channel ${layout.tv} of ${TV_CHANNELS}` : "Turn the TV on"} onClick={() => void pressTv()}>{layout.tv ? "TV off" : "TV on"}</button>}
-        {mine
-          ? <div className="screen-foot"><button type="button" className="btn" aria-haspopup="dialog" onClick={() => { sfx("tap"); setErr(""); setShop(true); }}>Furniture shop</button></div>
-          : <p className="note">Only {member.name} can furnish this home.</p>}
+        <div className="screen-foot">
+          {mine && hasTv && <button type="button" className="btn ghost" disabled={busy === "tv"} aria-label={layout.tv ? `Turn the TV off. It is on channel ${layout.tv} of ${TV_CHANNELS}` : "Turn the TV on"} onClick={() => void pressTv()}>{layout.tv ? "TV off" : "TV on"}</button>}
+          {mine
+            ? <button type="button" className="btn" aria-haspopup="dialog" onClick={() => { sfx("tap"); setErr(""); setShop(true); }}>Furniture shop</button>
+            : <p className="note">Only {member.name} can furnish this home.</p>}
+          <p className="note" style={{ opacity: 0.7 }}>This feature is in beta.</p>
+        </div>
       </div>
       {shop && createPortal(<div className="town-switcher-layer follow-time">
         <Sheet label="Furniture shop" className="sheet card furniture-shop" aria-modal="true" style={{ maxHeight: "86%" }} onClose={() => { if (!busy) setShop(false); }}>

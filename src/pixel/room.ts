@@ -25,15 +25,16 @@ export const HOME_ICON = fromRows([".....rr.....", "....rrrr....", "...rrrrrr...
   { r: "#e8806f", w: "#fff6ea", d: "#4f9d9a", b: "#a9d5ee" }, "home icon");
 
 const CAT_ROWS = ["o.....o..", "oo...oo..", "ooooooo..", "okoooko..", "ooopooo..", ".ooooo..o", ".owwwo..d", ".owwwo.oo", ".ooooooo."];
+// Noses match the coat: pink on the orange cat, near black on the black cat, charcoal on the grey cat.
 const CATS = {
   cat: fromRows(CAT_ROWS, { o: "#f0a35e", d: "#d98a48", k: "#2b2540", p: "#f58a9b", w: "#fff6ea" }, "orange cat"),
-  cat_black: fromRows(CAT_ROWS, { o: "#3d3550", d: "#2b2540", k: "#f9df7e", p: "#f58a9b", w: "#4a4162" }, "black cat"),
-  cat_grey: fromRows(CAT_ROWS.map(r => [...r].reverse().join("")), { o: "#a9a6b8", d: "#8a8799", k: "#2b2540", p: "#f58a9b", w: "#ffffff" }, "grey cat"),
+  cat_black: fromRows(CAT_ROWS, { o: "#3d3550", d: "#2b2540", k: "#f9df7e", p: "#231e36", w: "#4a4162" }, "black cat"),
+  cat_grey: fromRows(CAT_ROWS.map(r => [...r].reverse().join("")), { o: "#a9a6b8", d: "#8a8799", k: "#2b2540", p: "#5f5c70", w: "#ffffff" }, "grey cat"),
 };
 
-// Siamese: a cream coat with dark points (x) on the ears, face, paws and tail, and blue eyes.
+// Siamese: a cream coat with dark points (x) on the ears, face, paws and tail, blue eyes and a dark nose.
 const SIAMESE = fromRows(["x.....x..", "xx...xx..", "ooxxxoo..", "okxxxko..", "ooxpxoo..", ".ooooo..x", ".ooooo..x", ".ooooo.xx", ".xxoxxxx."],
-  { o: "#f3e6cf", x: "#6b4a3a", k: "#5b9fd6", p: "#f58a9b" }, "siamese cat");
+  { o: "#f3e6cf", x: "#6b4a3a", k: "#5b9fd6", p: "#3f2a22" }, "siamese cat");
 // Luigi, a little chef statue: floppy white hat, mustache, big smile, red neckerchief, white coat with
 // buttons and dark cuffs, one hand held out and the other raised in a wave.
 const LUIGI = fromRows([

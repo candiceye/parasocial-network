@@ -235,7 +235,9 @@ meters. The caretaker's habits look after the ward (in a solo ring, themself).
 - **Homes and furniture:** every house has an inside. Tapping a **building** in the town goes
   inside that person's home; tapping the **person** opens their character card, as before. The card
   has a small round house button that also goes inside. The home screen shows only the room (no
-  status, bars or habits; those stay on the card). The home is one room, 3.5 floor tiles each way, in the same tilted view as the
+  status, bars or habits; those stay on the card). The room is centered in the space between the
+  title and the foot pinned to the bottom. The foot holds the TV button (when you own a TV), the
+  Furniture shop button, and a light line: "This feature is in beta." The home is one room, 3.5 floor tiles each way, in the same tilted view as the
   town and at the town's size on a phone (2x). It is in the house's own colors, with the person
   standing in it; neglect shows indoors too (poop, flies, stink lines), and at night the window is
   dark while the room stays lit. Window and door frames are one cell thick. The room is sized to
