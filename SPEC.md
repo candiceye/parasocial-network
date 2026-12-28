@@ -104,7 +104,10 @@ friend. Motto: don't leave a zero on the board.
 7. **Monday rollover:** new ring (random single cycle; avoid last week's pairs
    when possible, then pairs from any earlier week, so people get wards they have not had yet; 2 people look after each other; 1 person looks after
    themself), bus-stop people move in, everyone resets to Clean 3 and Fed 3 with no splat. On first
-   open Monday show the reveal: "This week you look after Ana."
+   open Monday show the reveal: "This week you look after Ana." It is two pages so neither is too much at once: first who you look after
+   and this week's ring (**Next**), then last week's first and last place and the fresh-start note
+   (**Let's go**). With no ranking to show (a first week), it is one page. The button is pinned to the
+   bottom of the screen, and a very big ring scrolls behind it.
    Both the server and database reject disconnected loops: every active person
    must belong to the same cycle, including practice residents.
 
@@ -230,7 +233,7 @@ meters. The caretaker's habits look after the ward (in a solo ring, themself).
 - **Welfare dogs:** when a ward has been stinky (Clean 1 or less) or hungry (Fed 1 or less) for a
   full 24 hours, and their caretaker holds the Soap or Food to fix it or at least the 1 BUX it
   costs, three dogs wearing red and blue sirens sit outside the caretaker's home (one on each
-  side, one at the curb). The sirens take turns slowly. They glow at night but put no light on the ground. Tapping a
+  side, one at the curb). The sirens take turns slowly, and at night each dog has one small, single-tone light at its feet. Tapping a
   dog opens a **Welfare check** card: who can afford to help whom, how many days it has been,
   the caretaker's BUX, Food and Soap, and how the ward is doing. Visits are worked out fresh each
   time the town loads (`pn_welfare`), so the dogs leave once that bar is back to 2 or more, or if
@@ -359,7 +362,7 @@ inventory for already-used purchases. Older deployed clients retain their paid
 - Isometric pixel town (see `design/mockup-v9.html`): pannable diorama,
   one little building per member with the person's character standing in front,
   roads, trees, fountain, lamps, a bus stop for waiting people, construction
-  lot for next Monday's arrivals. Grows to fit up to 14 homes. At night, light on the ground (street lamps and the car's lamps) is see-through: it tints whatever bare ground is there, brighter in the middle, and never covers people, lane markings or scenery.
+  lot for next Monday's arrivals. Grows to fit up to 14 homes. At night, light on the ground (street lamps, the car's lamps and the welfare dogs' sirens) is see-through: it tints whatever bare ground is there, brighter in the middle, and never covers people, lane markings or scenery.
 - Characters in Softserve style (see `design/art-styles.html` style 4),
   facing the viewer, idle animation (blink, small hop). Stinky states animate
   as above. Calm animation: about 5 fps, whole-cell motion.

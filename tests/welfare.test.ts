@@ -38,16 +38,28 @@ describe("welfare dogs", () => {
     expect(reds(0)).toBe(reds(2));
     expect(reds(0)).not.toBe(reds(3));
   });
-  it("puts no light on the ground, day or night: only the sirens on their heads glow", () => {
-    // The last frame of the car's loop: no car, so nothing else is moving light around.
+  it("lights the ground only at night, as a see-through glow that covers nothing", () => {
+    // The last frame of the car's loop: no car, so the sirens are the only moving light.
     const frame = carCycle(layout(members).N) - 1;
     const at = (phase: "day" | "night", welfare: string[]) => drawTown(members, frame, phase, null, "lady", { busStop: "v2", welfare }).grid;
-    for (const phase of ["day", "night"] as const) {
+    const changed = (phase: "day" | "night") => {
       const plain = at(phase, []), dogs = at(phase, ["p2"]);
-      // The only cells that differ are the dogs themselves.
+      const cells: { was: string | null; now: string | null; owner: string | null }[] = [];
       for (let y = 0; y < plain.h; y++) for (let x = 0; x < plain.w; x++)
-        if (plain.cells[y][x] !== dogs.cells[y][x]) expect(dogs.own![y][x]).toBe(WELFARE_TAP + "p2");
-    }
+        if (plain.cells[y][x] !== dogs.cells[y][x]) cells.push({ was: plain.cells[y][x], now: dogs.cells[y][x], owner: dogs.own![y][x] });
+      return cells;
+    };
+    // By day the only difference is the dogs themselves.
+    expect(changed("day").every(c => c.owner === WELFARE_TAP + "p2")).toBe(true);
+    const glow = changed("night").filter(c => c.owner !== WELFARE_TAP + "p2");
+    expect(glow.length).toBeGreaterThan(100);
+    // One small light per dog: a single strength each, so at most one lit color per ground color and siren color.
+    expect(glow.length).toBeLessThan(3 * 150);
+    // Glow only ever lands on bare ground (which nobody owns), and the ground still shows through:
+    // different ground colors under the light stay different colors.
+    expect(glow.every(c => c.owner === null)).toBe(true);
+    expect(new Set(glow.map(c => c.was)).size).toBeGreaterThan(1);
+    expect(new Set(glow.map(c => c.now)).size).toBeGreaterThanOrEqual(new Set(glow.map(c => c.was)).size);
     // Sirens are not dimmed by the night tint.
     expect(count(at("night", ["p2"]), [SIREN.red, SIREN.blue])).toBe(3 * 4);
   });

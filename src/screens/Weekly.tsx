@@ -18,6 +18,8 @@ export function Reveal({ town, onDone }: { town: TownData; onDone: () => void })
   const self = ward.id === me.id;
   const frame = useFrame();
   const [busy, setBusy] = useState(false);
+  // Two pages, so neither is too much at once: who you look after and the ring first, then last week.
+  const [page, setPage] = useState<"ring" | "last">("ring");
   useEffect(() => { const t = setTimeout(() => sfx("fanfare"), 300); return () => clearTimeout(t); }, []);
   // ring order starting from me
   const order = useMemo(() => {
@@ -43,30 +45,40 @@ export function Reveal({ town, onDone }: { town: TownData; onDone: () => void })
     await updateProfile(me.id, { reveal_seen_week: town.group!.current_week! }).catch(() => {});
     onDone();
   }
+  const hasLast = !!lastWeek && places.length > 1;
+  const fresh = (
+    <p className="note">
+      {town.group!.started_on === town.group!.current_week || town.last_ring.length === 0 ? "First week! It's a short one, through Sunday. " : "Everyone starts the week fresh and clean. "}
+      {newbies.length > 0 && `${newbies.map(n => n.name).join(" and ")} moved in!`}
+    </p>
+  );
   return (
-    <div className="screen" style={{ background: "#f6c1c8", zIndex: 8 }}>
+    <div key={page} className="screen" style={{ background: "#f6c1c8", zIndex: 8 }}>
       <div className="step">Week of {prettyDay(town.group!.current_week!)}</div>
-      <div className="center"><PixelText text="This week you" /></div>
-      <div className="center"><PixelText text={self ? "look after" : "look after"} /></div>
-      <div className="center"><PixelText text={self ? "yourself" : ward.name} /></div>
-      {ward.look && <div className="center"><Pixel grid={tileScene(ward.look, { health: healthOf(ward), frame, w: 64, h: 54 })} scale={3} label={ward.name} /></div>}
-      {order.length > 1 && (
-        <div className="card pad" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span className="k">This week's ring</span>
-          <div className="row" style={{ flexWrap: "wrap", gap: 4 }}>
-            {order.map(m => (
-              <span key={m.id} className="row" style={{ gap: 4 }}>
-                {m.look && <Pixel grid={headGrid(m.look, healthOf(m))} scale={2} label={m.name} />}
-                <span style={{ font: "800 12px var(--font)", color: "var(--ink2)" }}>→</span>
-              </span>
-            ))}
-            <span style={{ font: "800 12px var(--font)", color: "var(--ink2)" }}>you</span>
+      {page === "ring" ? <>
+        <div className="center"><PixelText text="This week you" /></div>
+        <div className="center"><PixelText text={self ? "look after" : "look after"} /></div>
+        <div className="center"><PixelText text={self ? "yourself" : ward.name} /></div>
+        {ward.look && <div className="center"><Pixel grid={tileScene(ward.look, { health: healthOf(ward), frame, w: 64, h: 54 })} scale={3} label={ward.name} /></div>}
+        {order.length > 1 && (
+          <div className="card pad" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <span className="k">This week's ring</span>
+            <div className="row" style={{ flexWrap: "wrap", gap: 4 }}>
+              {order.map(m => (
+                <span key={m.id} className="row" style={{ gap: 4 }}>
+                  {m.look && <Pixel grid={headGrid(m.look, healthOf(m))} scale={2} label={m.name} />}
+                  <span style={{ font: "800 12px var(--font)", color: "var(--ink2)" }}>→</span>
+                </span>
+              ))}
+              <span style={{ font: "800 12px var(--font)", color: "var(--ink2)" }}>you</span>
+            </div>
           </div>
-        </div>
-      )}
-      {lastWeek && places.length > 1 && (
+        )}
+        {!hasLast && fresh}
+      </> : <>
+        <div className="center"><PixelText text="Last week" /></div>
         <div className="card pad reveal-places">
-          <span className="k">Last week's caretakers</span>
+          <span className="k">Caretaker ranking</span>
           {places.map(({ row, place, note }) => (
             <div key={row.caretaker_id} className="row reveal-place">
               <Pixel grid={headGrid(row.look ?? DEFAULT_LOOK, null)} scale={2} label={row.name} />
@@ -75,13 +87,14 @@ export function Reveal({ town, onDone }: { town: TownData; onDone: () => void })
             </div>
           ))}
         </div>
-      )}
-      <p className="note">
-        {town.group!.started_on === town.group!.current_week || town.last_ring.length === 0 ? "First week! It's a short one, through Sunday. " : "Everyone starts the week fresh and clean. "}
-        {newbies.length > 0 && `${newbies.map(n => n.name).join(" and ")} moved in!`}
-      </p>
-      <div style={{ marginTop: "auto" }} />
-      <button className="btn" disabled={busy} onClick={go}>Let's go</button>
+        {fresh}
+      </>}
+      {/* Pinned to the bottom: a big town's ring is taller than a small phone, and the way in must never be off screen. */}
+      <div className="screen-foot">
+        {page === "ring" && hasLast
+          ? <button className="btn" onClick={() => { sfx("tap"); setPage("last"); }}>Next</button>
+          : <button className="btn" disabled={busy} onClick={go}>Let's go</button>}
+      </div>
     </div>
   );
 }
