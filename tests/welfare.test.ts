@@ -52,7 +52,9 @@ describe("welfare dogs", () => {
     // By day the only difference is the dogs themselves.
     expect(changed("day").every(c => c.owner === WELFARE_TAP + "p2")).toBe(true);
     const glow = changed("night").filter(c => c.owner !== WELFARE_TAP + "p2");
-    expect(glow.length).toBeGreaterThan(200);
+    expect(glow.length).toBeGreaterThan(100);
+    // One small light per dog: a single strength each, so at most one lit color per ground color and siren color.
+    expect(glow.length).toBeLessThan(3 * 150);
     // Glow only ever lands on bare ground (which nobody owns), and the ground still shows through:
     // different ground colors under the light stay different colors.
     expect(glow.every(c => c.owner === null)).toBe(true);
