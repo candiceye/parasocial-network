@@ -7,7 +7,7 @@ import { mul, mix } from "./color";
 import { character, overhead, stampOverhead, type Look } from "./character";
 import { applyPhase, PHASES, CAR_LIGHT } from "./phase";
 import { drawLocusts } from "./locust";
-import { dogSprite, DOG_H, SIREN, WELFARE_TAP } from "./dog";
+import { dogSprite, DOG_H, WELFARE_TAP } from "./dog";
 import { CONE, LAMP, POOP, SHELTER, SIGN, TALL_TREE, SHRUB, BUSH, FLOWERS, TOMATO } from "./props";
 import { bodyEffects } from "./health-art";
 import { drawLady, LADIES, LADY_HEIGHTS } from "./painted-lady";
@@ -496,7 +496,7 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase, bil
   const pose = carPose(frame, N);
   const carAt = P(pose.a / 12, pose.b / 12);
   const road = { aLo: 24, aHi: N * 12, bLo: 24, bHi: N * 12 };
-  // Light on the ground at night: street lamps, each siren's glow, then the car's lamps.
+  // Light on the ground at night: street lamps, then the car's lamps. (The dogs' sirens light nothing.)
   // All of it is see-through (see GroundLight), brighter in the middle and fainter at the rim.
   const lights: GroundLight[] = [];
   const glow = (cx: number, cy: number, half: number, light: string, near: number, far: number) => {
@@ -505,11 +505,7 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase, bil
       if (was) lights.push({ x: cx + x, y: cy + t, was, light, strength: Math.abs(x) + 2 * Math.abs(t) <= half ? near : far });
     }
   };
-  if (night) {
-    for (const [i, j] of lamps) { const c = center(i, j); glow(c[0] + 10, c[1] + 2, 6, LAMP_GLOW, 0.62, 0.34); }
-    // One small, even light at each dog's feet, small enough that neighbouring dogs' lights never touch.
-    for (const dog of dogs) glow(dog.c[0], dog.c[1] + 2, 6, dog.lit === "red" ? SIREN.red : SIREN.blue, 0.36, 0.36);
-  }
+  if (night) for (const [i, j] of lamps) { const c = center(i, j); glow(c[0] + 10, c[1] + 2, 6, LAMP_GLOW, 0.62, 0.34); }
   drawCar(g, OX, OY, pose, night, road, "light", lights);
   if (pose.visible) things.push({ d: (pose.a + pose.b) / 12 + 0.05, k: 2, draw: () => {
     // Preserve foreground cells and tap targets, including waiting residents.

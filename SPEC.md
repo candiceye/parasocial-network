@@ -230,7 +230,7 @@ meters. The caretaker's habits look after the ward (in a solo ring, themself).
 - **Welfare dogs:** when a ward has been stinky (Clean 1 or less) or hungry (Fed 1 or less) for a
   full 24 hours, and their caretaker holds the Soap or Food to fix it or at least the 1 BUX it
   costs, three dogs wearing red and blue sirens sit outside the caretaker's home (one on each
-  side, one at the curb). The sirens take turns slowly and light the ground at night. Tapping a
+  side, one at the curb). The sirens take turns slowly. They glow at night but put no light on the ground. Tapping a
   dog opens a **Welfare check** card: who can afford to help whom, how many days it has been,
   the caretaker's BUX, Food and Soap, and how the ward is doing. Visits are worked out fresh each
   time the town loads (`pn_welfare`), so the dogs leave once that bar is back to 2 or more, or if
@@ -359,7 +359,7 @@ inventory for already-used purchases. Older deployed clients retain their paid
 - Isometric pixel town (see `design/mockup-v9.html`): pannable diorama,
   one little building per member with the person's character standing in front,
   roads, trees, fountain, lamps, a bus stop for waiting people, construction
-  lot for next Monday's arrivals. Grows to fit up to 14 homes. At night, light on the ground (street lamps, the car's lamps and the welfare dogs' sirens) is see-through: it tints whatever bare ground is there, brighter in the middle, and never covers people, lane markings or scenery.
+  lot for next Monday's arrivals. Grows to fit up to 14 homes. At night, light on the ground (street lamps and the car's lamps) is see-through: it tints whatever bare ground is there, brighter in the middle, and never covers people, lane markings or scenery.
 - Characters in Softserve style (see `design/art-styles.html` style 4),
   facing the viewer, idle animation (blink, small hop). Stinky states animate
   as above. Calm animation: about 5 fps, whole-cell motion.
