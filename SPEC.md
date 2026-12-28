@@ -87,6 +87,8 @@ friend. Motto: don't leave a zero on the board.
    practice. The yellow Done button closes the card. This does not alter the server's solo ring.
    Your Ward's card has stacked square Food and Soap buttons in its top-left corner,
    below the closet button when present. Tomato uses the same square-button stack.
+   The stack is part of the card's contents: it scrolls away with them and never floats
+   over the habits. Only the close button stays put.
    Empty stock dims and disables the shortcut. An owned item opens a confirmation
    showing its sack count before use, then returns to the ward card with refreshed
    stock and health. Other people's wards do not show these shortcuts.
@@ -232,18 +234,42 @@ meters. The caretaker's habits look after the ward (in a solo ring, themself).
   BUX), and History shows "Mira undid a habit (-1 BUX)" next to the original check.
 - **Homes and furniture:** every house has an inside. Tapping a **building** in the town goes
   inside that person's home; tapping the **person** opens their character card, as before. The card
-  has a small round house button that also goes inside, and the home has a button back to that
-  person's habits. The home is a small room in the same tilted view as the town, in the house's own
-  colors, with the person standing in it; neglect shows indoors too (poop, flies, stink lines), and
-  at night the window is dark while the room stays lit. Under the room are their status and bars.
-  **Every home starts with a mattress on the floor.** Furniture is bought with BUX in the
-  **Furniture shop**, which opens only from the button inside your own home (never from the town
-  shop): Plant 2, Framed heart 2, Rug 3, Bedside lamp 3, Bookshelf 4, Bed frame and blanket 5,
-  Fish tank 6, Cat 8. Each piece has one fixed spot, the rug and door take the house's accent color
-  and the blanket takes the owner's top color. Furniture is kept across weeks, is separate in each
-  town (like BUX), takes no sack space and has no daily stock. Anyone in the town can look inside
-  anyone's home; only the owner can buy. People at the bus stop have no home yet. Buying something
-  already owned charges nothing (`buy_furniture`); `pn_homes` returns everyone's furniture.
+  has a small round house button that also goes inside. The home screen shows only the room (no
+  status, bars or habits; those stay on the card). The home is one room, 3.5 floor tiles each way, in the same tilted view as the
+  town and at the town's size on a phone (2x). It is in the house's own colors, with the person
+  standing in it; neglect shows indoors too (poop, flies, stink lines), and at night the window is
+  dark while the room stays lit. Window and door frames are one cell thick. The room is sized to
+  fit the screen with its buttons, so nothing sits under the pinned shop button. **Every home starts with a mattress on the floor**, walls in the house's color
+  and a wooden floor.
+  Everything else is bought with BUX in the **Furniture shop**, which opens only from the button
+  inside your own home (never from the town shop). It has four sections:
+  - **Furniture:** Plant 2, Framed heart 2, Rug 3, Checkered rug 4 (cream and olive, an orange edge
+    and a lilac edge), Bedside table and lamp 3, Bedside table and globe lamp 4, Bookshelf 4, Bed
+    frame and blanket 5, Donut wall lamp 5, Fish tank 6, Three globe floor lamp 8, Curvy sofa 12,
+    Low sofa 12, Corduroy sofa 12, TV 12, Luigi (a little chef statue) 50.
+  - **Pets:** Orange, Black, Grey, Siamese and Tabby cats 8 each; Golden dog, German shepherd,
+    Brown dog, Wiener dog and Maltipoo 10 each. Each pet has its own spot (floor, bed, window sill,
+    sofa, by the door and so on).
+  - **Walls (free):** the house's own color, Cream, Sky blue and Rose paint, Striped and Dotted
+    wallpaper (in the house's color).
+  - **Floors (free):** Wood planks, Dark wood, Checkered tile, Carpet.
+  Walls and floors cost nothing and need no buying: anyone can put any of them up.
+  Most things have one fixed spot. Five spots hold one thing at a time: the rug, the bedside lamp,
+  the sofa, the wall and the floor. You keep everything you buy; buying something for a shared spot
+  puts it out, and **Use** in the shop swaps between what you own, or between the free walls and
+  floors (`use_furniture`). Shop names are
+  generic, with no brand names. The rug and door take the house's accent color and the blanket takes
+  the owner's top color.
+  **The TV** has one button: tapping the set (or the TV button under the room) turns it on at the
+  channel after the last one watched, and tapping again turns it off, so it steps through five
+  channels: an aquarium, a DJ at her decks, a football game, a card battle game and an arena battle
+  game. All five are original art; none copies a real game. Only the owner can switch it
+  (`switch_tv`); visitors see what is on.
+  Furniture is kept across weeks, is separate in each town (like BUX), takes no sack space and has
+  no daily stock. Anyone in the town can look inside anyone's home; only the owner can buy,
+  rearrange or switch the TV. People at the bus stop have no home yet. Buying something already
+  owned charges nothing (`buy_furniture`); `pn_home_states` returns every home (the first release's
+  `pn_homes` still answers older copies of the app).
 - **Welfare dogs:** when a ward has been stinky (Clean 1 or less) or hungry (Fed 1 or less) for a
   full 24 hours, and their caretaker holds the Soap or Food to fix it or at least the 1 BUX it
   costs, three dogs wearing red and blue sirens sit outside the caretaker's home (one on each

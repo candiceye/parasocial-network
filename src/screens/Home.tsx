@@ -14,7 +14,7 @@ import { TownSwitcher } from "./TownSwitcher";
 import { WelfareSheet } from "./Welfare";
 import { House } from "./House";
 import { getHomes } from "../lib/homes";
-import type { Furniture } from "../../shared/furniture";
+import { EMPTY_HOME, type HomeState } from "../../shared/furniture";
 import { getWelfare, type WelfareVisit } from "../lib/welfare";
 import { WELFARE_TAP } from "../pixel/dog";
 import { Board } from "./Board";
@@ -141,12 +141,13 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
     return () => { live = false; };
   }, [town]);
   // What everyone has in their home. Reloaded with the town, so a purchase shows up for the whole town.
-  const [homes, setHomes] = useState<Record<string, Furniture[]>>({});
+  const [homes, setHomes] = useState<Record<string, HomeState>>({});
   useEffect(() => {
     let live = true;
     getHomes().then(h => { if (live) setHomes(h); }).catch(() => {});
     return () => { live = false; };
   }, [town]);
+  const reloadHomes = useCallback(() => getHomes().then(setHomes).catch(() => {}), []);
   const welfareKey = visits.map(v => v.caretaker_id).join(",");
   const welfareIds = useMemo(() => welfareKey ? welfareKey.split(",") : null, [welfareKey]);
   const [overlay, setOverlay] = useState<Overlay>(() => { const q = new URLSearchParams(location.search); return q.has("review") ? { k: "review" } : q.has("board") && town.board ? { k: "board" } : null; });
@@ -483,7 +484,7 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
       {visit && <WelfareSheet visit={visit} town={town} onClose={close} />}
       {overlay?.k === "house" && (() => {
         const m = town.members.find(x => x.id === overlay.id);
-        return m ? <House town={town} member={m} own={homes[m.id] ?? []} dollars={dollars} townId={walletTownId} onClose={close} onCard={() => setOverlay({ k: "member", id: m.id })} onBought={refresh} /> : null;
+        return m ? <House town={town} member={m} home={homes[m.id] ?? EMPTY_HOME} dollars={dollars} townId={walletTownId} onClose={close} onBought={refresh} onChanged={reloadHomes} /> : null;
       })()}
       {pickingTown && <TownSwitcher standalone town={town} onSwitched={refresh} onClose={() => setPickingTown(false)} />}
       {overlay?.k === "settings" && <Settings town={town} initialSection={overlay.section} onClose={close} onEditLook={() => setEditingLook(true)} onReview={() => setReviewingHabits(true)} onChanged={refresh} />}

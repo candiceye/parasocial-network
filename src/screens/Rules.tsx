@@ -7,7 +7,7 @@ import { DEFAULT_LOOK, type Look } from "../pixel/character";
 import { DOLLAR_BILL, meterPillGrid } from "../pixel/icons";
 import { TOMATO } from "../pixel/props";
 import { dogSprite } from "../pixel/dog";
-import { roomScene } from "../pixel/room";
+import { furnitureIcon } from "../pixel/room";
 import { currentSheetShadow } from "../pixel/phase";
 import { sfx } from "../lib/sound";
 import type { Health } from "../../shared/health";
@@ -57,8 +57,8 @@ export function Rules({ look, onClose }: { look: Look | null; onClose: () => voi
       lines: ["A locust staff costs 5 BUX. Use it on the West block or the East block.", "Everyone living there loses 2 Fed and 1 Clean right away.", "Only one swarm can hit a town per day. The lost bars count against caretakers in the ranking right away."] },
     { title: "Shop stock", art: <Pixel grid={DOLLAR_BILL} scale={6} />,
       lines: ["The whole town buys from one shelf, and it restocks at 3am.", "For a town of N people: 2 Food and 2 Soap per person, half of N Tomatoes, half of N Markers, and 2 Locust staffs a day.", "When something sells out, it's gone until tomorrow. There is no limit on how much one person can buy."] },
-    { title: "Your home", art: <Pixel grid={roomScene(me, 0, OK, { frame: 3, own: ["rug", "bed", "lamp", "plant", "cat"] })} scale={2} />,
-      lines: ["Tap a house to go inside. Tap a person to see their habits.", "Every home starts with a mattress on the floor.", "The furniture shop opens only inside your own home, and furniture costs BUX. Anyone can come and look."] },
+    { title: "Your home", art: <div className="rules-art-row"><Pixel grid={furnitureIcon("sofa_cord", me, 0)} scale={2} /><Pixel grid={furnitureIcon("tv", me, 0)} scale={2} /><Pixel grid={furnitureIcon("cat_siamese", me, 0)} scale={3} /></div>,
+      lines: ["Tap a house to go inside. Tap a person to see their habits.", "Every home starts with a mattress on the floor.", "The furniture shop opens only inside your own home. Furniture and pets cost BUX. Walls and floors are free.", "Anyone can come and look. Only you can switch your TV."] },
     { title: "Welfare dogs", art: <div className="rules-art-row"><Pixel grid={dogSprite(0, "red")} scale={4} /><Pixel grid={dogSprite(2, "blue", true)} scale={4} /></div>,
       lines: ["If your ward stays stinky or hungry for a full day while you have the Soap or Food to fix it, or the BUX to buy it, three dogs with sirens sit outside your home.", "Anyone can tap them to see your BUX, Food and Soap.", "They leave once your ward is no longer stinky or hungry."] },
     { title: "Ranking and crown", art: person({ ...me, award: "crown" }, OK),

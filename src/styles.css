@@ -183,7 +183,8 @@ select.input { appearance: auto; }
   background: var(--surface); background-clip: padding-box;
   filter: drop-shadow(3px 3px 0 var(--edge));
 }
-.member-scroll { display: flex; flex: 1; flex-direction: column; gap: 11px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 0 0; }
+/* The scrolling part reaches 4px up and left to the inside of the frame, so the round buttons sit in the card's corner and scroll away with everything else. */
+.member-scroll { position: relative; display: flex; flex: 1; flex-direction: column; gap: 11px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: -4px 0 0 -4px; padding: 16px 0 0 4px; }
 .member-scroll > * { flex-shrink: 0; }
 .member-done { flex: none; margin-bottom: 4px; }
 /* Keep person navigation beside the resident heading. */
@@ -795,7 +796,7 @@ button.sack-slot:focus-visible { outline: 2px solid var(--ink); outline-offset: 
 .member-task-check:disabled { opacity: 1; cursor: default; }
 .member-habit-row .member-task-check:focus-visible { box-shadow: none; }
 .member-task-check:focus-visible::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--ink); z-index: 2; pointer-events: none; }
-.member-care-shortcuts { position: absolute; top: 12px; left: 12px; z-index: 3; display: flex; flex-direction: column; gap: 8px; }
+.member-care-shortcuts { position: absolute; top: 0; left: 0; z-index: 3; display: flex; flex-direction: column; gap: 8px; }
 .member-care-shortcut { width: 44px; height: 44px; padding: 2px; border: 0; background: none; box-shadow: none; display: flex; align-items: center; justify-content: center; }
 .member-care-shortcut:disabled, .member-care-shortcut[data-dim] { opacity: .35; }
 .member-care-shortcut:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; }

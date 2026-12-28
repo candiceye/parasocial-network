@@ -2,62 +2,95 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CloseButton } from "../ui/CloseButton";
 import { Pixel, PixelText } from "../ui/Pixel";
+import { SectionTabs } from "../ui/SectionTabs";
 import { useFrame } from "../ui/useFrame";
-import { Meters, Sheet } from "./Sheets";
+import { Sheet } from "./Sheets";
 import { currentSheetInk } from "../pixel/phase";
-import { furnitureIcon, roomScene, ROOM_H, ROOM_W } from "../pixel/room";
-import { FURNITURE, type Furniture } from "../../shared/furniture";
-import { healthOf, statusChip, STATUS_SAYS } from "../../shared/health";
-import { buyFurniture } from "../lib/homes";
+import { furnitureIcon, roomScene, ROOM_H, ROOM_W, tvAt } from "../pixel/room";
+import { arranged, DEFAULT_STYLE, FURNITURE, inUse, TV_CHANNELS, type Furniture, type FurnitureSlot, type HomeState } from "../../shared/furniture";
+import { healthOf } from "../../shared/health";
+import { buyFurniture, switchTv, useFurniture } from "../lib/homes";
 import { sfx } from "../lib/sound";
 import type { Member, TownData } from "../lib/api";
 
-/** The largest whole-pixel size at which the room fits this screen, leaving space for the card and button under it. */
-const roomScale = () => Math.max(2, Math.min(4, Math.floor(Math.min(window.innerWidth - 8, 520) / ROOM_W), Math.floor((window.innerHeight - 300) / ROOM_H)));
+/** The largest whole-pixel size at which the room fits this screen with the title above it and the buttons below,
+    so nothing is ever pushed under the button pinned at the bottom. A phone shows it at 2x, the same size as the town. */
+const roomScale = () => Math.max(2, Math.min(4, Math.floor(Math.min(window.innerWidth - 8, 720) / ROOM_W), Math.floor((window.innerHeight - 300) / ROOM_H)));
+const SECTIONS = ["Furniture", "Pets", "Walls", "Floors"] as const;
+const KIND = { Furniture: "furniture", Pets: "pet", Walls: "wall", Floors: "floor" } as const;
 
-/** The inside of one resident's home. Anyone can look. In your own home, the furniture shop opens from here and nowhere else. */
-export function House({ town, member, own, dollars, townId, onClose, onCard, onBought }: {
+/** The inside of one resident's home. Anyone can look. In your own home, the furniture shop opens from here
+    and nowhere else, and the TV is yours to switch. */
+export function House({ town, member, home, dollars, townId, onClose, onBought, onChanged }: {
   town: TownData; member: Member;
-  /** Furniture this resident has bought. */
-  own: readonly Furniture[];
+  /** What this resident has bought, what they have out, and their TV. */
+  home: HomeState;
   /** Your BUX in this town. */
   dollars: number; townId: string | undefined;
   onClose: () => void;
-  /** Open this resident's character card (habits, care, tomatoes). */
-  onCard: () => void;
+  /** After a purchase: BUX changed, so the town reloads. */
   onBought: () => Promise<void> | void;
+  /** After rearranging or switching the TV: only the homes reload. */
+  onChanged: () => Promise<void> | void;
 }) {
   const frame = useFrame();
   const mine = member.id === town.me?.id, health = healthOf(member);
   const night = document.documentElement.dataset.phase === "night";
   const [scale, setScale] = useState(roomScale);
   useEffect(() => { const fit = () => setScale(roomScale()); window.addEventListener("resize", fit); return () => window.removeEventListener("resize", fit); }, []);
+  // What is shown right away after a tap, until the town's homes reload with it.
+  const [now, setNow] = useState(home);
+  useEffect(() => setNow(home), [home]);
   const [shop, setShop] = useState(false);
-  const [busy, setBusy] = useState<Furniture | null>(null);
+  const [section, setSection] = useState<(typeof SECTIONS)[number]>("Furniture");
+  const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState("");
-  // Shown as owned right away, until the town's homes reload with the purchase in them.
-  const [bought, setBought] = useState<Furniture[]>([]);
-  const has = [...own, ...bought.filter(b => !own.includes(b))];
-  async function buy(item: Furniture) {
+  const layout = arranged(now), hasTv = layout.own.includes("tv");
+
+  async function act(key: string, change: (h: HomeState) => HomeState, run: () => Promise<unknown>, after: () => Promise<void> | void, sound: "coin" | "tap" = "tap") {
     if (busy) return;
-    setBusy(item); setErr("");
-    try { await buyFurniture(item, townId); sfx("coin"); setBought(b => [...b, item]); await onBought(); }
+    setBusy(key); setErr("");
+    try { await run(); sfx(sound); setNow(change); await after(); }
     catch (e) { setErr(e instanceof Error ? e.message : "That didn't go through. Try again."); }
     finally { setBusy(null); }
   }
+  const buy = (item: Furniture, slot: FurnitureSlot | null) => act(item, h => ({ ...h, items: [...h.items, item], uses: slot ? { ...h.uses, [slot]: item } : h.uses }), () => buyFurniture(item, townId), onBought, "coin");
+  const use = (slot: FurnitureSlot, item: Furniture | null) => act(`use ${item ?? slot}`, h => { const uses = { ...h.uses }; if (item) uses[slot] = item; else delete uses[slot]; return { ...h, uses }; }, () => useFurniture(slot, item, townId), onChanged);
+  // One button: off, or on at the channel after the last one watched.
+  async function pressTv() {
+    if (!mine || !hasTv || busy) return;
+    setBusy("tv"); setErr("");
+    try { const shown = await switchTv(townId); sfx("tap"); setNow(h => ({ ...h, tv: shown })); await onChanged(); }
+    catch (e) { setErr(e instanceof Error ? e.message : "The TV didn't switch. Try again."); }
+    finally { setBusy(null); }
+  }
+  function tapRoom(e: React.MouseEvent<HTMLDivElement>) {
+    const canvas = e.currentTarget.querySelector("canvas"); if (!canvas) return;
+    const box = canvas.getBoundingClientRect();
+    if (tvAt(Math.floor((e.clientX - box.left) / scale), Math.floor((e.clientY - box.top) / scale))) void pressTv();
+  }
+
   if (!member.look) return null;
-  const status = health ? STATUS_SAYS[statusChip(health).text]?.[mine ? 1 : 0] : null;
+  const title = mine ? "Your home" : `${member.name}'s home`;
+  const row = (key: string, icon: React.ReactNode, name: string, about: string, action: React.ReactNode) => (
+    <div key={key} className="shop-item-row">
+      <div aria-hidden="true" style={{ width: 64, height: 52, display: "grid", placeItems: "center", flex: "none" }}>{icon}</div>
+      <div className="grow"><strong style={{ font: "800 12px var(--font)" }}>{name}</strong><div className="sub2">{about}</div></div>
+      {action}
+    </div>
+  );
+  const label = (text: string) => <span className="sub2" style={{ minWidth: 60, textAlign: "center" }}>{text}</span>;
+  const kind = KIND[section];
   return (
     <>
-      <div className="screen follow-time sky-screen" role="dialog" aria-modal="true" aria-label={mine ? "Your home" : `${member.name}'s home`} inert={shop || undefined} style={{ zIndex: 8, background: "var(--town-sky, var(--sky))" }}>
+      <div className="screen follow-time sky-screen" role="dialog" aria-modal="true" aria-label={title} inert={shop || undefined} style={{ zIndex: 8, background: "var(--town-sky, var(--sky))" }}>
         <div className="row"><div className="step grow">{town.group?.name}</div><CloseButton onClick={onClose} /></div>
-        <PixelText text={mine ? "Your home" : `${member.name}'s home`} />
-        <div className="center" style={{ margin: "0 -16px" }}><Pixel grid={roomScene(member.look, member.slot, health, { night, frame, own: has })} scale={scale} label={mine ? "inside your home" : `inside ${member.name}'s home`} /></div>
-        {health && status && <div className="card pad" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <strong style={{ font: "800 14px var(--font)" }}>{mine ? "You" : member.name} {status}</strong>
-          <Meters health={health} />
-        </div>}
-        <button type="button" className="btn ghost" onClick={() => { sfx("tap"); onCard(); }}>{mine ? "Your habits" : `${member.name}'s habits`}</button>
+        <PixelText text={title} />
+        <div className="center" style={{ margin: "0 -16px", cursor: mine && hasTv ? "pointer" : undefined }} onClick={tapRoom}>
+          <Pixel grid={roomScene(member.look, member.slot, health, { night, frame, ...layout })} scale={scale} label={mine ? "inside your home" : `inside ${member.name}'s home`} />
+        </div>
+        {err && !shop && <div className="err" role="alert">{err}</div>}
+        {mine && hasTv && <button type="button" className="btn ghost" disabled={busy === "tv"} aria-label={layout.tv ? `Turn the TV off. It is on channel ${layout.tv} of ${TV_CHANNELS}` : "Turn the TV on"} onClick={() => void pressTv()}>{layout.tv ? "TV off" : "TV on"}</button>}
         {mine
           ? <div className="screen-foot"><button type="button" className="btn" aria-haspopup="dialog" onClick={() => { sfx("tap"); setErr(""); setShop(true); }}>Furniture shop</button></div>
           : <p className="note">Only {member.name} can furnish this home.</p>}
@@ -66,17 +99,19 @@ export function House({ town, member, own, dollars, townId, onClose, onCard, onB
         <Sheet label="Furniture shop" className="sheet card furniture-shop" aria-modal="true" style={{ maxHeight: "86%" }} onClose={() => { if (!busy) setShop(false); }}>
           <div className="row"><div className="grow"><PixelText text="Furniture" color={currentSheetInk()} shadow="" /></div><CloseButton aria-label="Close furniture shop" disabled={!!busy} onClick={() => setShop(false)} /></div>
           <div className="sub2">You have {dollars} BUX.</div>
+          <SectionTabs sections={SECTIONS} selected={section} onSelect={s => { sfx("tap"); setSection(s); }} label="Furniture shop sections" />
           {err && <div className="err" role="alert">{err}</div>}
-          {FURNITURE.map(item => {
-            const owned = has.includes(item.id), icon = furnitureIcon(item.id, member.look!, member.slot);
-            return (
-              <div key={item.id} className="shop-item-row">
-                <div aria-hidden="true" style={{ width: 66, height: 52, display: "grid", placeItems: "center", flex: "none" }}><Pixel grid={icon} scale={icon.w > 30 ? 1 : 2} /></div>
-                <div className="grow"><strong style={{ font: "800 13px var(--font)" }}>{item.name}</strong><div className="sub2">{item.about}</div></div>
-                {owned ? <span className="sub2" style={{ minWidth: 60, textAlign: "center" }}>Owned</span>
-                  : <button type="button" className="btn small" aria-label={`Buy ${item.name} for ${item.price} BUX`} disabled={!!busy || dollars < item.price} onClick={() => void buy(item.id)}>{busy === item.id ? "Buying" : `${item.price} BUX`}</button>}
-              </div>
-            );
+          {(kind === "wall" || kind === "floor") && <div className="sub2">{kind === "wall" ? "Walls are free. Pick any one." : "Floors are free. Pick any one."}</div>}
+          {(kind === "wall" || kind === "floor") && row(`default ${kind}`, <Pixel grid={furnitureIcon(null, member.look!, member.slot, kind)} scale={1} />, DEFAULT_STYLE[kind].name, DEFAULT_STYLE[kind].about,
+            inUse(now, kind) === null ? label("In use") : <button type="button" className="btn small ghost" aria-label={`Use ${DEFAULT_STYLE[kind].name}`} disabled={!!busy} onClick={() => void use(kind, null)}>Use</button>)}
+          {FURNITURE.filter(item => item.kind === kind).map(item => {
+            // Walls and floors are free for everyone, so they count as owned.
+            const owned = item.price === 0 || now.items.includes(item.id), icon = furnitureIcon(item.id, member.look!, member.slot), slot: FurnitureSlot | null = item.slot;
+            return row(item.id, <Pixel grid={icon} scale={icon.w > 30 ? 1 : 2} />, item.name, item.about,
+              !owned ? <button type="button" className="btn small" aria-label={`Buy ${item.name} for ${item.price} BUX`} disabled={!!busy || dollars < item.price} onClick={() => void buy(item.id, slot)}>{busy === item.id ? "Buying" : `${item.price} BUX`}</button>
+                : !slot ? label("Owned")
+                : inUse(now, slot) === item.id ? label("In use")
+                : <button type="button" className="btn small ghost" aria-label={`Use ${item.name}`} disabled={!!busy} onClick={() => void use(slot, item.id)}>Use</button>);
           })}
         </Sheet>
       </div>, document.querySelector(".app") ?? document.body)}

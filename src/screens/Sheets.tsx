@@ -372,6 +372,8 @@ export function MemberSheet({ town, member, habits, onChecked, onClose, onMember
           e.stopPropagation();
         }
       }}>
+      <CloseButton type="button" className="member-close" aria-label="Close" onClick={onClose} />
+      <div className="member-scroll" key={member.id}>
       <div className="member-care-shortcuts" role="group" aria-label="Character actions">
         {onHome && <button type="button" className="pixbtn member-care-shortcut" aria-label={isMe ? "Go inside your home" : `Go inside ${member.name}'s home`} onPointerDown={e => e.stopPropagation()} onClick={onHome}><Pixel grid={roundButtonGrid(HOME_ICON, HUD[document.documentElement.dataset.phase as keyof typeof HUD] ?? HUD.day)} scale={2} /></button>}
         {isMe && onEditLook && <button type="button" className="pixbtn member-care-shortcut" aria-label="Edit avatar" onPointerDown={e => e.stopPropagation()} onClick={onEditLook}><Pixel grid={roundButtonGrid(CLOTHES_HANGER, HUD[document.documentElement.dataset.phase as keyof typeof HUD] ?? HUD.day)} scale={2} /></button>}
@@ -381,8 +383,6 @@ export function MemberSheet({ town, member, habits, onChecked, onClose, onMember
         {!isYourWard && caretaker && onTomato && <button type="button" className="pixbtn member-care-shortcut" data-dim={member.tomatoed || (town.me?.tomatoes ?? 0) < 1 || undefined}
           aria-label={`Throw a tomato at ${member.name}`} aria-haspopup="dialog" onPointerDown={e => e.stopPropagation()} onClick={onTomato}><Pixel grid={roundButtonGrid(TOMATO, HUD[document.documentElement.dataset.phase as keyof typeof HUD] ?? HUD.day)} scale={2} /></button>}
       </div>
-      <CloseButton type="button" className="member-close" aria-label="Close" onClick={onClose} />
-      <div className="member-scroll" key={member.id}>
       {member.look && <button type="button" className="reaction-avatar" aria-label={`React with ${member.name}`} onClick={() => reactTo(member)}>
         <Pixel grid={characterScene(member.look, { health, frame, w: 58, cx: 29, garden: true, night: document.documentElement.dataset.phase === "night", shadow: currentSheetShadow() })} scale={4} label={member.name} />
         <ReactionParticles reactions={reactions.filter(r => r.memberId === member.id)} />

@@ -10,6 +10,8 @@ export const WELFARE_TAP = "welfare:";
 
 // Sitting, facing right. R and B are the two siren lights, s its band, v the vest, y the badge.
 const ROWS = [
+  "................",
+  "................",
   "........RRBB....",
   "........RRBB....",
   ".......ssssss...",
@@ -29,10 +31,13 @@ const ROWS = [
   "d.bbbbbb...bb...",
   "d..wwww....ww...",
 ];
-// The German shepherd: upright ear (e), dark muzzle (m), and a dark saddle and tail (a).
+// The German shepherd: a tall upright ear (e) whose tip curls forward a little, a dark muzzle (m),
+// and a dark saddle and tail (a).
 const SHEPHERD = [
-  "......e.RRBB....",
-  ".....ee.RRBB....",
+  "................",
+  ".......e........",
+  "......eeRRBB....",
+  ".....eeeRRBB....",
   ".....eessssss...",
   ".....eebbbbbb...",
   "......abbbbbbb..",
@@ -68,6 +73,20 @@ export function dogSprite(coat: number, lit: "red" | "blue", left = false): Grid
     const { rows, pal } = COATS[coat % COATS.length];
     g = fromRows(left ? mirror(rows) : rows, { ...pal, v: "#5b6aa6", y: "#f6c25b", s: "#d8d8ee",
       R: lit === "red" ? SIREN.red : SIREN.redOff, B: lit === "blue" ? SIREN.blue : SIREN.blueOff }, "welfare dog");
+    cache.set(key, g);
+  }
+  return g;
+}
+
+/** The same three dogs off duty, as pets at home: no siren, no vest. */
+export function petDog(coat: number, left = false): Grid {
+  const key = `pet${coat % COATS.length}${left}`;
+  let g = cache.get(key);
+  if (!g) {
+    const { rows, pal } = COATS[coat % COATS.length];
+    // Drop the siren and its band (keeping an upright ear beside them), and give the chest back its coat.
+    const plain = rows.map(r => r.replace(/[RBs]/g, ".").replace(/[vy]/g, "b")).filter((_, k, all) => all.slice(0, k + 1).some(row => /[^.]/.test(row)));
+    g = fromRows(left ? plain.map(r => [...r].reverse().join("")) : plain, pal, "pet dog");
     cache.set(key, g);
   }
   return g;
