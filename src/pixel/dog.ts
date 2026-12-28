@@ -2,8 +2,8 @@
    help their ward but has left them stinky or hungry. Each wears a red and blue siren. */
 import { fromRows, type Grid } from "./grid";
 
-/** Siren lights and the pools they throw at night. Never tinted, so they glow (see EMISSIVE in phase.ts). */
-export const SIREN = { red: "#ff4d5e", blue: "#4d8dff", redOff: "#a8475a", blueOff: "#3f5fa8", poolRed: "#7a4a62", poolBlue: "#4a5a96" };
+/** Siren lights. Never tinted, so they glow at night (see EMISSIVE in phase.ts). */
+export const SIREN = { red: "#ff4d5e", blue: "#4d8dff", redOff: "#a8475a", blueOff: "#3f5fa8" };
 
 /** Tap target for the dogs outside one caretaker's home. */
 export const WELFARE_TAP = "welfare:";

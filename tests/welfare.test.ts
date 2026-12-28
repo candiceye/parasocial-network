@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { welfareDays, welfareState } from "../shared/welfare";
-import { drawTown, type TownMember } from "../src/pixel/town";
+import { carCycle, drawTown, layout, type TownMember } from "../src/pixel/town";
 import { SIREN, WELFARE_TAP } from "../src/pixel/dog";
 import { DEFAULT_LOOK } from "../src/pixel/character";
 
@@ -33,15 +33,32 @@ describe("welfare dogs", () => {
     // Residents keep their own tap cells.
     expect(owned(visited.grid, "p0")).toBeGreaterThan(0);
   });
-  it("swaps the lit siren half slowly, and lights the ground only at night", () => {
-    const at = (frame: number, phase: "day" | "night") => drawTown(members, frame, phase, null, "lady", { busStop: "v2", welfare: ["p2"] }).grid;
-    const reds = (frame: number) => count(at(frame, "day"), [SIREN.red]);
+  it("swaps the lit siren half slowly", () => {
+    const reds = (frame: number) => count(drawTown(members, frame, "day", null, "lady", { busStop: "v2", welfare: ["p2"] }).grid, [SIREN.red]);
     expect(reds(0)).toBe(reds(2));
     expect(reds(0)).not.toBe(reds(3));
-    expect(count(at(0, "day"), [SIREN.poolRed, SIREN.poolBlue])).toBe(0);
-    const night = at(0, "night");
-    expect(count(night, [SIREN.poolRed, SIREN.poolBlue])).toBeGreaterThan(100);
+  });
+  it("lights the ground only at night, as a see-through glow that covers nothing", () => {
+    // The last frame of the car's loop: no car, so the sirens are the only moving light.
+    const frame = carCycle(layout(members).N) - 1;
+    const at = (phase: "day" | "night", welfare: string[]) => drawTown(members, frame, phase, null, "lady", { busStop: "v2", welfare }).grid;
+    const changed = (phase: "day" | "night") => {
+      const plain = at(phase, []), dogs = at(phase, ["p2"]);
+      const cells: { was: string | null; now: string | null; owner: string | null }[] = [];
+      for (let y = 0; y < plain.h; y++) for (let x = 0; x < plain.w; x++)
+        if (plain.cells[y][x] !== dogs.cells[y][x]) cells.push({ was: plain.cells[y][x], now: dogs.cells[y][x], owner: dogs.own![y][x] });
+      return cells;
+    };
+    // By day the only difference is the dogs themselves.
+    expect(changed("day").every(c => c.owner === WELFARE_TAP + "p2")).toBe(true);
+    const glow = changed("night").filter(c => c.owner !== WELFARE_TAP + "p2");
+    expect(glow.length).toBeGreaterThan(200);
+    // Glow only ever lands on bare ground (which nobody owns), and the ground still shows through:
+    // different ground colors under the light stay different colors.
+    expect(glow.every(c => c.owner === null)).toBe(true);
+    expect(new Set(glow.map(c => c.was)).size).toBeGreaterThan(1);
+    expect(new Set(glow.map(c => c.now)).size).toBeGreaterThanOrEqual(new Set(glow.map(c => c.was)).size);
     // Sirens are not dimmed by the night tint.
-    expect(count(night, [SIREN.red, SIREN.blue])).toBe(3 * 4);
+    expect(count(at("night", ["p2"]), [SIREN.red, SIREN.blue])).toBe(3 * 4);
   });
 });

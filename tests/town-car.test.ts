@@ -3,6 +3,7 @@ import { carPose, carCycle, CAR_GAP, drawCar, drawTown, layout, type TownMember 
 import { CAR_LIGHT, EMISSIVE, applyPhase } from "../src/pixel/phase";
 import { drawShelter } from "../src/pixel/bus-stop";
 import { blank, palette } from "../src/pixel/grid";
+import { mix } from "../src/pixel/color";
 import type { Look } from "../src/pixel/character";
 
 const look = { hair: "Long", hat: "None", hairColor: "#4d4066", skin: "#f5d5c0", outfit: "Hoodie", top: "#f3a08f", bag: true } as Look;
@@ -117,5 +118,25 @@ describe("one-way car loop", () => {
       expect(EMISSIVE.has(hex)).toBe(true);
       expect(applyPhase(blank(1, 1, hex), "night").cells[0][0]).toBe(hex);
     }
+  });
+  it("blends the car's lamps into the town's ground instead of covering it", () => {
+    const members = town(6).map(m => ({ ...m, status: "in" as const })), { N } = layout(members);
+    const leg = (carCycle(N) - CAR_GAP) / 2;
+    // Mid-way down the top street, clear of the billboard and the bus shelter.
+    const lit = drawTown(members, leg - 40, "night").grid, dark = drawTown(members, carCycle(N) - 1, "night").grid;
+    // The flat pool colors are only for a car drawn on its own.
+    for (const flat of [CAR_LIGHT.pool, CAR_LIGHT.poolCore, CAR_LIGHT.tailGlow]) expect(palette(lit).has(flat)).toBe(false);
+    // Every lit cell is its own ground color moved toward the lamp, so lane dashes and
+    // sidewalk under the light stay visible instead of becoming one flat patch.
+    const blends = (ground: string) => [mix(ground, CAR_LIGHT.head, 0.33), mix(ground, CAR_LIGHT.head, 0.57), mix(ground, CAR_LIGHT.tail, 0.3)];
+    const grounds = new Set<string>();
+    let cells = 0;
+    for (let y = 0; y < lit.h; y++) for (let x = 0; x < lit.w; x++) {
+      const ground = dark.cells[y][x], now = lit.cells[y][x];
+      if (!ground || !now || ground === now || !blends(ground).includes(now)) continue;
+      cells++; grounds.add(ground);
+    }
+    expect(cells).toBeGreaterThan(100);
+    expect(grounds.size).toBeGreaterThan(1);
   });
 });

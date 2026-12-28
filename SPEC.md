@@ -359,7 +359,7 @@ inventory for already-used purchases. Older deployed clients retain their paid
 - Isometric pixel town (see `design/mockup-v9.html`): pannable diorama,
   one little building per member with the person's character standing in front,
   roads, trees, fountain, lamps, a bus stop for waiting people, construction
-  lot for next Monday's arrivals. Grows to fit up to 14 homes.
+  lot for next Monday's arrivals. Grows to fit up to 14 homes. At night, light on the ground (street lamps, the car's lamps and the welfare dogs' sirens) is see-through: it tints whatever bare ground is there, brighter in the middle, and never covers people, lane markings or scenery.
 - Characters in Softserve style (see `design/art-styles.html` style 4),
   facing the viewer, idle animation (blink, small hop). Stinky states animate
   as above. Calm animation: about 5 fps, whole-cell motion.

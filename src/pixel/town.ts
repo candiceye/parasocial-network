@@ -154,8 +154,26 @@ const WHEEL = fromRows([".tt.", "tttt", "tttt", ".tt."], { t: CAR.tire }, "wheel
 
 export interface RoadBounds { aLo: number; aHi: number; bLo: number; bHi: number }
 
+/** Light falling on one ground cell. The town blends it into whatever ground is still showing there
+    once everything is drawn, so light never covers a person, a lamp post, a lane dash or other scenery. */
+export interface GroundLight { x: number; y: number; was: string; light: string; strength: number }
+// How strongly each approved car light pool shows: these land on the same colors as before on bare road.
+const CAR_GLOW: Record<string, [string, number]> = {
+  [CAR_LIGHT.pool]: [CAR_LIGHT.head, 0.33], [CAR_LIGHT.poolCore]: [CAR_LIGHT.head, 0.57], [CAR_LIGHT.tailGlow]: [CAR_LIGHT.tail, 0.3],
+};
+/** The warm light under a street lamp. */
+const LAMP_GLOW = "#ffd98a";
+const glowCache = new Map<string, string>();
+/** One solid color for a lit cell: the ground's color moved toward the light's. */
+function glowColor(ground: string, light: string, strength: number): string {
+  const key = ground + light + strength;
+  let out = glowCache.get(key);
+  if (!out) { out = mix(ground, light, strength); glowCache.set(key, out); }
+  return out;
+}
+
 /** Draw the car into the town grid. (ox, oy) is the town origin, same as P(i, j) uses. */
-export function drawCar(g: Grid, ox: number, oy: number, pose: CarPose, night: boolean, road: RoadBounds, layer: "all" | "light" | "body" = "all") {
+export function drawCar(g: Grid, ox: number, oy: number, pose: CarPose, night: boolean, road: RoadBounds, layer: "all" | "light" | "body" = "all", lights?: GroundLight[]) {
   if (!pose.visible) return;
   const along = pose.heading[1] === "i", fwd = pose.heading[0] === "+", lift = pose.lift;
   // car space: l along the length (0 rear .. CAR_L front), w across (the camera sees w = CAR_W), z up
@@ -201,7 +219,10 @@ export function drawCar(g: Grid, ox: number, oy: number, pose: CarPose, night: b
         const a = ((x + 0.5 - ox) / 2 + y + 0.5 - oy) / 2;
         const b = (y + 0.5 - oy - (x + 0.5 - ox) / 2) / 2;
         // Clip only at the outer land edge, never at the grass beside the lane.
-        if (a >= 0 && a < road.aHi && b >= 0 && b < road.bHi) put(g, x, y, color, null);
+        if (!(a >= 0 && a < road.aHi && b >= 0 && b < road.bHi)) continue;
+        // The town asks for the light as a see-through layer; alone, the car paints its approved pools.
+        if (!lights) put(g, x, y, color, null);
+        else if (g.cells[y][x]) lights.push({ x, y, was: g.cells[y][x]!, light: CAR_GLOW[color][0], strength: CAR_GLOW[color][1] });
       }
     }
   }
@@ -282,11 +303,10 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase, bil
   for (let i = 3; i < N; i++) { const c = center(i, 2); fillPoly(g, [add(c, -6, -3), add(c, -2, -3), add(c, 6, 1), add(c, 2, 1)], "#f3ecdc"); }
   for (let j = 3; j < N; j++) { const c = center(2, j); fillPoly(g, [add(c, -6, 1), add(c, 2, -3), add(c, 6, -3), add(c, -2, 1)], "#f3ecdc"); }
 
-  // lamps (and their pools of light at night)
+  // lamps (their light at night is added with the other ground lights, further down)
   const lamps: [number, number][] = [];
   for (let i = 3; i < N; i += 4) lamps.push([i, 1]);
   for (let j = 4; j < N; j += 4) lamps.push([1, j]);
-  if (night) for (const [i, j] of lamps) { const c = center(i, j); fillPoly(g, [add(c, 10, -4), add(c, 22, 2), add(c, 10, 8), add(c, -2, 2)], "#ffd98a"); }
 
   // Welfare dogs sit around a caretaker who can afford to help their ward but has not:
   // one on each side facing in, one at the curb. Their sirens take turns, slowly.
@@ -300,10 +320,6 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase, bil
       : [[si - 0.05, sj + 0.95, false], [si + 0.45, sj - 0.5, true], [si + 0.6, sj + 0.75, false]];
     spots.forEach(([ci, cj, left], n) => dogs.push({ c: center(ci, cj), d: ci + cj + 0.12, n, left, lit: (Math.floor(frame / 3) + n) % 2 === 0 ? "red" : "blue", owner: WELFARE_TAP + id }));
   }
-  // At night each siren throws a small pool of its color on the ground.
-  if (night) for (const dog of dogs) for (let t = -8; t <= 8; t++) for (let x = -(16 - 2 * Math.abs(t)); x < 16 - 2 * Math.abs(t); x++)
-    put(g, dog.c[0] + x, dog.c[1] + 2 + t, dog.lit === "red" ? SIREN.poolRed : SIREN.poolBlue);
-
   // construction lots for bus-stop people
   const moveIns: { d: number; draw: () => void }[] = [];
   for (const m of members) if (m.status === "bus") {
@@ -480,7 +496,20 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase, bil
   const pose = carPose(frame, N);
   const carAt = P(pose.a / 12, pose.b / 12);
   const road = { aLo: 24, aHi: N * 12, bLo: 24, bHi: N * 12 };
-  drawCar(g, OX, OY, pose, night, road, "light");
+  // Light on the ground at night: street lamps, each siren's glow, then the car's lamps.
+  // All of it is see-through (see GroundLight), brighter in the middle and fainter at the rim.
+  const lights: GroundLight[] = [];
+  const glow = (cx: number, cy: number, half: number, light: string, near: number, far: number) => {
+    for (let t = -half; t <= half; t++) for (let x = -2 * (half - Math.abs(t)); x < 2 * (half - Math.abs(t)); x++) {
+      const was = g.cells[cy + t]?.[cx + x];
+      if (was) lights.push({ x: cx + x, y: cy + t, was, light, strength: Math.abs(x) + 2 * Math.abs(t) <= half ? near : far });
+    }
+  };
+  if (night) {
+    for (const [i, j] of lamps) { const c = center(i, j); glow(c[0] + 10, c[1] + 2, 6, LAMP_GLOW, 0.62, 0.34); }
+    for (const dog of dogs) glow(dog.c[0], dog.c[1] + 2, 8, dog.lit === "red" ? SIREN.red : SIREN.blue, 0.38, 0.18);
+  }
+  drawCar(g, OX, OY, pose, night, road, "light", lights);
   if (pose.visible) things.push({ d: (pose.a + pose.b) / 12 + 0.05, k: 2, draw: () => {
     // Preserve foreground cells and tap targets, including waiting residents.
     const covered = busCells.map(([x, y]) => ({ x, y, color: g.cells[y][x], owner: g.own![y][x], layer: g.lay![y][x] }));
@@ -547,7 +576,10 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase, bil
     const hit = new Set(extras.locusts.ids);
     drawLocusts(g, members.filter(m => m.status === "in" && hit.has(m.id) && anchors[m.id]).map(m => ({ x: anchors[m.id].x, y: anchors[m.id].y, slot: m.slot })), extras.locusts.step);
   }
+  // Only ground that nothing was drawn over since still takes the light.
+  const lit = lights.filter(c => g.cells[c.y][c.x] === c.was);
   const tinted = applyPhase(g, phase);
+  for (const c of lit) tinted.cells[c.y][c.x] = glowColor(tinted.cells[c.y][c.x]!, c.light, c.strength);
   for (const [x, y, color] of signLight) put(tinted, x, y, color);
   return { grid: tinted, L, anchors, car: { x: carAt[0], y: carAt[1], pose }, sign: wallSign ? { x: wallSign.x, y: wallSign.y, w: wallSign.board.w, h: wallSign.board.h, board: wallSign.board, hostId: "" } : null };
 }
