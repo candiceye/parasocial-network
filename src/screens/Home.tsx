@@ -10,6 +10,10 @@ import { throwEnd, throwHit, throwWalkSteps, TownView } from "./TownView";
 import { BusStopSheet, MemberSheet, Sheet } from "./Sheets";
 import { Reveal, Review } from "./Weekly";
 import { Settings } from "./Settings";
+import { TownSwitcher } from "./TownSwitcher";
+import { WelfareSheet } from "./Welfare";
+import { getWelfare, type WelfareVisit } from "../lib/welfare";
+import { WELFARE_TAP } from "../pixel/dog";
 import { Board } from "./Board";
 import { AwardNotice, awardChange } from "../ui/AwardNotice";
 import { Customizer } from "./Customizer";
@@ -19,7 +23,7 @@ import { useFrame } from "../ui/useFrame";
 import { myLogs, updateProfile, type Habit, type TownData } from "../lib/api";
 import { isoDow, phaseForHour, weekStart, type Phase } from "../../shared/time";
 import { PHASES, groundColor, currentAvatarBg, currentSheetInk } from "../pixel/phase";
-import { blank, stamp, type Grid } from "../pixel/grid";
+import { blank, fromRows, stamp, type Grid } from "../pixel/grid";
 import { PixelPanel } from "../ui/PixelPanel";
 import { HUD, roundButtonGrid } from "../pixel/hud";
 import { setMusicOn, setMusicPhase, setSoundOn, sfx } from "../lib/sound";
@@ -32,7 +36,7 @@ import { STAFF_ITEM, SWARM_STEPS } from "../pixel/locust";
 import { SACK_CAPACITY } from "../../shared/inventory";
 
 type TrayItem = "food" | "soap" | "tomato" | "marker" | "staff";
-type Overlay = null | { k: "use-item"; item: TrayItem } | { k: "care"; item: "food" | "soap" } | { k: "sign" } | { k: "locust" } | { k: "signview" } | { k: "history" } | { k: "shop" } | { k: "balance" } | { k: "inventory" } | { k: "aim" } | { k: "throw"; id: string } | { k: "log" } | { k: "member"; id: string } | { k: "bus" } | { k: "settings"; section?: "Town" } | { k: "review" } | { k: "board" };
+type Overlay = null | { k: "welfare"; id: string } | { k: "use-item"; item: TrayItem } | { k: "care"; item: "food" | "soap" } | { k: "sign" } | { k: "locust" } | { k: "signview" } | { k: "history" } | { k: "shop" } | { k: "balance" } | { k: "inventory" } | { k: "aim" } | { k: "throw"; id: string } | { k: "log" } | { k: "member"; id: string } | { k: "bus" } | { k: "settings"; section?: "Town" } | { k: "review" } | { k: "board" };
 type HudCues = { balance: number; shop: boolean; sack: boolean };
 /** Align each item on the same grid; the tray adds a soft CSS shadow. */
 function homeItemArt(art: Grid): Grid {
@@ -125,7 +129,18 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
   const mine = town.members.find(m => m.id === me.id)!;
   const ward = mine?.ward_id ? town.members.find(m => m.id === mine.ward_id) : null;
   const inRing = !!mine?.in_ring;
+  const [pickingTown, setPickingTown] = useState(false);
+  // Welfare dogs: reloaded with the town, so they leave as soon as the ward is looked after.
+  const [visits, setVisits] = useState<WelfareVisit[]>([]);
+  useEffect(() => {
+    let live = true;
+    getWelfare().then(v => { if (live) setVisits(v); }).catch(() => {});
+    return () => { live = false; };
+  }, [town]);
+  const welfareKey = visits.map(v => v.caretaker_id).join(",");
+  const welfareIds = useMemo(() => welfareKey ? welfareKey.split(",") : null, [welfareKey]);
   const [overlay, setOverlay] = useState<Overlay>(() => { const q = new URLSearchParams(location.search); return q.has("review") ? { k: "review" } : q.has("board") && town.board ? { k: "board" } : null; });
+  const visit = overlay?.k === "welfare" ? visits.find(v => v.caretaker_id === overlay.id) : undefined;
   const [wardCare, setWardCare] = useState<{ item: "food" | "soap" | "tomato"; stage: "confirm" | "use"; target: string; week: string } | null>(null);
   const careTrigger = useRef<HTMLElement | null>(null);
   const closeWardCare = () => {
@@ -184,6 +199,8 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
   const close = () => { setWardCare(null); setOverlay(null); };
   const [, setSoundTick] = useState(0);
   const soundIsOn = prefs.sound || prefs.music;   // read each render, so the Settings toggles stay in sync
+  // A small down arrow beside the town name: tapping the name opens the town picker.
+  const townCaret = useMemo(() => fromRows(["ooooo", ".ooo.", "..o.."], { o: HUD[phase].ink }, "town caret"), [phase]);
   const roundBtns = useMemo(() => ({ refresh: roundButtonGrid("refresh", HUD[phase]), gear: roundButtonGrid("gear", HUD[phase]), soundOn: roundButtonGrid("soundOn", HUD[phase]), soundOff: roundButtonGrid("soundOff", HUD[phase]) }), [phase]);
   const shopArt = useMemo(() => shopWithSparkles(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : frame), [frame]);
   const hudTool = (k: "inventory" | "history" | "shop" | "balance", label: string, accessibleName: string, art: Grid, scale: number) => (
@@ -281,6 +298,7 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
     (count > 0 || sessionStorage.getItem(tomatoRequestKey(me.id, m.id, walletTownId))));
   function tapResident(id: string) {
     sfx("tap");
+    if (id.startsWith(WELFARE_TAP)) { if (overlay?.k !== "aim") setOverlay({ k: "welfare", id: id.slice(WELFARE_TAP.length) }); return; }
     if (overlay?.k !== "aim") { setOverlay({ k: "member", id }); return; }
     const resident = town.members.find(m => m.id === id);
     if (!resident) return;
@@ -306,12 +324,13 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
       {/* Safari tints its top and bottom bars from what touches those page edges: sky above, grass below. */}
       <div className="edge-tint top" aria-hidden="true" /><div className="edge-tint bottom" aria-hidden="true" />
       <TownView members={town.members} wardId={ward?.id || null} meId={me.id} phase={phase} frame={frame} started
-        billboard={town.group?.billboard || welcomeMessage(town.group?.name || "your town")} flight={flight} locusts={locusts} focusId={swarmFocus || ward?.id || me.id} onTap={tapResident} onSignTap={() => { sfx("tap"); setOverlay({ k: "signview" }); }} />
+        billboard={town.group?.billboard || welcomeMessage(town.group?.name || "your town")} flight={flight} locusts={locusts} welfare={welfareIds} focusId={swarmFocus || ward?.id || me.id} onTap={tapResident} onSignTap={() => { sfx("tap"); setOverlay({ k: "signview" }); }} />
       {overlay?.k !== "aim" && <div className="ov top">
         <div className="titlebar">
           {(town.towns?.length ?? 0) > 1
-            ? <button type="button" className="town-title-btn" aria-label={`${town.group?.name}. Switch towns`} onClick={() => { sfx("tap"); setOverlay({ k: "settings", section: "Town" }); }}>
-                <PixelText text={town.group?.name || "Parasocial Network"} max={194} scales={[2]} color={HUD[phase].ink} shadow={night ? "#11143a" : "#ffffff"} />
+            ? <button type="button" className="town-title-btn" aria-label={`${town.group?.name}. Switch towns`} aria-haspopup="dialog" onClick={() => { sfx("tap"); setPickingTown(true); }}>
+                <PixelText text={town.group?.name || "Parasocial Network"} max={180} scales={[2]} color={HUD[phase].ink} shadow={night ? "#11143a" : "#ffffff"} />
+                <Pixel grid={townCaret} scale={2} />
               </button>
             : <PixelText text={town.group?.name || "Parasocial Network"} max={194} scales={[2]} color={HUD[phase].ink} shadow={night ? "#11143a" : "#ffffff"} />}
           <div className="row">
@@ -448,6 +467,8 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
           onLog={() => setOverlay({ k: "log" })} onMemberChange={id => { setWardCare(null); setOverlay({ k: "member", id }); }} onClose={close} /> : null;
       })()}
       {overlay?.k === "bus" && <BusStopSheet town={town} onClose={close} onPractice={() => setOverlay({ k: "log" })} />}
+      {visit && <WelfareSheet visit={visit} town={town} onClose={close} />}
+      {pickingTown && <TownSwitcher standalone town={town} onSwitched={refresh} onClose={() => setPickingTown(false)} />}
       {overlay?.k === "settings" && <Settings town={town} initialSection={overlay.section} onClose={close} onEditLook={() => setEditingLook(true)} onReview={() => setReviewingHabits(true)} onChanged={refresh} />}
       {overlay?.k === "board" && board && <Board town={town} board={board} onClose={close} />}
       {overlay?.k === "review" && <Review town={town} habits={habits} logs={logs} onClose={() => { history.replaceState(null, "", "/"); close(); }} onSaved={refresh} />}

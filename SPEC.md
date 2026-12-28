@@ -114,7 +114,7 @@ Only the creator, while still a resident of that exact town, can rename or
 permanently disband it in Settings. Names are trimmed and must contain 1 to 40
 characters. Each changed name adds a town History item naming the host and the new name. Repeating the same name adds no duplicate.
 
-Settings shows only the current town. A bottom **Switch towns** button opens a modal listing all towns with **GO**, plus separate join and start actions. Beneath it, Leave the town sits at the left and the host-only Disband town sits at the right. Sign out is at the bottom of Profile. Delete my account is at the bottom of Device.
+Settings shows only the current town. A bottom **Switch towns** button opens a modal listing all towns with **GO**, plus separate join and start actions. When an account is in more than one town, the town name at the top left of the home screen (shown with a small down arrow) opens the same modal directly. Beneath it, Leave the town sits at the left and the host-only Disband town sits at the right. Sign out is at the bottom of Profile. Delete my account is at the bottom of Device.
 
 Disband requires typing the current town name exactly; a renamed
 town or a stale dialog for a different town cannot be disbanded accidentally.
@@ -227,8 +227,19 @@ meters. The caretaker's habits look after the ward (in a solo ring, themself).
   deleted only through `undo_habit` (or by deleting the account). `log_habit` still rejects
   `done = false` from old apps. Each log records the meter it raised (or that it earned a
   BUX), and History shows "Mira undid a habit (-1 BUX)" next to the original check.
+- **Welfare dogs:** when a ward has been stinky (Clean 1 or less) or hungry (Fed 1 or less) for a
+  full 24 hours, and their caretaker holds the Soap or Food to fix it or at least the 1 BUX it
+  costs, three dogs wearing red and blue sirens sit outside the caretaker's home (one on each
+  side, one at the curb). The sirens take turns slowly and light the ground at night. Tapping a
+  dog opens a **Welfare check** card: who can afford to help whom, how many days it has been,
+  the caretaker's BUX, Food and Soap, and how the ward is doing. Visits are worked out fresh each
+  time the town loads (`pn_welfare`), so the dogs leave once that bar is back to 2 or more, or if
+  the caretaker can no longer afford the fix. A town of one is never visited. The dogs do not
+  change the ranking and send no notification.
 - BUX persist across weeks. Exact balances are private: only your own balance is
   returned by the server and shown in the app. Other residents' balances are null.
+  The one exception is a caretaker the welfare dogs are visiting: their BUX, Food and Soap
+  show on the dogs' card.
   History still shows earnings, undo events and tomato throws. Each earned BUX is
   stamped on the habit log that earned it.
 
@@ -295,8 +306,8 @@ Everyone's percent is shown.
   shows its first and last place. A town's first week has no ranking. A town of one is
   ranked alone with no crown or cap. People at the bus stop are not ranked.
 - **Ranking** button (a crown, left of History) opens the standings any day.
-  Its **?** button opens eight cards on how the town works (including the locust staff and shop stock): your ward, BUX, Clean and Fed
-  (every bar level, and what doing fine means), tomatoes, the ranking and crown, and the dunce cap.
+  Its **?** button opens nine cards on how the town works (including the locust staff and shop stock): your ward, BUX, Clean and Fed
+  (every bar level, and what doing fine means), tomatoes, welfare dogs, the ranking and crown, and the dunce cap.
 - **Notice:** on the first open after the standing changes for you, a centered notice
   follows the daily check-in reward: you got the crown, you lost the crown (naming who is
   ahead), you got the dunce cap, or the dunce cap moved on. No push is sent.

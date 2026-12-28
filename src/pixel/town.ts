@@ -7,6 +7,7 @@ import { mul, mix } from "./color";
 import { character, overhead, stampOverhead, type Look } from "./character";
 import { applyPhase, PHASES, CAR_LIGHT } from "./phase";
 import { drawLocusts } from "./locust";
+import { dogSprite, DOG_H, SIREN, WELFARE_TAP } from "./dog";
 import { CONE, LAMP, POOP, SHELTER, SIGN, TALL_TREE, SHRUB, BUSH, FLOWERS, TOMATO } from "./props";
 import { bodyEffects } from "./health-art";
 import { drawLady, LADIES, LADY_HEIGHTS } from "./painted-lady";
@@ -238,7 +239,7 @@ export function drawCar(g: Grid, ox: number, oy: number, pose: CarPose, night: b
 
 export interface TownScene { grid: Grid; L: TownLayout; anchors: Record<string, { x: number; y: number; lift?: number }>; car: { x: number; y: number; pose: CarPose }; sign: { x: number; y: number; w: number; h: number; board: Grid; hostId: string } | null }
 
-export function drawTown(members: TownMember[], frame: number, phase: Phase, billboard: string | null = "YOUR TOWN YOUR WORDS", style: "tower" | "lady" = "lady", extras: { busStop?: "v1" | "v2"; locusts?: { ids: string[]; step?: number } } = { busStop: "v2" }): TownScene {
+export function drawTown(members: TownMember[], frame: number, phase: Phase, billboard: string | null = "YOUR TOWN YOUR WORDS", style: "tower" | "lady" = "lady", extras: { busStop?: "v1" | "v2"; locusts?: { ids: string[]; step?: number }; /** Caretakers the welfare dogs are visiting. */ welfare?: string[] } = { busStop: "v2" }): TownScene {
   const L = layout(members);
   const { N, W, H, OX, OY } = L;
   const P = (i: number, j: number): Pt => [OX + (i - j) * HW, OY + (i + j) * HH];
@@ -286,6 +287,22 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase, bil
   for (let i = 3; i < N; i += 4) lamps.push([i, 1]);
   for (let j = 4; j < N; j += 4) lamps.push([1, j]);
   if (night) for (const [i, j] of lamps) { const c = center(i, j); fillPoly(g, [add(c, 10, -4), add(c, 22, 2), add(c, 10, 8), add(c, -2, 2)], "#ffd98a"); }
+
+  // Welfare dogs sit around a caretaker who can afford to help their ward but has not:
+  // one on each side facing in, one at the curb. Their sirens take turns, slowly.
+  const dogs: { c: Pt; d: number; n: number; left: boolean; lit: "red" | "blue"; owner: string }[] = [];
+  for (const id of extras.welfare ?? []) {
+    const m = members.find(x => x.id === id && x.status === "in" && !x.at);
+    if (!m) continue;
+    const s = slotPos(m.slot), [si, sj] = s.stand;
+    const spots: [number, number, boolean][] = s.face === "j"
+      ? [[si + 0.95, sj - 0.05, true], [si - 0.5, sj + 0.45, false], [si + 0.75, sj + 0.6, true]]
+      : [[si - 0.05, sj + 0.95, false], [si + 0.45, sj - 0.5, true], [si + 0.6, sj + 0.75, false]];
+    spots.forEach(([ci, cj, left], n) => dogs.push({ c: center(ci, cj), d: ci + cj + 0.12, n, left, lit: (Math.floor(frame / 3) + n) % 2 === 0 ? "red" : "blue", owner: WELFARE_TAP + id }));
+  }
+  // At night each siren throws a small pool of its color on the ground.
+  if (night) for (const dog of dogs) for (let t = -8; t <= 8; t++) for (let x = -(16 - 2 * Math.abs(t)); x < 16 - 2 * Math.abs(t); x++)
+    put(g, dog.c[0] + x, dog.c[1] + 2 + t, dog.lit === "red" ? SIREN.poolRed : SIREN.poolBlue);
 
   // construction lots for bus-stop people
   const moveIns: { d: number; draw: () => void }[] = [];
@@ -511,6 +528,9 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase, bil
     if (wallSign && c[0] + 10 >= wallSign.x && c[0] - 10 < wallSign.x + wallSign.board.w && c[1] + 4 >= wallSign.y && c[1] - 32 < wallSign.y + wallSign.board.h)
       overSign.push(drawResident);
   }
+
+  for (const dog of dogs) things.push({ d: dog.d, k: 3, draw: () =>
+    stamp(g, dogSprite(dog.n, dog.lit, dog.left), dog.c[0] - 8, dog.c[1] + 3 - DOG_H + ((frame + dog.n * 3) % 9 < 1 ? -1 : 0), dog.owner, "c") });
 
   things.sort((a, b) => a.d - b.d || a.k - b.k).forEach(t => t.draw());
   overSign.forEach(draw => draw());

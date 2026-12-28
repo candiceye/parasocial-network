@@ -9,10 +9,12 @@ import { PixelText } from "../ui/Pixel";
 /** Open the selected town setup flow without leaving the current town. */
 export function openAddTown(mode: "join" | "create" = "join") { window.dispatchEvent(new CustomEvent("pn:add-town", { detail: mode })); }
 
-/** Keep other towns out of current-town settings until the player opens this picker. */
-export function TownSwitcher({ town, onSwitched, compact }: { town: TownData; onSwitched: () => void; compact?: boolean }) {
+/** Keep other towns out of current-town settings until the player opens this picker.
+    `standalone` shows only the picker, already open: the town name on the home screen opens it this way. */
+export function TownSwitcher({ town, onSwitched, compact, standalone, onClose }: { town: TownData; onSwitched: () => void; compact?: boolean; standalone?: boolean; onClose?: () => void }) {
   const towns = town.towns?.length ? town.towns : town.group ? [{ ...town.group, selected: true }] : [];
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(!!standalone);
+  const setOpen = (next: boolean) => { setOpenState(next); if (!next) onClose?.(); };
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
@@ -40,8 +42,8 @@ export function TownSwitcher({ town, onSwitched, compact }: { town: TownData; on
   }
   function addTown(mode: "join" | "create") { setOpen(false); sfx("tap"); openAddTown(mode); }
   return <>
-    <button ref={trigger} type="button" className={compact ? "linkbtn switch-towns-compact" : "btn ghost switch-towns-trigger"} aria-haspopup="dialog"
-      onClick={() => { setErr(""); setOpen(true); }}>Switch towns</button>
+    {!standalone && <button ref={trigger} type="button" className={compact ? "linkbtn switch-towns-compact" : "btn ghost switch-towns-trigger"} aria-haspopup="dialog"
+      onClick={() => { setErr(""); setOpen(true); }}>Switch towns</button>}
     {open && createPortal(<div className="town-switcher-layer follow-time">
       <Sheet label="Switch towns" className="sheet card sheet-mid town-switcher" aria-modal="true" onClose={close}
         onKeyDown={event => {

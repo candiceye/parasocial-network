@@ -1,6 +1,7 @@
 /* Time-of-day palettes. Tinting maps each whole cell's color to a new color. */
 import { mix, mul } from "./color";
 import type { Grid } from "./grid";
+import { SIREN } from "./dog";
 import type { Phase } from "../../shared/time";
 
 export const PHASES: Record<Phase, { label: string; sky: string; world: (c: string) => string; chars: (c: string) => string; lit: number; ui: string }> = {
@@ -47,7 +48,7 @@ export const CAR_LIGHT = {
   head: "#ffe9a3", tail: "#ff6b6b", brake: "#ff8e8e",
   pool: "#80746a", poolCore: "#b19b76", tailGlow: "#774c5e",
 };
-export const EMISSIVE = new Set(["#ffe9a3", "#fff3c4", "#fffbe6", "#ffd98a", "#d9b868", "#d8d8ee", "#e9e3c6", ...Object.values(CAR_LIGHT)]);
+export const EMISSIVE = new Set(["#ffe9a3", "#fff3c4", "#fffbe6", "#ffd98a", "#d9b868", "#d8d8ee", "#e9e3c6", ...Object.values(CAR_LIGHT), ...Object.values(SIREN)]);
 const cache: Partial<Record<Phase, { w: Map<string, string>; c: Map<string, string> }>> = {};
 
 export function applyPhase(g: Grid, phase: Phase): Grid {
