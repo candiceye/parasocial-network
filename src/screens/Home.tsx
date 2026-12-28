@@ -12,6 +12,9 @@ import { Reveal, Review } from "./Weekly";
 import { Settings } from "./Settings";
 import { TownSwitcher } from "./TownSwitcher";
 import { WelfareSheet } from "./Welfare";
+import { House } from "./House";
+import { getHomes } from "../lib/homes";
+import type { Furniture } from "../../shared/furniture";
 import { getWelfare, type WelfareVisit } from "../lib/welfare";
 import { WELFARE_TAP } from "../pixel/dog";
 import { Board } from "./Board";
@@ -36,7 +39,7 @@ import { STAFF_ITEM, SWARM_STEPS } from "../pixel/locust";
 import { SACK_CAPACITY } from "../../shared/inventory";
 
 type TrayItem = "food" | "soap" | "tomato" | "marker" | "staff";
-type Overlay = null | { k: "welfare"; id: string } | { k: "use-item"; item: TrayItem } | { k: "care"; item: "food" | "soap" } | { k: "sign" } | { k: "locust" } | { k: "signview" } | { k: "history" } | { k: "shop" } | { k: "balance" } | { k: "inventory" } | { k: "aim" } | { k: "throw"; id: string } | { k: "log" } | { k: "member"; id: string } | { k: "bus" } | { k: "settings"; section?: "Town" } | { k: "review" } | { k: "board" };
+type Overlay = null | { k: "welfare"; id: string } | { k: "house"; id: string } | { k: "use-item"; item: TrayItem } | { k: "care"; item: "food" | "soap" } | { k: "sign" } | { k: "locust" } | { k: "signview" } | { k: "history" } | { k: "shop" } | { k: "balance" } | { k: "inventory" } | { k: "aim" } | { k: "throw"; id: string } | { k: "log" } | { k: "member"; id: string } | { k: "bus" } | { k: "settings"; section?: "Town" } | { k: "review" } | { k: "board" };
 type HudCues = { balance: number; shop: boolean; sack: boolean };
 /** Align each item on the same grid; the tray adds a soft CSS shadow. */
 function homeItemArt(art: Grid): Grid {
@@ -135,6 +138,13 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
   useEffect(() => {
     let live = true;
     getWelfare().then(v => { if (live) setVisits(v); }).catch(() => {});
+    return () => { live = false; };
+  }, [town]);
+  // What everyone has in their home. Reloaded with the town, so a purchase shows up for the whole town.
+  const [homes, setHomes] = useState<Record<string, Furniture[]>>({});
+  useEffect(() => {
+    let live = true;
+    getHomes().then(h => { if (live) setHomes(h); }).catch(() => {});
     return () => { live = false; };
   }, [town]);
   const welfareKey = visits.map(v => v.caretaker_id).join(",");
@@ -296,10 +306,12 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
   const target = overlay?.k === "throw" ? town.members.find(m => m.id === overlay.id) : null;
   const canThrow = town.members.some(m => !tomatoBlock(m, ward?.id) &&
     (count > 0 || sessionStorage.getItem(tomatoRequestKey(me.id, m.id, walletTownId))));
-  function tapResident(id: string) {
+  /** A tap in the town. On a person it opens their card; on their building it goes inside. */
+  function tapResident(id: string, home = false) {
     sfx("tap");
     if (id.startsWith(WELFARE_TAP)) { if (overlay?.k !== "aim") setOverlay({ k: "welfare", id: id.slice(WELFARE_TAP.length) }); return; }
-    if (overlay?.k !== "aim") { setOverlay({ k: "member", id }); return; }
+    // People at the bus stop have a lot but no house yet.
+    if (overlay?.k !== "aim") { setOverlay(home && town.members.find(m => m.id === id)?.in_ring ? { k: "house", id } : { k: "member", id }); return; }
     const resident = town.members.find(m => m.id === id);
     if (!resident) return;
     const blocked = tomatoBlock(resident, ward?.id);
@@ -463,11 +475,16 @@ export function Home({ town, habits, refresh, refreshTomatoes = refresh, checkIn
           setWardCare({ item, stage: "confirm", target: m.id, week: town.week_start });
         };
         return m ? <MemberSheet town={town} member={m} habits={habits} covered={!!wardCare} onCare={openItem} onTomato={() => openItem("tomato")}
+          onHome={m.in_ring ? () => { sfx("tap"); setWardCare(null); setOverlay({ k: "house", id: m.id }); } : undefined}
           onEditLook={() => setEditingLook(true)} onChecked={() => { void refresh().catch(() => {}); void myLogs(weekStart(today), today).then(setLogs).catch(() => {}); }}
           onLog={() => setOverlay({ k: "log" })} onMemberChange={id => { setWardCare(null); setOverlay({ k: "member", id }); }} onClose={close} /> : null;
       })()}
       {overlay?.k === "bus" && <BusStopSheet town={town} onClose={close} onPractice={() => setOverlay({ k: "log" })} />}
       {visit && <WelfareSheet visit={visit} town={town} onClose={close} />}
+      {overlay?.k === "house" && (() => {
+        const m = town.members.find(x => x.id === overlay.id);
+        return m ? <House town={town} member={m} own={homes[m.id] ?? []} dollars={dollars} townId={walletTownId} onClose={close} onCard={() => setOverlay({ k: "member", id: m.id })} onBought={refresh} /> : null;
+      })()}
       {pickingTown && <TownSwitcher standalone town={town} onSwitched={refresh} onClose={() => setPickingTown(false)} />}
       {overlay?.k === "settings" && <Settings town={town} initialSection={overlay.section} onClose={close} onEditLook={() => setEditingLook(true)} onReview={() => setReviewingHabits(true)} onChanged={refresh} />}
       {overlay?.k === "board" && board && <Board town={town} board={board} onClose={close} />}

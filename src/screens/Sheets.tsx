@@ -19,6 +19,7 @@ import { MAX_METER, healthOf, statusChip as healthChip, type Health } from "../.
 import { iconFor } from "./HabitsStep";
 import { sfx, unlockAudio } from "../lib/sound";
 import { currentAvatarBg, currentMemberSheetFills, currentSheetInk, currentSheetShadow, currentSheetSoft } from "../pixel/phase";
+import { HOME_ICON } from "../pixel/room";
 import { ReactionParticles, useCharacterReactions } from "./TownView";
 
 export function Sheet({ onClose, children, label, ...dialogProps }: React.HTMLAttributes<HTMLDivElement> & { onClose: () => void; children: React.ReactNode; label: string }) {
@@ -322,7 +323,7 @@ function MemberDayDetails({ member, day, today, townId, ownHabits, onChecked }: 
   </section>;
 }
 
-export function MemberSheet({ town, member, habits, onChecked, onClose, onMemberChange, onEditLook, onCare, onTomato, covered = false }: { onTomato?: () => void; onCare?: (item: "food" | "soap") => void; covered?: boolean; onEditLook?: () => void; habits?: Habit[]; onChecked?: () => void; town: TownData; member: Member; onLog: () => void; onClose: () => void; onMemberChange: (id: string) => void }) {
+export function MemberSheet({ town, member, habits, onChecked, onClose, onMemberChange, onEditLook, onCare, onTomato, onHome, covered = false }: { /** Go inside this person's home. */ onHome?: () => void; onTomato?: () => void; onCare?: (item: "food" | "soap") => void; covered?: boolean; onEditLook?: () => void; habits?: Habit[]; onChecked?: () => void; town: TownData; member: Member; onLog: () => void; onClose: () => void; onMemberChange: (id: string) => void }) {
   const started = !!town.group?.current_week;
   const frame = useFrame();
   const { reactions, reactTo } = useCharacterReactions();
@@ -372,6 +373,7 @@ export function MemberSheet({ town, member, habits, onChecked, onClose, onMember
         }
       }}>
       <div className="member-care-shortcuts" role="group" aria-label="Character actions">
+        {onHome && <button type="button" className="pixbtn member-care-shortcut" aria-label={isMe ? "Go inside your home" : `Go inside ${member.name}'s home`} onPointerDown={e => e.stopPropagation()} onClick={onHome}><Pixel grid={roundButtonGrid(HOME_ICON, HUD[document.documentElement.dataset.phase as keyof typeof HUD] ?? HUD.day)} scale={2} /></button>}
         {isMe && onEditLook && <button type="button" className="pixbtn member-care-shortcut" aria-label="Edit avatar" onPointerDown={e => e.stopPropagation()} onClick={onEditLook}><Pixel grid={roundButtonGrid(CLOTHES_HANGER, HUD[document.documentElement.dataset.phase as keyof typeof HUD] ?? HUD.day)} scale={2} /></button>}
         {isYourWard && onCare && (["food", "soap"] as const).map(item => <button key={item} type="button" className="pixbtn member-care-shortcut" disabled={(town.me?.[item] ?? 0) < 1}
           aria-label={`Use ${CARE[item].name}, ${town.me?.[item] ?? 0} in your sack`} aria-haspopup="dialog"

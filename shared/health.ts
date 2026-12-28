@@ -100,6 +100,12 @@ export function statusChip(h: Health): Chip {
   return h.fed === 0 ? { text: "Starving", cls: "bad" } : { text: "Hungry", cls: "meh" };
 }
 
+/** How each status reads in a sentence: about someone else ("Ana is stinky"), and about you ("You are stinky"). */
+export const STATUS_SAYS: Record<string, [string, string]> = {
+  Pooped: ["pooped", "pooped"], Stinky: ["is stinky", "are stinky"], Starving: ["is starving", "are starving"], Hungry: ["is hungry", "are hungry"],
+  Fine: ["is doing fine", "are doing fine"], Shiny: ["is shiny", "are shiny"], Tomatoed: ["got tomatoed", "got tomatoed"],
+};
+
 /* ---------- Drain alerts (push notifications) ---------- */
 export interface MeterAlert { meter: Meter; level: 0 | 1 }
 

@@ -75,7 +75,8 @@ export function TownView({ members, wardId, meId, phase, frame, focusId, flight,
   members: Member[]; wardId: string | null; meId: string; phase: Phase; frame: number; started: boolean; focusId: string | null;
   billboard?: string | null;
   flight?: { target: string; step: number; walk?: number } | null;
-  onTap: (id: string) => void;
+  /** `home` is true when the tap landed on their building rather than on the person. */
+  onTap: (id: string, home: boolean) => void;
   onSignTap?: () => void;
 }) {
   const tm: TownMember[] = useMemo(() => members.filter(m => m.look && (m.in_ring || m.ready)).map(m => ({
@@ -109,7 +110,7 @@ export function TownView({ members, wardId, meId, phase, frame, focusId, flight,
     return { scene, projectile: { x, y }, walking: false };
   }, [tm, frame, phase, flight, meId, billboard, locusts, welfare]);
   const { reactions, reactTo } = useCharacterReactions();
-  const pendingTap = useRef<string | undefined>(undefined);
+  const pendingTap = useRef<{ id: string; character: boolean } | undefined>(undefined);
   const holdTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(holdTimer.current), []);
   const box = useRef<HTMLDivElement>(null);
@@ -117,7 +118,7 @@ export function TownView({ members, wardId, meId, phase, frame, focusId, flight,
   // Enlarge only in whole pixels when both dimensions have room.
   const scale = Math.min(4, Math.max(2, Math.floor(Math.min(view.w / 400, view.h / 300))));
   const [cam, setCam] = useState<{ x: number; y: number } | null>(null); // world offset in cells (negative = scrolled)
-  const drag = useRef<{ pointerId: number; id?: string; held: boolean; px: number; py: number; cx: number; cy: number; moved: boolean } | null>(null);
+  const drag = useRef<{ pointerId: number; id?: string; character?: boolean; held: boolean; px: number; py: number; cx: number; cy: number; moved: boolean } | null>(null);
 
   useLayoutEffect(() => {
     const el = box.current; if (!el) return;
@@ -194,7 +195,7 @@ export function TownView({ members, wardId, meId, phase, frame, focusId, flight,
     pendingTap.current = undefined;
     const target = pick(e);
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { pointerId: e.pointerId, id: target?.id, held: false, px: e.clientX, py: e.clientY, cx: c.x, cy: c.y, moved: false };
+    drag.current = { pointerId: e.pointerId, id: target?.id, character: target?.character, held: false, px: e.clientX, py: e.clientY, cx: c.x, cy: c.y, moved: false };
     const person = target?.character && members.find(m => m.id === target.id);
     if (person) {
       const emit = () => {
@@ -221,7 +222,7 @@ export function TownView({ members, wardId, meId, phase, frame, focusId, flight,
     if (!d || d.pointerId !== e.pointerId) return;
     move(e);
     cancel();
-    if (!d.moved && !d.held) pendingTap.current = d.id;
+    if (!d.moved && !d.held) pendingTap.current = d.id ? { id: d.id, character: !!d.character } : undefined;
   }
   function interrupted(e: React.PointerEvent) {
     if (drag.current?.pointerId === e.pointerId) cancel();
@@ -232,10 +233,10 @@ export function TownView({ members, wardId, meId, phase, frame, focusId, flight,
     <div className="town" ref={box} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={interrupted} onLostPointerCapture={interrupted} onContextMenu={e => e.preventDefault()}
       onClick={() => {
         // Let the native touch click land on the map before mounting the sheet.
-        const id = pendingTap.current;
+        const tap = pendingTap.current;
         pendingTap.current = undefined;
-        if (id === SIGN_TAP) onSignTap?.();
-        else if (id) onTap(id);
+        if (tap?.id === SIGN_TAP) onSignTap?.();
+        else if (tap) onTap(tap.id, !tap.character);
       }}>
       <div className="backdrop" aria-hidden="true"><Pixel grid={backdrop} scale={scale} label="town backdrop" /></div>
       <div className="world" style={{ left: c.x * scale, top: c.y * scale, width: W * scale, height: H * scale }}>

@@ -5,11 +5,10 @@ import { Sheet } from "./Sheets";
 import { BOWL, BUBBLE, DOLLAR_BILL } from "../pixel/icons";
 import { dogSprite } from "../pixel/dog";
 import { currentAvatarBg } from "../pixel/phase";
-import { healthOf, statusChip } from "../../shared/health";
+import { healthOf, statusChip, STATUS_SAYS } from "../../shared/health";
 import { welfareDays, welfareState, type WelfareVisit } from "../../shared/welfare";
 import type { TownData } from "../lib/api";
 
-const SAYS: Record<string, string> = { Pooped: "pooped", Stinky: "is stinky", Starving: "is starving", Hungry: "is hungry", Tomatoed: "got tomatoed", Fine: "is doing fine", Shiny: "is shiny" };
 
 /** The card behind the dogs: what the caretaker is holding, and how their ward is doing. */
 export function WelfareSheet({ visit, town, onClose }: { visit: WelfareVisit; town: TownData; onClose: () => void }) {
@@ -33,7 +32,7 @@ export function WelfareSheet({ visit, town, onClose }: { visit: WelfareVisit; to
       <div className="card pad"><div className="k" style={{ marginBottom: 6 }}>{mine ? "Your ward" : "Their ward"}</div>
         <div className="row" style={{ gap: 10, alignItems: "center" }}>
           {wardM.look && <Pixel grid={headGrid(wardM.look, health, currentAvatarBg())} scale={2} label={wardM.name} />}
-          <span className="sub">{wardM.name} {health ? SAYS[statusChip(health).text] ?? "needs care" : "needs care"}</span>
+          <span className="sub">{wardM.name} {health ? STATUS_SAYS[statusChip(health).text]?.[0] ?? "needs care" : "needs care"}</span>
         </div>
       </div>
       <p className="sub2">The dogs leave once {wardM.name} is no longer {welfareState(visit, "or")}.</p>

@@ -230,6 +230,20 @@ meters. The caretaker's habits look after the ward (in a solo ring, themself).
   deleted only through `undo_habit` (or by deleting the account). `log_habit` still rejects
   `done = false` from old apps. Each log records the meter it raised (or that it earned a
   BUX), and History shows "Mira undid a habit (-1 BUX)" next to the original check.
+- **Homes and furniture:** every house has an inside. Tapping a **building** in the town goes
+  inside that person's home; tapping the **person** opens their character card, as before. The card
+  has a small round house button that also goes inside, and the home has a button back to that
+  person's habits. The home is a small room in the same tilted view as the town, in the house's own
+  colors, with the person standing in it; neglect shows indoors too (poop, flies, stink lines), and
+  at night the window is dark while the room stays lit. Under the room are their status and bars.
+  **Every home starts with a mattress on the floor.** Furniture is bought with BUX in the
+  **Furniture shop**, which opens only from the button inside your own home (never from the town
+  shop): Plant 2, Framed heart 2, Rug 3, Bedside lamp 3, Bookshelf 4, Bed frame and blanket 5,
+  Fish tank 6, Cat 8. Each piece has one fixed spot, the rug and door take the house's accent color
+  and the blanket takes the owner's top color. Furniture is kept across weeks, is separate in each
+  town (like BUX), takes no sack space and has no daily stock. Anyone in the town can look inside
+  anyone's home; only the owner can buy. People at the bus stop have no home yet. Buying something
+  already owned charges nothing (`buy_furniture`); `pn_homes` returns everyone's furniture.
 - **Welfare dogs:** when a ward has been stinky (Clean 1 or less) or hungry (Fed 1 or less) for a
   full 24 hours, and their caretaker holds the Soap or Food to fix it or at least the 1 BUX it
   costs, three dogs wearing red and blue sirens sit outside the caretaker's home (one on each
@@ -309,8 +323,8 @@ Everyone's percent is shown.
   shows its first and last place. A town's first week has no ranking. A town of one is
   ranked alone with no crown or cap. People at the bus stop are not ranked.
 - **Ranking** button (a crown, left of History) opens the standings any day.
-  Its **?** button opens nine cards on how the town works (including the locust staff and shop stock): your ward, BUX, Clean and Fed
-  (every bar level, and what doing fine means), tomatoes, welfare dogs, the ranking and crown, and the dunce cap.
+  Its **?** button opens ten cards on how the town works (including the locust staff and shop stock): your ward, BUX, Clean and Fed
+  (every bar level, and what doing fine means), tomatoes, your home, welfare dogs, the ranking and crown, and the dunce cap.
 - **Notice:** on the first open after the standing changes for you, a centered notice
   follows the daily check-in reward: you got the crown, you lost the crown (naming who is
   ahead), you got the dunce cap, or the dunce cap moved on. No push is sent.
