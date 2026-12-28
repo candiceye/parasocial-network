@@ -36,6 +36,10 @@ describe("homes and furniture", () => {
     expect([room.w, room.h]).toEqual([ROOM_W, ROOM_H]);
     expect(Number.isInteger(ROOM_W) && Number.isInteger(ROOM_H)).toBe(true);
     expect(ROOM_W * 2).toBeLessThanOrEqual(360 - 8);
+    // Tall walls, like the houses outside: the room is as tall as it is wide, and at 2x it still fits between the
+    // title and the buttons on a small phone (375 by 667 leaves 425 with the TV button showing).
+    expect(ROOM_H).toBeGreaterThanOrEqual(ROOM_W);
+    expect(ROOM_H * 2).toBeLessThanOrEqual(425);
     expect([...palette(room)].every(c => /^#[0-9a-f]{6}$/.test(c))).toBe(true);
     expect(HOME_ICON.w).toBeLessThanOrEqual(14);
   });
@@ -90,12 +94,28 @@ describe("homes and furniture", () => {
     expect(tvAt(5, 5)).toBe(false);
     expect(tvAt(ROOM_W / 2, ROOM_H - 20)).toBe(false);
   });
-  it("uses the house's colors, shows neglect indoors, and darkens only the window at night", () => {
+  it("uses the house's colors, shows neglect indoors, and darkens only the windows at night", () => {
     const a = roomScene(DEFAULT_LOOK, 0, OK), b = roomScene(DEFAULT_LOOK, 1, OK);
     expect(differs(a, b)).toBeGreaterThan(3000);
     expect(differs(a, roomScene(DEFAULT_LOOK, 0, { clean: 0, fed: 0, splatted: false }))).toBeGreaterThan(40);
     const night = differs(a, roomScene(DEFAULT_LOOK, 0, OK, { night: true }));
-    expect(night).toBeGreaterThan(100);
-    expect(night).toBeLessThan(900);
+    // two tall windows and the small one over the door: a good deal of glass, and nothing else
+    expect(night).toBeGreaterThan(1000);
+    expect(night).toBeLessThan(2000);
+    const day = roomScene(DEFAULT_LOOK, 0, OK), dark = roomScene(DEFAULT_LOOK, 0, OK, { night: true });
+    const changed = new Set<string>();
+    for (let y = 0; y < ROOM_H; y++) for (let x = 0; x < ROOM_W; x++) if (day.cells[y][x] !== dark.cells[y][x]) changed.add(day.cells[y][x]!);
+    expect([...changed].sort()).toEqual(["#cfe8f5", "#eef8fd"]);
+    // Two windows in the left wall, each with two panes, and one small pane over the door: five patches of glass.
+    const glass = day.cells.map(row => row.map(c => c === "#cfe8f5" || c === "#eef8fd")), panes: number[] = [];
+    for (let y = 0; y < ROOM_H; y++) for (let x = 0; x < ROOM_W; x++) {
+      if (!glass[y][x]) continue;
+      const todo = [[x, y]]; let left = x, size = 0; glass[y][x] = false;
+      while (todo.length) { const [cx, cy] = todo.pop()!; size++; left = Math.min(left, cx); for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]]) if (glass[ny]?.[nx]) { glass[ny][nx] = false; todo.push([nx, ny]); } }
+      // (a slanted frame line can cut off a cell or two of glass; a pane is far bigger)
+      if (size > 20) panes.push(left);
+    }
+    expect(panes.length).toBe(5);
+    expect(panes.filter(x => x < ROOM_W / 2).length).toBe(4);
   });
 });

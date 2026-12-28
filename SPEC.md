@@ -238,8 +238,11 @@ meters. The caretaker's habits look after the ward (in a solo ring, themself).
   status, bars or habits; those stay on the card). The room is centered in the space between the
   title and the foot pinned to the bottom. The foot holds the TV button (when you own a TV), the
   Furniture shop button, and a light line: "This feature is in beta." The home is one room, 3.5 floor tiles each way, in the same tilted view as the
-  town and at the town's size on a phone (2x). It is in the house's own colors, with the person
-  standing in it; neglect shows indoors too (poop, flies, stink lines), and at night the window is
+  town and at the town's size on a phone (2x). The walls are tall, like the houses outside: about
+  three times the resident's height, so the room is as tall as it is wide. The left wall has two
+  tall windows side by side, each with one bar across the middle, a sill and a cap; the door in the
+  right wall is tall too, with a small window over it. It is in the house's own colors, with the person
+  standing in it; neglect shows indoors too (poop, flies, stink lines), and at night the windows are
   dark while the room stays lit. Window and door frames are one cell thick. The room is sized to
   fit the screen with its buttons, so nothing sits under the pinned shop button. **Every home starts with a mattress on the floor**, walls in the house's color
   and a wooden floor.

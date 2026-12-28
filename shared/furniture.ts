@@ -54,6 +54,33 @@ export const DEFAULT_STYLE = { wall: { name: "House color", about: "Matches your
 /** How many channels the TV has. 0 means it is off. */
 export const TV_CHANNELS = 5;
 
+/** How its owner set one thing down: where its back corner is on the floor (in floor tiles), whether it is
+    turned to face the other way, and its color. Anything left out is the way it came. */
+export interface Placement { at?: [number, number]; turn?: boolean; color?: string }
+export type HomeLayout = Partial<Record<Furniture, Placement>>;
+/** The colors a piece of furniture can be changed to once it is yours. Changing is free.
+    They are the colors real furniture comes in: linens, leathers and woods first, then the accents. With the
+    color it came in, they fill two rows of nine on a phone. */
+export const FURNITURE_COLORS = [
+  "#f6eedd", // ivory
+  "#decdb1", // oatmeal
+  "#b8b2a8", // warm grey
+  "#c9955c", // camel
+  "#8a5f41", // walnut
+  "#4a4850", // charcoal
+  "#44608a", // navy
+  "#a9c6dc", // powder blue
+  "#ecb7ab", // blush
+  "#cf7355", // terracotta
+  "#b04f47", // brick red
+  "#ec8b3f", // orange
+  "#deab45", // mustard
+  "#abbc99", // sage
+  "#3b7359", // forest green
+  "#3d878a", // teal
+  "#b9a2c8", // mauve
+] as const;
+
 /** One home: everything its owner has bought (oldest first), which thing is out in each shared spot, and what the TV shows. */
 export interface HomeState { items: Furniture[]; uses: Partial<Record<FurnitureSlot, Furniture>>; tv: number }
 export const EMPTY_HOME: HomeState = { items: [], uses: {}, tv: 0 };
