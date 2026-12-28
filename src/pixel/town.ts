@@ -1,5 +1,5 @@
 /* Isometric pixel town (tile = 48 x 24 cells). Homes line the top row and the
-   left column like the approved mockup; the map grows to fit up to 12 homes.
+   left column like the approved mockup; the map grows to fit up to 14 homes.
    Everything is stamped into one grid, then tinted for the time of day. */
 import { billboardGrid, WALL_SIGN_OWNER } from "./billboard";
 import { blank, fillPoly, put, stamp, type Grid, type Pt } from "./grid";
@@ -366,7 +366,7 @@ export function drawTown(members: TownMember[], frame: number, phase: Phase, bil
 
   // trees, bushes, flowers on free grass
   const reserved = new Set<string>(["0,0", "0,1", "1,0", "1,1"]);
-  for (let k = 0; k < 12; k++) { const s = slotPos(k); if (bySlot.has(k)) reserved.add(`${s.i},${s.j}`); }
+  for (let k = 0; k < 14; k++) { const s = slotPos(k); if (bySlot.has(k)) reserved.add(`${s.i},${s.j}`); }
   reserved.add(`${busI},${busJ}`); reserved.add(`${busI - 1},${busJ}`); reserved.add(`${busI - 2},${busJ}`);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     if (i + j === 0 || tile(i, j) !== "g" || reserved.has(`${i},${j}`)) continue;

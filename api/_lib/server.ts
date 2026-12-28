@@ -48,7 +48,10 @@ export async function startWeek(groupId: string, ws: string, firstDay: string): 
     if (error) throw error;
     const ids = (input.members as string[]) || [];
     const last = ((input.last as Pair[]) || []);
-    const pairs = makeRing(ids, last);
+    // Every earlier week, so nobody keeps drawing the same ward while there are fresh ones.
+    const { data: past, error: e1 } = await s.from("assignments").select("caretaker_id, ward_id").eq("group_id", groupId).lt("week_start", ws);
+    if (e1) throw e1;
+    const pairs = makeRing(ids, last, Math.random, 2000, (past ?? []).map(p => ({ caretaker: p.caretaker_id, ward: p.ward_id })));
     if (!isSingleCycle(ids, pairs)) throw new Error("Could not build one care cycle");
     const { data: applied, error: e2 } = await s.rpc("pn_apply_week", { gid: groupId, ws, first_day: firstDay, pairs });
     if (!e2) return { applied: !!applied, pairs };

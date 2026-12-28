@@ -1,6 +1,7 @@
 /* Weekly care ring: one random single cycle through everyone.
    1 person looks after themself, 2 look after each other, 3+ form a loop.
-   Tries to avoid last week's caretaker -> ward pairs when it can. */
+   Avoids last week's caretaker -> ward pairs first, then pairs from any earlier week,
+   so nobody draws the same ward again while there are people they have not had. */
 export type Pair = { caretaker: string; ward: string };
 
 export function cyclePairs(order: string[]): Pair[] {
@@ -16,15 +17,19 @@ function shuffle<T>(a: T[], rng: () => number): T[] {
   return out;
 }
 
-export function makeRing(ids: string[], lastWeek: Pair[] = [], rng: () => number = Math.random, tries = 400): Pair[] {
+export function makeRing(ids: string[], lastWeek: Pair[] = [], rng: () => number = Math.random, tries = 400, earlier: Pair[] = []): Pair[] {
   const people = [...new Set(ids)];
   if (people.length === 0) return [];
   if (people.length === 1) return [{ caretaker: people[0], ward: people[0] }];
   const old = new Set(lastWeek.map(p => `${p.caretaker}>${p.ward}`));
+  // How many earlier weeks each pairing has already happened (last week included when listed).
+  const seen = new Map<string, number>();
+  for (const p of earlier) { const k = `${p.caretaker}>${p.ward}`; seen.set(k, (seen.get(k) ?? 0) + 1); }
   let best: Pair[] = [], bestOverlap = Infinity;
   for (let t = 0; t < tries; t++) {
     const pairs = cyclePairs(shuffle(people, rng));
-    const overlap = pairs.filter(p => old.has(`${p.caretaker}>${p.ward}`)).length;
+    // A repeat of last week always costs more than any number of older repeats.
+    const overlap = pairs.reduce((sum, p) => { const k = `${p.caretaker}>${p.ward}`; return sum + (old.has(k) ? 1000 : 0) + (seen.get(k) ?? 0); }, 0);
     if (overlap < bestOverlap) { best = pairs; bestOverlap = overlap; }
     if (overlap === 0) break;
   }

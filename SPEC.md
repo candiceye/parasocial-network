@@ -34,7 +34,7 @@ friend. Motto: don't leave a zero on the board.
   six-character code, or the person can create a new town.
 - Profile: display name, pronouns (he/him, she/her, or
   they/them), character look.
-- One account may belong to several towns, with one shared profile and habit list. Up to 12 members (people who are leaving still count until Monday).
+- One account may belong to several towns, with one shared profile and habit list. Up to 14 members (people who are leaving still count until Monday).
   The limit is enforced in the database under a lock, so simultaneous signups cannot pass 12.
 
 ## Flows
@@ -102,7 +102,7 @@ friend. Motto: don't leave a zero on the board.
    Habits can't be deleted mid-week; deleting happens in the Next week plan.
    No separate lock-in button. Making no changes keeps current habits.
 7. **Monday rollover:** new ring (random single cycle; avoid last week's pairs
-   when possible; 2 people look after each other; 1 person looks after
+   when possible, then pairs from any earlier week, so people get wards they have not had yet; 2 people look after each other; 1 person looks after
    themself), bus-stop people move in, everyone resets to Clean 3 and Fed 3 with no splat. On first
    open Monday show the reveal: "This week you look after Ana."
    Both the server and database reject disconnected loops: every active person
@@ -348,7 +348,7 @@ inventory for already-used purchases. Older deployed clients retain their paid
 - Isometric pixel town (see `design/mockup-v9.html`): pannable diorama,
   one little building per member with the person's character standing in front,
   roads, trees, fountain, lamps, a bus stop for waiting people, construction
-  lot for next Monday's arrivals. Grows to fit up to 12 homes.
+  lot for next Monday's arrivals. Grows to fit up to 14 homes.
 - Characters in Softserve style (see `design/art-styles.html` style 4),
   facing the viewer, idle animation (blink, small hop). Stinky states animate
   as above. Calm animation: about 5 fps, whole-cell motion.

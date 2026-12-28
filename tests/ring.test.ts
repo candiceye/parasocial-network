@@ -60,4 +60,15 @@ describe("single-cycle validation and rollover", () => {
     expect(isSingleCycle(["a", "a"], cyclePairs(["a", "a"]))).toBe(false);
     expect(isSingleCycle([], [])).toBe(true);
   });
+  it("avoids pairings from earlier weeks while fresh ones exist", () => {
+    const people = ids(12);
+    const history: { caretaker: string; ward: string }[][] = [];
+    for (let week = 0; week < 5; week++) {
+      const r = makeRing(people, history[history.length - 1] ?? [], seeded(week + 7), 2000, history.flat());
+      expect(isSingleCycle(people, r)).toBe(true);
+      const before = new Set(history.flat().map(p => `${p.caretaker}>${p.ward}`));
+      expect(r.filter(p => before.has(`${p.caretaker}>${p.ward}`))).toEqual([]);
+      history.push(r);
+    }
+  });
 });
