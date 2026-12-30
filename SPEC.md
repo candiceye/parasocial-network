@@ -236,8 +236,8 @@ meters. The caretaker's habits look after the ward (in a solo ring, themself).
   inside that person's home; tapping the **person** opens their character card, as before. The card
   has a small round house button that also goes inside. The home screen shows only the room (no
   status, bars or habits; those stay on the card). The room is centered in the space between the
-  title and the foot pinned to the bottom. The foot holds the TV button (when you own a TV), the
-  Furniture shop button, and a light line: "This feature is in beta." The home is one room, 3.5 floor tiles each way, in the same tilted view as the
+  title and the foot pinned to the bottom. The foot holds the TV button (when you own a TV), then
+  Rearrange and Furniture shop side by side, and a light line: "This feature is in beta." The home is one room, 3.5 floor tiles each way, in the same tilted view as the
   town and at the town's size on a phone (2x). The walls are tall, like the houses outside: about
   three times the resident's height, so the room is as tall as it is wide. The left wall has two
   tall windows side by side, each with one bar across the middle, a sill and a cap; the door in the
@@ -259,7 +259,7 @@ meters. The caretaker's habits look after the ward (in a solo ring, themself).
     wallpaper (in the house's color).
   - **Floors (free):** Wood planks, Dark wood, Checkered tile, Carpet.
   Walls and floors cost nothing and need no buying: anyone can put any of them up.
-  Most things have one fixed spot. Five spots hold one thing at a time: the rug, the bedside lamp,
+  Everything arrives in a spot of its own. Five spots hold one thing at a time: the rug, the bedside lamp,
   the sofa, the wall and the floor. You keep everything you buy; buying something for a shared spot
   puts it out, and **Use** in the shop swaps between what you own, or between the free walls and
   floors (`use_furniture`). Shop names are
@@ -270,11 +270,44 @@ meters. The caretaker's habits look after the ward (in a solo ring, themself).
   channels: an aquarium, a DJ at her decks, a football game, a card battle game and an arena battle
   game. All five are original art; none copies a real game. Only the owner can switch it
   (`switch_tv`); visitors see what is on.
+  **Rearrange** (a button in your own home, beside Furniture shop) lets you move, turn and recolor
+  what you have. The title changes to Rearrange and the foot becomes one card and a Done button. The
+  card never changes size, so the room does not jump under a finger: with nothing picked it says
+  "Tap a thing to pick it up. Then drag it where you want it."
+  - **Pick up:** tap a thing (a near miss counts, since some are small). A green patch lights up
+    under it, a small arrow bobs over it, and the card shows its name, a Turn button and its colors.
+    Tapping bare floor puts it down. While rearranging, tapping the TV picks it up and does not switch it.
+  - **Move:** drag it. It follows the finger in steps of a twelfth of a floor tile (two cells across,
+    one down), so every drawing stays on whole cells, and it cannot leave the room. Things on the
+    floor cannot stand in each other or on the resident. Rugs lie under everything. Where a thing does
+    not fit, the patch and the thing itself turn red, and letting go there puts it back where it was.
+  - **Wall things** (the framed heart, the bookshelf, the donut lamp) slide along either wall and go
+    round the corner onto the other one. They keep off the two windows, the door and its light switch,
+    and each other. The bookshelf is too wide for the wall with the windows.
+  - **Turn:** each thing faces one of two ways (you never see the back of anything). Turn swings it
+    about its own middle and sets it on the nearest place it fits; a wall thing moves to the other
+    wall. If it fits nowhere facing that way, a message says so and nothing changes.
+  - **Colors:** furniture you own can be changed, for free, to any of 17 colors or back to the one it
+    came in: two rows of nine swatches. The color changes the main part (fabric, blanket, wood, pot,
+    frame or glass). Pets keep their own colors ("Pets keep their own colors."), and the mattress has
+    none until a bed frame is bought.
+  - **What moves together:** the mattress every home starts with moves as the bed. The black cat
+    stays on the bed and the maltipoo on the sofa, wherever those go; the grey cat stays in the
+    window. Every other pet moves by itself. The windows, the door and the resident stay put.
+  - **Shared spots keep one place:** a different sofa, rug or bedside lamp stands where the last one
+    stood, and each keeps its own color.
+  - **New things:** something bought arrives where it comes; if a moved thing is in the way, it is set
+    down in the nearest free place.
+  - **Saving:** every change saves as it is made, in order (`place_furniture`, `color_furniture`);
+    Done and the X both keep them. If a save fails, Rearrange closes with a message and the room goes
+    back to what was saved. The database keeps places inside the room and checks ownership; the app
+    keeps things out of each other. Friends see the room the way its owner arranged it.
   Furniture is kept across weeks, is separate in each town (like BUX), takes no sack space and has
   no daily stock. Anyone in the town can look inside anyone's home; only the owner can buy,
   rearrange or switch the TV. People at the bus stop have no home yet. Buying something already
-  owned charges nothing (`buy_furniture`); `pn_home_states` returns every home (the first release's
-  `pn_homes` still answers older copies of the app).
+  owned charges nothing (`buy_furniture`); `pn_home_states` returns every home, with where things were moved to and their
+  colors (the first release's `pn_homes` still answers older copies of the app, and copies from before
+  Rearrange ignore the two new parts and draw everything where it comes).
 - **Welfare dogs:** when a ward has been stinky (Clean 1 or less) or hungry (Fed 1 or less) for a
   full 24 hours, and their caretaker holds the Soap or Food to fix it or at least the 1 BUX it
   costs, three dogs wearing red and blue sirens sit outside the caretaker's home (one on each

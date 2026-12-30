@@ -105,12 +105,8 @@ const CHANNELS: Grid[][] = [
   [fromRows(arena(0), ARENA, "tv arena a"), fromRows(arena(1), ARENA, "tv arena b")],
 ];
 
-/** The bottom left cell of the TV's front, and whether a room cell is on the TV (for taps). */
+/** The bottom left cell of the TV's front, where it comes. */
 const TV_AT: Pt = [Math.round(OX + (1.8 - 0.26) * HW), Math.round(OY + (1.8 + 0.26) * HH - 9)];
-export function tvAt(x: number, y: number): boolean {
-  const u = x - TV_AT[0], v = y - (TV_AT[1] - (TV_H + 2) + Math.floor(u / 2));
-  return u >= -1 && u <= TV_W + 2 && v >= -1 && v <= TV_H + 3;
-}
 
 // A brown grey tabby with white: dark stripes over the head, a white blaze, muzzle, chest and paws, a pink nose.
 const TABBY = fromRows(["o.....o..", "os...so..", "osososo..", "okowoko..", "owwpwwo..", ".owwwo..s", ".owwwo..o", ".owwwo.so", ".wwoowwo."],
@@ -164,8 +160,8 @@ interface Ctx {
 }
 /** Three shades of one color for a box: its left face, its right face and its top. */
 const faces = (c: string, right = 0.86, top = 0.3) => [c, mul(c, right), mix(c, "#ffffff", top)];
-function ctx(pal: LadyPalette, look: Look, frame: number, tv = 0, how: { tint?: string | null; flip?: boolean; under?: Ctx["under"]; owners?: boolean } = {}): Ctx {
-  const g = blank(ROOM_W, ROOM_H, null, !!how.owners), flip = !!how.flip;
+function ctx(pal: LadyPalette, look: Look, frame: number, tv = 0, how: { tint?: string | null; flip?: boolean; under?: Ctx["under"]; owners?: boolean; onto?: Grid } = {}): Ctx {
+  const g = how.onto ?? blank(ROOM_W, ROOM_H, null, !!how.owners), flip = !!how.flip;
   const P = (i: number, j: number, z = 0): Pt => [OX + (i - j) * HW, OY + (i + j) * HH - z];
   const quad = (c: string, ...pts: Pt[]) => fillPoly(g, pts, c);
   const line = (c: string, a: Pt, b: Pt) => {
@@ -476,7 +472,10 @@ function drawPet({ g, P, frame }: Ctx, id: Furniture, bedTop: number, sofaTop: n
   if (id === "dog_maltipoo") sit(MALTIPOO, P(0.47, 2.55, sofaTop), 8);
 }
 
-type Rect = [number, number, number, number];
+/** A patch of floor, as [i0, i1, j0, j1] in floor tiles. */
+export type Rect = [number, number, number, number];
+/** How many floor tiles the room is each way, and how many cells one tile is across and down. */
+export const TILES = N, TILE_W = HW, TILE_H = HH;
 const around = (i: number, j: number, r = 0.15): Rect => [i - r, i + r, j - r, j + r];
 const SOFA_SPOT: Rect = [0.06, 0.74, 2.35, 3.35], TABLE_SPOT: Rect = [0.08, 0.52, 1.88, 2.32];
 /** Where each thing is until its owner moves it: the patch of floor it covers, as [i0, i1, j0, j1] in floor tiles.
@@ -486,13 +485,31 @@ const SPOT: Partial<Record<Furniture, Rect>> = {
   rug: [RUG[0], RUG[1], RUG[2], RUG[3]], rug_check: [RUG[0], RUG[1], RUG[2] - 0.085, RUG[3] + 0.085],
   bed: [0.06, 0.8, 0.2, 1.75], tank: [0.95, 1.6, 0.06, 0.42], tv: [1.72, 2.56, 0.06, 0.4],
   lamp: TABLE_SPOT, lamp_globe: TABLE_SPOT, sofa_curvy: SOFA_SPOT, sofa_low: SOFA_SPOT, sofa_cord: SOFA_SPOT,
-  lamp_floor: [0.68, 0.92, 3.33, 3.5], luigi: around(STAND[0] + 0.82, STAND[1] - 0.57, 0.2), plant: [3.25, 3.47, 0.08, 0.3],
+  lamp_floor: [0.72, 0.9, 3.36, 3.5], luigi: around(STAND[0] + 0.82, STAND[1] - 0.57, 0.2), plant: [3.25, 3.47, 0.08, 0.3],
   cat: around(STAND[0] - 0.4, STAND[1] + 0.45), cat_siamese: around(STAND[0] - 0.25, STAND[1] - 0.8), cat_tabby: around(1.3, 0.72),
   dog_golden: around(STAND[0] + 0.7, STAND[1] + 0.7), dog_shepherd: around(STAND[0] + 0.8, STAND[1] + 0.03), dog_brown: around(3.2, 0.5),
   dog_wiener: around(1.3, 3.0), dog_maltipoo: around(0.47, 2.55),
 };
 /** How high on its wall a hanging thing is, for the mark that shows it is picked up. */
 const HANGS: Partial<Record<Furniture, [number, number]>> = { picture: [23, 35], shelf: [22, 37], lamp_donut: [22, 40] };
+/** Whether a thing hangs on a wall, and whether it has a place in the room at all (walls and floors do not). */
+export const hangs = (id: Furniture): boolean => !!HANGS[id];
+export const hasSpot = (id: Furniture): boolean => !!SPOT[id];
+/** The stretches of each wall where nothing can hang: the two windows with their sills and caps in the left
+    wall (measured along j), and the door with its light switch in the right wall (measured along i). */
+export const WALL_TAKEN: { left: [number, number][]; right: [number, number][] } = {
+  left: WINDOWS.map(([j0, j1]) => [j0 - 0.06, j1 + 0.06]), right: [[DOOR[0] - 0.2, DOOR[1] + 0.04]],
+};
+/** Where the resident stands. Nothing can be set down on them. */
+export const RESIDENT: Rect = around(STAND[0], STAND[1], 0.18);
+/** The color a piece of furniture comes in: the part that changes when its owner recolors it. */
+export function cameIn(id: Furniture, look: Look, slot: number): string {
+  const fixed: Partial<Record<Furniture, string>> = {
+    picture: WOOD[1], shelf: WOOD[0], tank: TABLE[0], lamp: TABLE[0], lamp_globe: TABLE[0], tv: TABLE[0], lamp_donut: "#f58a45", rug_check: "#939d5c",
+    sofa_cord: "#98a25e", sofa_low: "#e9dcc6", sofa_curvy: "#f4eee2", lamp_floor: "#b8b2c6", luigi: LUIGI_PAL.r, plant: "#d98a66",
+  };
+  return fixed[id] ?? (id === "bed" ? look.top : LADIES[slot % LADIES.length].accent);
+}
 
 /** Where a thing ends up: the floor it covers, how many whole cells its drawing moves, and whether it is mirrored.
     A turned thing with no place of its own sits at the mirror image of where it came. */
@@ -503,18 +520,26 @@ export function placed(id: Furniture, p: Placement | undefined): { rect: Rect; d
   return { rect: [ai, ai + wi, aj, aj + wj], dx: Math.round(((ai - bi) - (aj - bj)) * HW), dy: Math.round(((ai - bi) + (aj - bj)) * HH), flip };
 }
 
+/** One spare sheet that every thing is drawn on by itself before it is set down. It is wiped as it is read,
+    so a room with twenty things does not make twenty sheets every frame. */
+let spare: Grid | null = null;
 /** Draw one thing by itself, then set it down in the room: moved by whole cells, and mirrored when it is turned.
+    `wash` recolors every cell of it toward one color (a thing that does not fit where it is held turns red).
     Returns the cells it covers as [left, right, top], or null when it drew nothing. */
-function setDown(room: Ctx, id: Furniture, p: Placement | undefined, draw: (c: Ctx) => void): [number, number, number] | null {
+function setDown(room: Ctx, id: Furniture, p: Placement | undefined, draw: (c: Ctx) => void, wash: string | null = null): [number, number, number] | null {
   const { dx, dy, flip } = placed(id, p), to = (x: number) => (flip ? ROOM_W - 1 - x : x) + dx;
-  const c = ctx(room.pal, room.look, room.frame, room.tv, { tint: p?.color ?? null, flip, under: (x, y) => room.g.cells[y + dy]?.[to(x)] ?? null });
+  const c = ctx(room.pal, room.look, room.frame, room.tv, { tint: p?.color ?? null, flip, under: (x, y) => room.g.cells[y + dy]?.[to(x)] ?? null, onto: spare ??= blank(ROOM_W, ROOM_H) });
   draw(c);
   let left = ROOM_W, right = -1, top = ROOM_H;
-  for (let y = 0; y < ROOM_H; y++) for (let x = 0; x < ROOM_W; x++) {
-    const cell = c.g.cells[y][x];
-    if (!cell) continue;
-    put(room.g, to(x), y + dy, cell, id);
-    left = Math.min(left, to(x)); right = Math.max(right, to(x)); top = Math.min(top, y + dy);
+  for (let y = 0; y < ROOM_H; y++) {
+    const row = c.g.cells[y];
+    for (let x = 0; x < ROOM_W; x++) {
+      const cell = row[x];
+      if (!cell) continue;
+      row[x] = null;
+      put(room.g, to(x), y + dy, wash ? mix(cell, wash, 0.45) : cell, id);
+      left = Math.min(left, to(x)); right = Math.max(right, to(x)); top = Math.min(top, y + dy);
+    }
   }
   return right < 0 ? null : [left, right, top];
 }
@@ -551,7 +576,8 @@ export interface RoomOpts {
   tv?: number;
   /** Where the owner has put things, which way they face and their colors. */
   layout?: HomeLayout;
-  /** The thing being moved right now: its patch of floor lights up, green when it fits and red when it does not. */
+  /** The thing being moved right now: its patch of floor lights up, green when it fits. When it does not fit
+      (`blocked`), the patch is red and the thing itself turns red too, since most of the patch is hidden under it. */
   pick?: Furniture | null; blocked?: boolean;
   /** Also record which thing each cell belongs to (`grid.own`), for taps. */
   owners?: boolean;
@@ -565,7 +591,7 @@ export function roomScene(look: Look, slot: number, health: Health | null, opts:
   const has = (id: Furniture) => (opts.own ?? []).includes(id), app = appearance(health), layout = opts.layout ?? {};
   const pick = opts.pick && SPOT[opts.pick] ? opts.pick : null, glow = opts.blocked ? "#f7a396" : "#a8e6b4";
   let picked: [number, number, number] | null = null;
-  const set = (id: Furniture, draw: (c: Ctx) => void) => { const cells = setDown(c, id, layout[id], draw); if (id === pick) picked = cells; };
+  const set = (id: Furniture, draw: (c: Ctx) => void) => { const cells = setDown(c, id, layout[id], draw, id === pick && opts.blocked ? "#f0626e" : null); if (id === pick) picked = cells; };
   const pet = (id: Furniture, bedTop = 4, sofaTop = -1) => (x: Ctx) => drawPet(x, id, bedTop, sofaTop);
   drawWalls(c, opts.wall ?? null);
   drawWindows(c, !!opts.night);
@@ -609,7 +635,7 @@ export function roomScene(look: Look, slot: number, health: Health | null, opts:
   for (const id of sofas) stand(id, x => { DRAW[id]!(x); if (id === seat && has("dog_maltipoo")) drawPet(x, "dog_maltipoo", bedTop, id === "sofa_low" ? 9 : 8); });
   if (!seat && has("dog_maltipoo")) stand("dog_maltipoo", pet("dog_maltipoo"));
   if (has("lamp_floor")) stand("lamp_floor", DRAW.lamp_floor!);
-  things.push({ rect: around(STAND[0], STAND[1], 0.18), paint: () => {
+  things.push({ rect: RESIDENT, paint: () => {
     const at = P(STAND[0], STAND[1]).map(Math.round) as Pt;
     if (app.dirt === "poop") for (const [dx, dy] of [[-17, 3], [13, 6]]) stamp(g, POOP, at[0] + dx, at[1] + dy - 4);
     stamp(g, character(look, { face: app.face, muddy: app.dirt === "stink" || app.dirt === "poop", tomatoed: app.splat, blink: frame % 19 === 0 }), at[0] - 8, at[1] - 22, null, "c");

@@ -54,10 +54,18 @@ export const DEFAULT_STYLE = { wall: { name: "House color", about: "Matches your
 /** How many channels the TV has. 0 means it is off. */
 export const TV_CHANNELS = 5;
 
-/** How its owner set one thing down: where its back corner is on the floor (in floor tiles), whether it is
-    turned to face the other way, and its color. Anything left out is the way it came. */
-export interface Placement { at?: [number, number]; turn?: boolean; color?: string }
+/** Where its owner set one thing down: where its back corner is on the floor (in floor tiles), and whether it
+    is turned to face the other way. Anything left out is the way it came. */
+export interface Spot { at?: [number, number]; turn?: boolean }
+/** One thing as it is drawn: where it is, and the color its owner gave it. */
+export interface Placement extends Spot { color?: string }
 export type HomeLayout = Partial<Record<Furniture, Placement>>;
+/** The name a thing's place is kept under. Things that share a spot (the rugs, the bedside lamps, the sofas)
+    share one place, so a different sofa stands where the last one stood. Mirrored by pn_furniture_spot in SQL. */
+export const spotOf = (id: Furniture): string => { const slot = slotOf(id); return slot && slot !== "wall" && slot !== "floor" ? slot : id; };
+/** Furniture can be recolored once it is yours. Pets, walls and floors cannot. */
+export const canRecolor = (id: Furniture): boolean => kindOf(id) === "furniture";
+export const isColor = (x: unknown): x is string => typeof x === "string" && /^#[0-9a-f]{6}$/.test(x);
 /** The colors a piece of furniture can be changed to once it is yours. Changing is free.
     They are the colors real furniture comes in: linens, leathers and woods first, then the accents. With the
     color it came in, they fill two rows of nine on a phone. */
@@ -81,8 +89,12 @@ export const FURNITURE_COLORS = [
   "#b9a2c8", // mauve
 ] as const;
 
-/** One home: everything its owner has bought (oldest first), which thing is out in each shared spot, and what the TV shows. */
-export interface HomeState { items: Furniture[]; uses: Partial<Record<FurnitureSlot, Furniture>>; tv: number }
+/** One home: everything its owner has bought (oldest first), which thing is out in each shared spot, what the TV
+    shows, where things were moved to (by `spotOf`), and the colors furniture was changed to. */
+export interface HomeState {
+  items: Furniture[]; uses: Partial<Record<FurnitureSlot, Furniture>>; tv: number;
+  spots?: Partial<Record<string, Spot>>; colors?: Partial<Record<Furniture, string>>;
+}
 export const EMPTY_HOME: HomeState = { items: [], uses: {}, tv: 0 };
 
 /** The thing that is out in a shared spot: the owner's choice if they own it, otherwise the newest one
@@ -93,8 +105,14 @@ export function inUse(home: HomeState, slot: FurnitureSlot): Furniture | null {
   if (free) return null;
   return home.items.filter(id => slotOf(id) === slot).at(-1) ?? null;
 }
-/** What to draw: everything with its own spot, plus the one thing that is out in each shared spot. */
-export function arranged(home: HomeState): { own: Furniture[]; wall: Furniture | null; floor: Furniture | null; tv: number } {
+/** What to draw: everything with its own spot, plus the one thing that is out in each shared spot, and where
+    the owner moved things and what colors they gave them. The mattress every home starts with moves as the bed. */
+export function arranged(home: HomeState): { own: Furniture[]; wall: Furniture | null; floor: Furniture | null; tv: number; layout: HomeLayout } {
   const own = home.items.filter(id => { const slot = slotOf(id); return !slot || (slot !== "wall" && slot !== "floor" && inUse(home, slot) === id); });
-  return { own, wall: inUse(home, "wall"), floor: inUse(home, "floor"), tv: own.includes("tv") ? home.tv : 0 };
+  const layout: HomeLayout = {};
+  for (const id of new Set<Furniture>(["bed", ...own])) {
+    const spot = home.spots?.[spotOf(id)], color = home.colors?.[id];
+    if (spot || color) layout[id] = { ...spot, ...(color ? { color } : {}) };
+  }
+  return { own, wall: inUse(home, "wall"), floor: inUse(home, "floor"), tv: own.includes("tv") ? home.tv : 0, layout };
 }

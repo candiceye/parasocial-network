@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { arranged, EMPTY_HOME, FURNITURE, inUse, isFurniture, slotOf, TV_CHANNELS, type Furniture, type HomeState } from "../shared/furniture";
-import { furnitureIcon, HOME_ICON, roomScene, ROOM_H, ROOM_W, tvAt } from "../src/pixel/room";
+import { furnitureIcon, HOME_ICON, roomScene, ROOM_H, ROOM_W } from "../src/pixel/room";
+import { thingAt } from "../src/pixel/arrange";
 import { DEFAULT_LOOK } from "../src/pixel/character";
 import { palette } from "../src/pixel/grid";
 
@@ -61,9 +62,9 @@ describe("homes and furniture", () => {
   it("puts one thing out in each shared spot: the owner's pick, else the newest, else the default", () => {
     // Bought in this order, with no pick: the newest rug, lamp and sofa are out. Walls and floors stay default until picked.
     const h = home(["rug", "rug_check", "lamp_globe", "lamp", "sofa_low", "sofa_cord", "plant"]);
-    expect(arranged(h)).toEqual({ own: ["rug_check", "lamp", "sofa_cord", "plant"], wall: null, floor: null, tv: 0 });
+    expect(arranged(h)).toEqual({ own: ["rug_check", "lamp", "sofa_cord", "plant"], wall: null, floor: null, tv: 0, layout: {} });
     const picked = { ...h, uses: { rug: "rug", bedside: "lamp_globe", sofa: "sofa_low", wall: "wall_sky", floor: "floor_tile" } as HomeState["uses"] };
-    expect(arranged(picked)).toEqual({ own: ["rug", "lamp_globe", "sofa_low", "plant"], wall: "wall_sky", floor: "floor_tile", tv: 0 });
+    expect(arranged(picked)).toEqual({ own: ["rug", "lamp_globe", "sofa_low", "plant"], wall: "wall_sky", floor: "floor_tile", tv: 0, layout: {} });
     // A pick for something not owned, or for the wrong spot, is ignored. Walls and floors are free, so any pick counts.
     expect(inUse(home(["rug"], { rug: "rug_check", sofa: "rug" }), "rug")).toBe("rug");
     expect(inUse(home([], { wall: "wall_dots", floor: "floor_tile" }), "wall")).toBe("wall_dots");
@@ -86,13 +87,16 @@ describe("homes and furniture", () => {
       seen.add(JSON.stringify(a.cells));
     }
     expect(seen.size).toBe(TV_CHANNELS);
-    // Every cell that changes between off and on is one the tap test calls the TV.
-    const on = draw(home(["tv"], {}, 1));
-    let screen = 0;
-    for (let y = 0; y < ROOM_H; y++) for (let x = 0; x < ROOM_W; x++) if (off.cells[y][x] !== on.cells[y][x]) { screen++; expect(tvAt(x, y)).toBe(true); }
-    expect(screen).toBeGreaterThan(100);
-    expect(tvAt(5, 5)).toBe(false);
-    expect(tvAt(ROOM_W / 2, ROOM_H - 20)).toBe(false);
+    // Every cell that changes between off and on is one a tap calls the TV, wherever the TV stands and whichever way it faces.
+    for (const spots of [undefined, { tv: { at: [0.06, 2.5] as [number, number], turn: true } }]) {
+      const h = (tv: number): HomeState => ({ ...home(["tv"], {}, tv), spots });
+      const dark = draw(h(0)), on = roomScene(DEFAULT_LOOK, 0, OK, { ...arranged(h(1)), owners: true });
+      let screen = 0;
+      for (let y = 0; y < ROOM_H; y++) for (let x = 0; x < ROOM_W; x++) if (dark.cells[y][x] !== on.cells[y][x]) { screen++; expect(thingAt(on, x, y, ["tv"])).toBe("tv"); }
+      expect(screen).toBeGreaterThan(100);
+      expect(thingAt(on, 5, 5, ["tv"], 1)).toBeNull();
+      expect(thingAt(on, ROOM_W / 2, ROOM_H - 20, ["tv"], 1)).toBeNull();
+    }
   });
   it("uses the house's colors, shows neglect indoors, and darkens only the windows at night", () => {
     const a = roomScene(DEFAULT_LOOK, 0, OK), b = roomScene(DEFAULT_LOOK, 1, OK);
